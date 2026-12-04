@@ -1,0 +1,23 @@
+{
+  "name": "com.riseon.data",
+  "version": "1.0.0",
+  "displayName": "RiseOn Data",
+  "description": "Typed local snapshots with versioned commits, recovery and opaque metadata.",
+  "unity": "6000.3",
+  "author": {
+    "name": "RiseOn"
+  },
+  "dependencies": {
+    "com.riseon.bootstrapper": "1.0.0",
+    "com.riseon.debug": "1.0.0",
+    "com.riseon.utils": "4.1.0",
+    "com.riseon.serializables": "2.3.0",
+    "com.unity.nuget.newtonsoft-json": "3.2.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/riseongamestudio/Data.git",
+    "directory": "Core"
+  },
+  "documentationUrl": "https://github.com/riseongamestudio/Data/blob/main/Core/README.md"
+}

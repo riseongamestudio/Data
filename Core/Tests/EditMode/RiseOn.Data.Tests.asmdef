@@ -1,0 +1,25 @@
+{
+  "name": "RiseOn.Data.Tests",
+  "references": [
+    "RiseOn.Data",
+    "RiseOn.Data.Editor",
+    "RiseOn.Utils.Editor",
+    "RiseOn.Serializables"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Newtonsoft.Json.dll"
+  ],
+  "rootNamespace": "RiseOn.Data.Tests"
+}

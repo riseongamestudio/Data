@@ -1,0 +1,17 @@
+{
+  "name": "RiseOn.Data",
+  "rootNamespace": "RiseOn.Data",
+  "references": [
+    "RiseOn.Bootstrapper",
+    "RiseOn.Debug",
+    "RiseOn.Debug.Tools",
+    "RiseOn.Utils",
+    "RiseOn.Serializables"
+  ],
+  "includePlatforms": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "ODIN_INSPECTOR"
+  ],
+  "noEngineReferences": false
+}

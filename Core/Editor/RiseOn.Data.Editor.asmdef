@@ -1,0 +1,20 @@
+{
+  "name": "RiseOn.Data.Editor",
+  "rootNamespace": "RiseOn.Data.Editor",
+  "references": [
+    "RiseOn.Data",
+    "RiseOn.Bootstrapper",
+    "RiseOn.Utils",
+    "RiseOn.Utils.Editor",
+    "RiseOn.Serializables",
+    "RiseOn.Serializables.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "ODIN_INSPECTOR"
+  ],
+  "noEngineReferences": false
+}
