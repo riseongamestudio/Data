@@ -1,5 +1,6 @@
 """Fetch and verify the pinned RiseOn bundle before delegating to its CLI."""
 import argparse
+from contextlib import ExitStack
 import hashlib
 import importlib.metadata
 import io
@@ -17,6 +18,8 @@ import urllib.request
 def bundle_files(root):
     return (sorted((root / "tools/riseon").glob("*.py")) +
             sorted((root / "sandbox").rglob("*.cs")) +
+            sorted((p for p in (root / "tools/analyzers").rglob("*") if p.is_file()), key=lambda p: p.as_posix()) +
+            [root / "tools/riseon.py"] +
             [root / "sandbox/sandbox.json", root / "tools/riseon/requirements.txt", root / "pack_release.py"])
 
 
@@ -48,12 +51,17 @@ def download(cache, pin):
                     continue
                 relative = "/".join(parts[1:])
                 selected = (re.fullmatch(r"tools/riseon/[A-Za-z_][A-Za-z_0-9]*\.py", relative) or
+                            relative.startswith("tools/analyzers/") or relative == "tools/riseon.py" or
                             (relative.startswith("sandbox/") and relative.endswith(".cs")) or
                             relative in ("sandbox/sandbox.json", "tools/riseon/requirements.txt", "pack_release.py"))
                 if not selected:
                     continue
-                if (not member.isfile() or relative in seen or "\\" in relative or
-                    any(part in (".", "..") for part in parts) or member.size > 4 * 1024 * 1024):
+                if (PurePosixPath(member.name).is_absolute() or "\\" in relative or
+                    any(part in (".", "..") for part in member.name.split("/"))):
+                    raise ValueError("Invalid tooling archive member")
+                if member.isdir() and member.size == 0:
+                    continue
+                if not member.isfile() or relative in seen or member.size > 4 * 1024 * 1024:
                     raise ValueError("Invalid tooling archive member")
                 total += member.size
                 if total > 16 * 1024 * 1024 or len(seen) >= 200:
@@ -69,6 +77,11 @@ def download(cache, pin):
 
 
 def main(argv=None):
+    with ExitStack() as resources:
+        return delegate(argv, resources)
+
+
+def delegate(argv, resources):
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--tooling-root", type=Path)
     options, arguments = parser.parse_known_args(argv)
@@ -89,13 +102,15 @@ def main(argv=None):
     else:
         tooling = root / ".riseon-cache" / pin["commit"]
         if not tooling.exists():
+            if arguments[:1] == ["check"] or arguments[:2] == ["analyzers", "check"]:
+                tooling = Path(resources.enter_context(tempfile.TemporaryDirectory(prefix="riseon-readonly-tooling-"))) / "bundle"
             download(tooling, pin)
     verify(tooling, pin)
     if arguments == ["bootstrap"]:
         print(json.dumps({"root": str(tooling), "commit": pin["commit"],
                           "requirements": str(tooling / "tools/riseon/requirements.txt")}))
         return 0
-    for package, version in (("markdown-it-py", "4.3.0"), ("github-slugger", "0.0.3"), ("mdurl", "0.1.2")):
+    for package, version in (("markdown-it-py", "4.3.0"), ("github-slugger", "0.0.3"), ("mdurl", "0.1.2"), ("PyYAML", "6.0.2")):
         try:
             installed = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError:

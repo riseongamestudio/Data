@@ -4,6 +4,8 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-05
+
 ### Thêm
 
 - Lõi local `DataSdk`/DataBootStep, typed key/catalog và Newtonsoft JSON; không phụ thuộc Auth/native service SDK.
@@ -25,4 +27,4 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 - Người dùng mới khai keys tại Project Settings > RiseOn > Data, Apply artifact, khai gameplay Requires(DataSdk.Boot), rồi dùng Load/SaveAsync/FlushAsync.
 - Người chuyển save cũ cần viết importer của game, giữ nguồn legacy và bỏ writer cũ trong lần tích hợp game; pack không tự sửa game.
 
-Người dùng API DataStore/Stage bên ngoài pack cần chuyển sang DataSdk/contract/key/result công khai; thay đổi thu hẹp API cần major khi phát hành từ bản đã có consumer. Manifest giữ version khởi tạo tới bước phát hành.
+Người dùng API DataStore/Stage bên ngoài pack cần chuyển sang DataSdk/contract/key/result công khai; thay đổi thu hẹp API cần major khi phát hành từ bản đã có consumer.
