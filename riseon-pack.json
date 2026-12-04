@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "repository": "riseongamestudio/Data",
+  "packages": [
+    {
+      "name": "com.riseon.data",
+      "path": "Core",
+      "namespace": "RiseOn.Data"
+    }
+  ]
+}
