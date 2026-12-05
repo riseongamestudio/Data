@@ -1,0 +1,2 @@
+-keep class com.riseon.datacloud.CloudBridge { *; }
+-keep class com.riseon.datacloud.CloudBridge$* { *; }

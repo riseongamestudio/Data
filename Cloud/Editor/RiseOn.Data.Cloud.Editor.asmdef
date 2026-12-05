@@ -1,0 +1,20 @@
+{
+  "name": "RiseOn.Data.Cloud.Editor",
+  "rootNamespace": "RiseOn.Data.Cloud.Editor",
+  "references": [
+    "RiseOn.Data.Cloud",
+    "RiseOn.Data",
+    "RiseOn.Auth",
+    "RiseOn.Bootstrapper",
+    "RiseOn.Utils",
+    "RiseOn.Utils.Editor",
+    "Google.Play.Games",
+    "Google.Play.Games.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR"
+  ]
+}

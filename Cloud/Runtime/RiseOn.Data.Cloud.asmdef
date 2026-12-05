@@ -1,0 +1,15 @@
+{
+  "name": "RiseOn.Data.Cloud",
+  "rootNamespace": "RiseOn.Data.Cloud",
+  "references": [
+    "RiseOn.Data",
+    "RiseOn.Auth",
+    "RiseOn.Bootstrapper",
+    "RiseOn.Debug",
+    "RiseOn.Debug.Tools"
+  ],
+  "includePlatforms": [],
+  "defineConstraints": [
+    "ODIN_INSPECTOR"
+  ]
+}

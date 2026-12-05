@@ -1,0 +1,23 @@
+{
+  "name": "RiseOn.Data.Cloud.PlayTests",
+  "rootNamespace": "RiseOn.Data.Cloud.PlayTests",
+  "references": [
+    "RiseOn.Data.Cloud",
+    "RiseOn.Data",
+    "RiseOn.Auth",
+    "RiseOn.Bootstrapper"
+  ],
+  "includePlatforms": [],
+  "defineConstraints": [
+    "ODIN_INSPECTOR"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Newtonsoft.Json.dll"
+  ]
+}

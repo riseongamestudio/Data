@@ -1,0 +1,11 @@
+{
+  "name": "RiseOn.Data.Cloud.Requirements",
+  "rootNamespace": "RiseOn.Data.Cloud.Requirements",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "noEngineReferences": true
+}

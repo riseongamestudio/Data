@@ -1,0 +1,27 @@
+{
+  "name": "RiseOn.Data.Cloud.Tests",
+  "rootNamespace": "RiseOn.Data.Cloud.Tests",
+  "references": [
+    "RiseOn.Data.Cloud",
+    "RiseOn.Data.Cloud.Editor",
+    "RiseOn.Data",
+    "RiseOn.Auth",
+    "RiseOn.Bootstrapper",
+    "RiseOn.Utils.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Newtonsoft.Json.dll"
+  ]
+}

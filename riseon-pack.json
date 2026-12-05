@@ -6,6 +6,11 @@
       "name": "com.riseon.data",
       "path": "Core",
       "namespace": "RiseOn.Data"
+    },
+    {
+      "name": "com.riseon.data.cloud",
+      "path": "Cloud",
+      "namespace": "RiseOn.Data.Cloud"
     }
   ]
 }

@@ -1,0 +1,32 @@
+{
+  "name": "RiseOn.Data.Cloud.GameKit.Editor",
+  "references": [
+    "RiseOn.Data.Cloud.Editor",
+    "Apple.Core.Editor",
+    "Apple.GameKit.Editor",
+    "RiseOn.Utils.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR",
+    "DATACLOUD_SUPPORT_GAMEKIT",
+    "DATACLOUD_SUPPORT_APPLE_CORE",
+    "UNITY_EDITOR_OSX",
+    "UNITY_IOS"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.apple.unityplugin.gamekit",
+      "expression": "[4.1.0,4.2.0)",
+      "define": "DATACLOUD_SUPPORT_GAMEKIT"
+    },
+    {
+      "name": "com.apple.unityplugin.core",
+      "expression": "[3.3.0,3.4.0)",
+      "define": "DATACLOUD_SUPPORT_APPLE_CORE"
+    }
+  ],
+  "rootNamespace": "RiseOn.Data.Cloud.GameKit.Editor"
+}

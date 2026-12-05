@@ -1,0 +1,139 @@
+# RiseOn Data.Cloud
+
+Dev tích hợp dùng package này để đồng bộ nguyên snapshot của `com.riseon.data` với Play Games Saved Games trên Android và GameKit Saved Games trên iOS. Gameplay tiếp tục gọi `DataSdk.Load`, `SaveAsync`, `FlushAsync` để lưu local.
+
+## Mục lục
+
+- [Yêu cầu](#yêu-cầu)
+- [Cài đặt](#cài-đặt)
+- [Tổng quan](#tổng-quan)
+- [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
+- [Chọn bản lưu](#chọn-bản-lưu)
+- [Kết quả và giới hạn](#kết-quả-và-giới-hạn)
+- [Kiểm và mô phỏng](#kiểm-và-mô-phỏng)
+- [Thành phần](#thành-phần)
+- [Lịch sử thay đổi](CHANGELOG.md)
+- [Giấy phép](LICENSE.md)
+
+## Yêu cầu
+
+| Thành phần | Dev dùng cho |
+|---|---|
+| Unity 6000.3, Odin Inspector với `ODIN_INSPECTOR` | Compile package và trang settings; thiếu Odin tạo lỗi Requirements rõ ràng |
+| `com.riseon.data` 1.0.0, `com.riseon.auth` 1.0.0 | Local store, codec và session nền tảng |
+| `com.riseon.bootstrapper` 2.0.0, `com.riseon.utils` 5.0.0, `com.riseon.debug` 1.0.0 | Boot, controls Editor và công cụ kiểm dữ liệu |
+| `com.google.play.games` 2.3.0 / Play Services Games v2 22.1.0 | Android Saved Games; dùng cùng bộ vendor với Auth |
+| Apple GameKit 4.1.0, Core 3.3.0 trên macOS | Auth iOS và chính Apple Build Settings cho entitlement/container |
+| `com.unity.nuget.newtonsoft-json` 3.2.2 | Envelope cloud và metadata opaque; game model vẫn qua codec Data |
+| `com.unity.modules.uielements`, `com.unity.modules.androidjni` 1.0.0 | UIDocument và bridge Android của Unity |
+
+Dev Windows cài dependency Google trong package; dev iOS thêm hai package Apple vào manifest của project trên Mac theo hướng dẫn Auth. Apple vendor có hook không hỗ trợ Windows. Bridge Saved Games iOS của Data.Cloud dùng trực tiếp framework GameKit/Foundation/UIKit; bridge giữ listeners và lifetime native, còn container đọc từ `AppleGameKitBuildStep.SavedGameContainerIdentifier`. Dev không khai lại AppId, container hay codec trong Data.Cloud.
+
+## Cài đặt
+
+Dev tích hợp thêm registry và dependency sau vào manifest của project:
+
+```json
+{
+  "scopedRegistries": [
+    {
+      "name": "RiseOn",
+      "url": "https://upm.riseongamestudio.com",
+      "scopes": ["com.riseon", "com.google.play.games", "com.apple.unityplugin"]
+    },
+    {
+      "name": "OpenUPM",
+      "url": "https://package.openupm.com",
+      "scopes": ["com.google", "com.cysharp", "com.annulusgames"]
+    }
+  ],
+  "dependencies": {
+    "com.riseon.data.cloud": "1.0.0"
+  }
+}
+```
+
+Dev dùng Git có thể chọn `https://github.com/riseongamestudio/Data.git?path=/Cloud`; các dependency vẫn cần registry tương ứng. Dev iOS trên Mac thêm `com.apple.unityplugin.gamekit` 4.1.0 và `com.apple.unityplugin.core` 3.3.0; artifact Apple phải chứa native libraries đã build. Xem [Auth](https://github.com/riseongamestudio/Auth#cài-đặt) và [vendor Apple](https://github.com/apple/unityplugins/tree/27.0).
+
+Dev dùng phiên bản registry theo entry sau; khi phát triển local, thay version bằng `file:D:/Unity/Projects/Data/Cloud`.
+
+<!-- riseon:self-install -->
+```json
+{ "dependencies": { "com.riseon.data.cloud": "1.0.0" } }
+```
+<!-- /riseon:self-install -->
+
+## Tổng quan
+
+Dev tích hợp dùng một key Data cho một snapshot local và một saved game cloud. Package giữ owner/baseline/receipt qua metadata Data; Boot kéo và đối chiếu trước safe gameplay, commit local kích hoạt upload gộp. Game vẫn dùng API Data để lưu và tải.
+
+## Hướng dẫn nhanh
+
+1. Dev hoàn tất Data và Auth, mở **Project Settings > RiseOn > Data.Cloud**, tạo settings.
+2. Dev thêm key từ catalog Data, đo và nhập budget **toàn bộ remote envelope**, chọn debounce/maximum wait, bấm **Apply bindings**. Giá trị delay 0 gửi committed snapshot mới nhất ở update kế tiếp; delay cụ thể thuộc lịch checkpoint của game vì vendor không quy định interval chung.
+3. Dev kiểm boot plan: `DataCloudSdk.Boot` được catalog Bootstrapper đăng ký tự động và `Requires(DataSdk.Boot, AuthSdk.Boot)`. **Dev cần đặt gameplay/scene activation sau Data.Cloud trong boot plan hiện tại.** Bootstrapper chưa có API công khai để package chèn dependency này vào mọi bước gameplay có sẵn. Gameplay chỉ cần Data phải vẫn chờ cloud step khi game bật cloud.
+4. Dev để View Prefab trống để dùng native dialog. Muốn thay view, chọn prefab UI Toolkit có đúng một `IDataCloudConflictView`, `UIDocument` và `PanelSettings`.
+5. Game gọi `DataCloudSdk.SyncAsync` ở Home/settings khi Connect hoặc nhận `NeedsSafeSync` giữa phiên: ngừng mutation trong lúc await, rồi Load lại Data trước khi tiếp tục. Package chỉ kéo/import ở Boot hoặc lời gọi Sync này; upload sau commit không mở view hay import nền.
+
+Dev đổi tên key tại Data và dùng quy trình refactor của Data; binding giữ GUID và saved-game filename. Dev Apply lại nếu trang cloud báo artifact stale. Dev xoá binding chỉ ngừng đồng bộ key đó, giữ file cloud. Dev đổi type/schema cần migration Data và fixture cũ.
+
+## Chọn bản lưu
+
+Người chơi thấy native `AlertDialog` / `UIAlertController` theo giao diện và light/dark của hệ điều hành; Editor hiển thị `UIDocument` theo skin ở sorting order mặc định 31000. Mỗi bản có thời gian lưu và tên thiết bị; thiếu metadata hiển thị “Không rõ”. View hiển thị mọi candidate, kể cả bản lỗi; bản lỗi không chọn được để import.
+
+Người chơi chọn **Máy này**, **Đám mây** hoặc **Để sau**. Để sau/đóng view giữ local và chặn mọi upload của key đến boot sau, gồm Sync, reconnect và pause trong cùng phiên. Lần boot sau đọc lại candidates và hỏi lại. Lỗi view cũng giữ local và chặn key.
+
+Dev viết view theo contract nhỏ dưới đây; package instantiate/đóng prefab và quản lý PanelSettings riêng. View chỉ trả lựa chọn, không lưu hoặc gọi remote. View tự animate vào/ra; EventSystem không cần cho UI Toolkit. Sorting order custom view mặc định 9000, sửa được đến 32767 để đặt phù hợp với boot cover của game.
+
+```csharp
+public interface IDataCloudConflictView {
+    UnityEngine.UIElements.UIDocument Document { get; }
+    System.Threading.Tasks.Task<DataCloudChoice> ChooseAsync(
+        DataCloudConflict conflict, System.Threading.CancellationToken token);
+}
+```
+
+Dev trả `DataCloudChoice.KeepLocal`, `.UseCloud(index)` hoặc `.Defer`. `DataCloudConflict` chỉ đưa metadata và tình trạng candidate cho view. Disable/destroy prefab hoặc hủy waiter trả Defer; package không tự tạo EventSystem. Dev giữ prefab/UIDocument bật và chọn sorting order cao hơn boot cover khi cần.
+
+## Kết quả và giới hạn
+
+Game đọc outcome từng key trong `SyncResult.Keys`, hoặc subscribe `ObserveChanges` sau Boot và dispose subscription khi không dùng. Change replay dirty, pending, invalidation và lỗi; callback về Unity main thread. Result giữ code, phase, slot, platform và vendor domain/code. Getter không khởi tạo SDK.
+
+Game coi `AcceptedBySdk` là SDK đã nhận snapshot; kết quả này không chứng minh một máy khác đã tải bản đó. `ReceiptFailed` có `RemoteAccepted=true` để phân biệt remote đã nhận với bookkeeping local lỗi. Hủy sau dispatch, đổi identity hoặc mất ACK có thể trả `UnknownOutcome`; lần Sync sau đối chiếu pending commit/digest trước khi quyết định ghi lại. Metadata receipt chỉ xác nhận checkpoint đã gửi, giữ dirty nếu local đã có checkpoint mới.
+
+Dev Android đo cả envelope và kiểm cap thực từ `SnapshotsClient.getMaxDataSize()`. Google công bố 3 MB data/snapshot; package không quy đổi thành 3 MiB. Dev iOS đặt budget theo dữ liệu game và dung lượng iCloud; package không áp cap PGS/KVS lên GameKit. Google preflight dùng `load(true)` và từ chối stale cache. Apple fetch thành công là provenance enumeration, **freshness mạng của Apple vẫn unknown** vì API không cung cấp bảo đảm network-read.
+
+Game phải xử lý snapshot như một bản nguyên khối: hai nhánh khác nhau yêu cầu chọn một bản, thay đổi của bản bỏ sẽ mất. Preflight và lineage không tạo CAS/transaction server hoặc nhất quán tuyệt đối đa thiết bị. Dev dùng server có thẩm quyền nếu cần bảo đảm số dư/giao dịch; quyền mua IAP phải khôi phục qua store, không cấp từ cờ trong snapshot.
+
+Dev iOS quản lý iCloud riêng Game Center: nil/đổi ubiquity identity làm mất binding, giữ local và chặn upload sai owner. Token iCloud opaque chỉ nằm trong local preferences native; token không đi vào remote envelope hoặc log. Owner thay đổi không xoá local.
+
+## Kiểm và mô phỏng
+
+Dev chạy Editor dùng Auth simulation hiện có; Data.Cloud không tạo SignedIn riêng. Remote fixture nằm tại `Library/RiseOn/DataCloudSimulation`, tách theo account/iCloud mô phỏng; local snapshot thuộc Data simulation. Dev dùng **Add cloud copy from committed local**, sửa local qua Data Inspector, rồi **Sync at safe checkpoint** để kiểm view và nhiều candidates. Dev có thể chọn Offline, Quota, UnknownAfterWrite, đổi iCloud giả lập hoặc reset fixture khi đã dừng Play Mode.
+
+Dev mở Debug mục **Data.Cloud / Saves** để đọc dirty/pending/lỗi và inspect candidates đã decode bằng codec Data; chỉ bấm Sync khi đã dừng mutation. Công cụ không ghi payload/token vào log.
+
+Dev dùng `RODC001` để phát hiện semantic calls trực tiếp PGS Saved Games/GameKit Saved Games từ assembly tham chiếu Data.Cloud. Assembly của package/adapters/vendor được miễn theo identity, namespace game không được miễn. Dev có lý do riêng dùng pragma cục bộ `#pragma warning disable RODC001` kèm giải thích; JNI/PInvoke tự viết vẫn cần review vì analyzer C# không biết nội dung native.
+
+Dev bảo trì dùng [runner acceptance](../tools/cloud_acceptance.py) với [fixture](../tools/cloud-acceptance~/README.md) trong project riêng để chạy EditMode/PlayMode, compile Player Android/iOS, và dùng project thiếu Odin để kiểm Requirements. [Script analyzer](../tools/cloud_analyzer.py) dùng compiler path explicit, Roslyn 4.3.1 và netstandard 2.0.3; `--check` đối chiếu DLL với source. Dev phát hành vẫn phải kiểm IL2CPP, cloud có tài khoản, hai thiết bị, quota và switch account/iCloud trên môi trường test; Editor không chứng minh delivery.
+
+Nguồn cho dev tích hợp native: [SnapshotsClient](https://developers.google.com/android/reference/com/google/android/gms/games/SnapshotsClient), [Google Saved Games](https://developer.android.com/games/pgs/android/saved-games), [Apple fetch Saved Games](https://developer.apple.com/documentation/gamekit/gklocalplayer/fetchsavedgames(completionhandler:)).
+
+## Thành phần
+
+| Thư mục | Người bảo trì dùng cho |
+|---|---|
+| `Runtime/Sync`, `Bindings` | Reconcile, debounce, metadata CAS và typed codec qua API Data |
+| `Runtime/Platforms` | Android SnapshotsClient và bridge Foundation/GameKit/UIKit iOS |
+| `Runtime/View` | Contract UIDocument và lifecycle prefab/native dialog |
+| `Editor` | Settings, Apply deterministic, build validation, fixture và UI Toolkit simulation |
+| `Generator~`, `Analyzer` | Source, kiểm semantic và DLL `RODC001` |
+| `Tests` | Race/dirty/receipt/owner, codec envelope, PlayMode UIDocument |
+
+## Lịch sử thay đổi
+
+Dev nâng cấp đọc [CHANGELOG](CHANGELOG.md).
+
+## Giấy phép
+
+Dev phân phối đọc [MIT](LICENSE.md).
