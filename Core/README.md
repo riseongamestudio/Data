@@ -30,11 +30,11 @@ Dev cài các dependency theo bảng; UPM resolve version trong package.json. De
 | `com.riseon.serializables` | 2.3.1 | UPM, registry RiseOn | Chọn kiểu và cấu hình được serialize |
 | `com.unity.nuget.newtonsoft-json` | 3.2.2 | UPM, Unity Registry | Đọc và ghi snapshot JSON |
 
-Dev dùng checkout phát triển override dependency cùng đợt bằng `file:`; người phát hành chờ các version đã khai được served trước khi phát hành pack này.
+Dev cài các dependency trong bảng từ registry. Người phát triển checkout local có thể override bằng `file:` trong project thử riêng.
 
 ## Cài đặt
 
-Người dùng registry thêm `com.riseon` tại `https://upm.riseongamestudio.com`, `com.annulusgames` và `com.cysharp` tại `https://package.openupm.com`. Registry phải phục vụ các version trong manifest; checkout phát triển dùng local dependency chưa phát hành.
+Người dùng registry thêm `com.riseon` tại `https://upm.riseongamestudio.com`, `com.annulusgames` và `com.cysharp` tại `https://package.openupm.com`. Dev dùng các version đã phục vụ trong registry theo manifest.
 
 <!-- riseon:self-install -->
 ```json
@@ -43,7 +43,7 @@ Người dùng registry thêm `com.riseon` tại `https://upm.riseongamestudio.c
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames", "com.cysharp"] }
   ],
-  "dependencies": { "com.riseon.data": "1.0.0" }
+  "dependencies": { "com.riseon.data": "2.0.0" }
 }
 ```
 <!-- /riseon:self-install -->
