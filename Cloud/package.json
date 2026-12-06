@@ -8,11 +8,11 @@
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.data": "1.0.0",
-    "com.riseon.auth": "1.0.0",
-    "com.riseon.bootstrapper": "2.0.0",
-    "com.riseon.utils": "5.0.0",
-    "com.riseon.debug": "1.0.0",
+    "com.riseon.data": "2.0.0",
+    "com.riseon.auth": "2.0.0",
+    "com.riseon.bootstrapper": "3.0.0",
+    "com.riseon.utils": "5.1.1",
+    "com.riseon.debug": "3.0.0",
     "com.google.play.games": "2.3.0",
     "com.unity.nuget.newtonsoft-json": "3.2.2",
     "com.unity.modules.uielements": "1.0.0",

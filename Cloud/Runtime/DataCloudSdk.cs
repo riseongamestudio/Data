@@ -13,8 +13,11 @@ namespace RiseOn.Data.Cloud {
         private static CloudHost host;
         private static SynchronizationContext main;
         private static int thread;
+        private static bool unsupportedReported;
+        internal static bool Supported => Application.platform is RuntimePlatform.Android or RuntimePlatform.IPhonePlayer or RuntimePlatform.WindowsEditor or RuntimePlatform.OSXEditor or RuntimePlatform.LinuxEditor;
+        internal static SyncResult Unsupported() { return new(new[] { new DataCloudResult(default, DataCloudCode.Unsupported, DataCloudPhase.Boot, "Data.Cloud supports Android, iOS, and Editor simulation; local Data remains available.") }); }
         public static Task<SyncResult> SyncAsync(CancellationToken token = default) {
-            return OnMain(() => manager == null ? Task.FromResult(new SyncResult(new[] { new DataCloudResult(default, DataCloudCode.NotInitialized, DataCloudPhase.Boot) })) : manager.SyncAsync(token));
+            return OnMain(() => !Supported ? Task.FromResult(Unsupported()) : manager == null ? Task.FromResult(new SyncResult(new[] { new DataCloudResult(default, DataCloudCode.NotInitialized, DataCloudPhase.Boot) })) : manager.SyncAsync(token));
         }
         public static IDisposable ObserveChanges(Action<DataCloudChange> observer) {
             if (Thread.CurrentThread.ManagedThreadId != thread) throw new InvalidOperationException("Subscribe to Data.Cloud on the Unity main thread.");
@@ -29,11 +32,16 @@ namespace RiseOn.Data.Cloud {
         }
         internal static void Post(Action action) { if (Thread.CurrentThread.ManagedThreadId == thread) action(); else if (main != null) main.Post(_ => action(), null); }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() { Shutdown(); DataCloudCatalog.bindings.Clear(); }
+        private static void Reset() { unsupportedReported = false; Shutdown(); DataCloudCatalog.bindings.Clear(); }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
         private static void Capture() { main = SynchronizationContext.Current; thread = Thread.CurrentThread.ManagedThreadId; }
         internal static async Task<SyncResult> OpenAsync(CancellationToken token) {
             Shutdown();
+            if (!Supported) {
+                var result = Unsupported();
+                if (!unsupportedReported) { unsupportedReported = true; UnityEngine.Debug.LogError(result.Keys[0].Detail); }
+                return result;
+            }
             var settings = DataCloudSettings.Current;
             if (settings == null) throw new InvalidOperationException("Create Data.Cloud settings and Apply bindings.");
             if (settings.debounceSeconds < 0 || settings.maximumWaitSeconds < settings.debounceSeconds) throw new InvalidOperationException("Maximum wait must be at least the debounce delay.");

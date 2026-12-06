@@ -17,14 +17,28 @@ namespace RiseOn.Data.Cloud.Editor {
         private string message;
         private Guid simulationKey;
         private Vector2 scroll;
-        internal CloudSettingsProvider() : base("Project/RiseOn/Data.Cloud", SettingsScope.Project) { label = "Data.Cloud"; }
+        private bool pageDrawn;
+        private bool reloading;
+        private void Reloading() { reloading = true; }
+        internal CloudSettingsProvider() : base("Project/RiseOn/Data/Cloud", SettingsScope.Project) { label = "Data.Cloud"; }
         [SettingsProvider] private static SettingsProvider Create() { return new CloudSettingsProvider(); }
-        [MenuItem("RiseOn/Data.Cloud/Settings")] internal static void Open() { SettingsService.OpenProjectSettings("Project/RiseOn/Data.Cloud"); }
-        internal static void CreateAsset() { if (DataCloudSettings.Current != null) return; Directory.CreateDirectory(Path.GetDirectoryName(DataCloudSettings.AssetPath)); AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<DataCloudSettings>(), DataCloudSettings.AssetPath); AssetDatabase.SaveAssets(); }
-        public override void OnActivate(string searchContext, UnityEngine.UIElements.VisualElement root) { Refresh(); EditorApplication.projectChanged += Refresh; Undo.undoRedoPerformed += Refresh; }
+        [MenuItem("RiseOn/Data.Cloud/Settings")] internal static void Open() { SettingsService.OpenProjectSettings("Project/RiseOn/Data/Cloud"); }
+        internal static void CreateAsset() { if (DataCloudSettings.Current != null) return; Directory.CreateDirectory(Path.GetDirectoryName(DataCloudSettings.AssetPath)); var settings = ScriptableObject.CreateInstance<DataCloudSettings>(); settings.appliedAuthoring = CloudArtifacts.Authoring(settings); AssetDatabase.CreateAsset(settings, DataCloudSettings.AssetPath); AssetDatabase.SaveAssets(); }
+        public override void OnActivate(string searchContext, UnityEngine.UIElements.VisualElement root) { reloading = false; AssemblyReloadEvents.beforeAssemblyReload += Reloading; Refresh(); EditorApplication.projectChanged += Refresh; Undo.undoRedoPerformed += Refresh; }
         private void Refresh() { issues = CloudValidation.Issues(EditorUserBuildSettings.activeBuildTarget); references = CloudArtifacts.References(); }
-        public override void OnDeactivate() { EditorApplication.projectChanged -= Refresh; Undo.undoRedoPerformed -= Refresh; tree?.Dispose(); tree = null; }
+        public override void OnDeactivate() {
+            AssemblyReloadEvents.beforeAssemblyReload -= Reloading;
+            var settings = DataCloudSettings.Current;
+            if (pageDrawn && !reloading && CloudArtifacts.HasPending(settings)) {
+                try {
+                    var canDiscard = !string.IsNullOrEmpty(settings.appliedAuthoring);
+                    if (EditorUtility.DisplayDialog("Unapplied Data.Cloud bindings", "Apply writes the bindings. Discard restores only unapplied binding edits; scripts, Boot, and simulation settings are unchanged.", "Apply bindings", canDiscard ? "Discard unapplied edits" : "Keep unapplied edits")) CloudArtifacts.Apply(settings);
+                    else if (canDiscard) CloudArtifacts.Discard(settings);
+                } catch (Exception error) { UnityEngine.Debug.LogException(error); }
+            }
+            pageDrawn = false; EditorApplication.projectChanged -= Refresh; Undo.undoRedoPerformed -= Refresh; tree?.Dispose(); tree = null; }
         public override void OnGUI(string searchContext) {
+            pageDrawn = true;
             var previous = EditorGUIUtility.labelWidth; EditorGUIUtility.labelWidth = Mathf.Min(130, EditorGUIUtility.currentViewWidth * .4f);
             scroll = EditorGUILayout.BeginScrollView(scroll);
             if (message != null) EditorGUILayout.HelpBox(message, MessageType.Error);
@@ -48,11 +62,12 @@ namespace RiseOn.Data.Cloud.Editor {
                                 GUILayout.Label(new GUIContent("Bytes", "Measured whole-envelope byte budget."), GUILayout.Width(34));
                                 var budget = EditorGUILayout.IntField(entry.budget, GUILayout.Width(70));
                                 if (budget != entry.budget) { Undo.RecordObject(settings, "Change cloud budget"); entry.budget = budget; Changed(settings); }
-                                if (GUILayout.Button("×", GUILayout.Width(22))) { Undo.RecordObject(settings, "Remove cloud binding"); settings.keys.RemoveAt(i); Changed(settings); break; }
+                                if (Section.IconButton(GUILayoutUtility.GetRect(22, EditorGUIUtility.singleLineHeight, GUILayout.Width(22)), SdfIconType.X, "Remove binding and retain cloud files")) { Undo.RecordObject(settings, "Remove cloud binding"); settings.keys.RemoveAt(i); Changed(settings); break; }
                             }
                         }
                         Draw(tree, "debounceSeconds", "Debounce (s)"); Draw(tree, "maximumWaitSeconds", "Maximum wait (s)");
                         EditorGUILayout.HelpBox("Zero delay sends the latest committed copy on the next update. Set both delays for the game's checkpoint policy; the vendors specify no universal save interval.", MessageType.Info);
+                        if (!string.IsNullOrEmpty(settings.appliedAuthoring) && CloudArtifacts.HasPending(settings) && GUILayout.Button("Discard unapplied binding edits")) { CloudArtifacts.Discard(settings); tree.UpdateTree(); }
                         if (GUILayout.Button("Apply bindings")) Run(() => { CloudArtifacts.Apply(settings); Refresh(); });
                         if (GUILayout.Button("Open Data catalog")) SettingsService.OpenProjectSettings("Project/RiseOn/Data");
                     }

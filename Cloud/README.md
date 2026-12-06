@@ -17,17 +17,27 @@ Dev tích hợp dùng package này để đồng bộ nguyên snapshot của `co
 
 ## Yêu cầu
 
-| Thành phần | Dev dùng cho |
-|---|---|
-| Unity 6000.3, Odin Inspector với `ODIN_INSPECTOR` | Compile package và trang settings; thiếu Odin tạo lỗi Requirements rõ ràng |
-| `com.riseon.data` 1.0.0, `com.riseon.auth` 1.0.0 | Local store, codec và session nền tảng |
-| `com.riseon.bootstrapper` 2.0.0, `com.riseon.utils` 5.0.0, `com.riseon.debug` 1.0.0 | Boot, controls Editor và công cụ kiểm dữ liệu |
-| `com.google.play.games` 2.3.0 / Play Services Games v2 22.1.0 | Android Saved Games; dùng cùng bộ vendor với Auth |
-| Apple GameKit 4.1.0, Core 3.3.0 trên macOS | Auth iOS và chính Apple Build Settings cho entitlement/container |
-| `com.unity.nuget.newtonsoft-json` 3.2.2 | Envelope cloud và metadata opaque; game model vẫn qua codec Data |
-| `com.unity.modules.uielements`, `com.unity.modules.androidjni` 1.0.0 | UIDocument và bridge Android của Unity |
+Dev cài các dependency theo bảng; UPM resolve version trong package.json. Dev cài Odin riêng trước khi dùng pack.
 
-Dev Windows cài dependency Google trong package; dev iOS thêm hai package Apple vào manifest của project trên Mac theo hướng dẫn Auth. Apple vendor có hook không hỗ trợ Windows. Bridge Saved Games iOS của Data.Cloud dùng trực tiếp framework GameKit/Foundation/UIKit; bridge giữ listeners và lifetime native, còn container đọc từ `AppleGameKitBuildStep.SavedGameContainerIdentifier`. Dev không khai lại AppId, container hay codec trong Data.Cloud.
+| Package hoặc công cụ | Version tối thiểu | Cách có | Dev dùng cho |
+|---|---|---|---|
+| Unity | 6000.3 | Unity Hub | Chạy Editor và Player |
+| Odin Inspector | Bản hỗ trợ Unity 6000.3 | Asset Store, cài tay | Mở Settings và bật gate assembly `ODIN_INSPECTOR` |
+| `com.riseon.data` | 2.0.0 | UPM, registry RiseOn | Lưu snapshot, backup, import và metadata local |
+| `com.riseon.auth` | 2.0.0 | UPM, registry RiseOn | Dùng phiên Play Games hoặc Game Center |
+| `com.riseon.bootstrapper` | 3.0.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
+| `com.riseon.utils` | 5.1.1 | UPM, registry RiseOn | Dùng Settings controls, DeferredSave và CodeRename |
+| `com.riseon.debug` | 3.0.0 | UPM, registry RiseOn | Nhóm công cụ theo tên pack và kiểm dữ liệu |
+| `com.google.play.games` | 2.3.0 | UPM, registry RiseOn | Gọi Play Games Android; bridge dùng games-v2 22.1.0 |
+| `com.unity.nuget.newtonsoft-json` | 3.2.2 | UPM, Unity Registry | Đọc và ghi snapshot JSON |
+| `com.unity.modules.uielements` | 1.0.0 | UPM, Unity Registry | Hiển thị UIDocument tương tác |
+| `com.unity.modules.androidjni` | 1.0.0 | UPM, Unity Registry | Gọi bridge Android |
+| `com.apple.unityplugin.gamekit` | 4.1.0 | Dev iOS cài trên macOS theo Auth | Gọi Game Center hoặc saved-game container |
+| `com.apple.unityplugin.core` | 3.3.0 | Dev iOS cài trên macOS theo Auth | Dùng Apple Build Settings và native libraries |
+
+Dev Windows chạy Editor simulation và Android mà không cần Apple SDK. Dev iOS cài Apple packages và native libraries trên Mac theo [Auth](https://github.com/riseongamestudio/Auth#cài-đặt), rồi cấu hình entitlement/container trong Apple Build Settings.
+
+Dev dùng checkout phát triển override dependency cùng đợt bằng `file:`; người phát hành chờ các version đã khai được served trước khi phát hành pack này.
 
 ## Cài đặt
 
@@ -69,9 +79,9 @@ Dev tích hợp dùng một key Data cho một snapshot local và một saved ga
 
 ## Hướng dẫn nhanh
 
-1. Dev hoàn tất Data và Auth, mở **Project Settings > RiseOn > Data.Cloud**, tạo settings.
+1. Dev hoàn tất Data và Auth, mở **Project Settings > RiseOn > Data > Cloud**, tạo settings.
 2. Dev thêm key từ catalog Data, đo và nhập budget **toàn bộ remote envelope**, chọn debounce/maximum wait, bấm **Apply bindings**. Giá trị delay 0 gửi committed snapshot mới nhất ở update kế tiếp; delay cụ thể thuộc lịch checkpoint của game vì vendor không quy định interval chung.
-3. Dev kiểm boot plan: `DataCloudSdk.Boot` được catalog Bootstrapper đăng ký tự động và `Requires(DataSdk.Boot, AuthSdk.Boot)`. **Dev cần đặt gameplay/scene activation sau Data.Cloud trong boot plan hiện tại.** Bootstrapper chưa có API công khai để package chèn dependency này vào mọi bước gameplay có sẵn. Gameplay chỉ cần Data phải vẫn chờ cloud step khi game bật cloud.
+3. Dev kiểm boot plan: `DataCloudSdk.Boot` là instance duy nhất để tích hợp, constructor `DataCloudBootStep` chỉ dành cho nội bộ pack; instance được catalog Bootstrapper đăng ký tự động và `Requires(DataSdk.Boot, AuthSdk.Boot)`. **Dev cần đặt gameplay/scene activation sau Data.Cloud trong boot plan hiện tại.** Bootstrapper chưa có API công khai để package chèn dependency này vào mọi bước gameplay có sẵn. Gameplay chỉ cần Data phải vẫn chờ cloud step khi game bật cloud.
 4. Dev để View Prefab trống để dùng native dialog. Muốn thay view, chọn prefab UI Toolkit có đúng một `IDataCloudConflictView`, `UIDocument` và `PanelSettings`.
 5. Game gọi `DataCloudSdk.SyncAsync` ở Home/settings khi Connect hoặc nhận `NeedsSafeSync` giữa phiên: ngừng mutation trong lúc await, rồi Load lại Data trước khi tiếp tục. Package chỉ kéo/import ở Boot hoặc lời gọi Sync này; upload sau commit không mở view hay import nền.
 
@@ -83,7 +93,7 @@ Người chơi thấy native `AlertDialog` / `UIAlertController` theo giao diệ
 
 Người chơi chọn **Máy này**, **Đám mây** hoặc **Để sau**. Để sau/đóng view giữ local và chặn mọi upload của key đến boot sau, gồm Sync, reconnect và pause trong cùng phiên. Lần boot sau đọc lại candidates và hỏi lại. Lỗi view cũng giữ local và chặn key.
 
-Dev viết view theo contract nhỏ dưới đây; package instantiate/đóng prefab và quản lý PanelSettings riêng. View chỉ trả lựa chọn, không lưu hoặc gọi remote. View tự animate vào/ra; EventSystem không cần cho UI Toolkit. Sorting order custom view mặc định 9000, sửa được đến 32767 để đặt phù hợp với boot cover của game.
+Dev viết view theo contract nhỏ dưới đây; package instantiate/đóng prefab và quản lý PanelSettings riêng. View chỉ trả lựa chọn, không lưu hoặc gọi remote. View tự animate vào/ra; EventSystem không cần cho UI Toolkit. Dev giữ sorting order custom view trong dải decision 30000–32767; mặc định 32760 theo Bootstrapper. Dev chọn desktop/WebGL trong Editor vẫn nhận lỗi cấu hình view để kiểm simulation; prebuild Player unsupported bỏ qua cloud validation. Validator báo view dưới dải này vì có thể bị lớp che boot 10000–19999 hoặc Debug 20000–29999 che.
 
 ```csharp
 public interface IDataCloudConflictView {
@@ -111,13 +121,21 @@ Dev iOS quản lý iCloud riêng Game Center: nil/đổi ubiquity identity làm 
 
 Dev chạy Editor dùng Auth simulation hiện có; Data.Cloud không tạo SignedIn riêng. Remote fixture nằm tại `Library/RiseOn/DataCloudSimulation`, tách theo account/iCloud mô phỏng; local snapshot thuộc Data simulation. Dev dùng **Add cloud copy from committed local**, sửa local qua Data Inspector, rồi **Sync at safe checkpoint** để kiểm view và nhiều candidates. Dev có thể chọn Offline, Quota, UnknownAfterWrite, đổi iCloud giả lập hoặc reset fixture khi đã dừng Play Mode.
 
-Dev mở Debug mục **Data.Cloud / Saves** để đọc dirty/pending/lỗi và inspect candidates đã decode bằng codec Data; chỉ bấm Sync khi đã dừng mutation. Công cụ không ghi payload/token vào log.
+Dev mở Debug nhóm **Data.Cloud**, mục **Inspect cloud saves** để đọc dirty/pending/lỗi và inspect candidates đã decode bằng codec Data; chỉ bấm Sync khi đã dừng mutation. Công cụ không ghi payload/token vào log.
 
 Dev dùng `RODC001` để phát hiện semantic calls trực tiếp PGS Saved Games/GameKit Saved Games từ assembly tham chiếu Data.Cloud. Assembly của package/adapters/vendor được miễn theo identity, namespace game không được miễn. Dev có lý do riêng dùng pragma cục bộ `#pragma warning disable RODC001` kèm giải thích; JNI/PInvoke tự viết vẫn cần review vì analyzer C# không biết nội dung native.
 
 Dev bảo trì dùng [runner acceptance](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/1.0.0/tools/cloud_acceptance.py) với [fixture](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/1.0.0/tools/cloud-acceptance~/README.md) trong project riêng để chạy EditMode/PlayMode, compile Player Android/iOS, và dùng project thiếu Odin để kiểm Requirements. [Script analyzer](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/1.0.0/tools/cloud_analyzer.py) dùng compiler path explicit, Roslyn 4.3.1 và netstandard 2.0.3; `--check` đối chiếu DLL với source. Dev phát hành vẫn phải kiểm IL2CPP, cloud có tài khoản, hai thiết bị, quota và switch account/iCloud trên môi trường test; Editor không chứng minh delivery.
 
 Nguồn cho dev tích hợp native: [SnapshotsClient](https://developers.google.com/android/reference/com/google/android/gms/games/SnapshotsClient), [Google Saved Games](https://developer.android.com/games/pgs/android/saved-games), [Apple fetch Saved Games](https://developer.apple.com/documentation/gamekit/gklocalplayer/fetchsavedgames(completionhandler:)).
+
+Dev dùng **Discard unapplied binding edits** để khôi phục bindings về lần Apply hoặc lúc tạo settings; cấu hình Boot, view và simulation được giữ. Dev rời trang khi còn sửa bindings sẽ chọn Apply hoặc Discard. Dev đặt settings tại `Assets/RiseOn/Data.Cloud/Resources/`, giữ code Apply tại `Assets/RiseOn/Data.Cloud/Generated/`, rồi đưa asset và generated files vào source control.
+
+Dev build desktop/WebGL nhận một lỗi khởi tạo rõ và kết quả `Unsupported`; Boot trả `NotApplicable` cho cloud, cho phép phần local tiếp tục. Validator không chặn Player chỉ vì nền tảng ngoài Android/iOS.
+
+Dev cho phép Auth LocalOnly vẫn nhận Data.Cloud `Degraded` với nguồn/lý do và postcondition cho phép bước sau chạy, kể cả khi danh sách binding rỗng. Dev xử lý lỗi cấu hình thật qua Boot failure.
+
+Dev mở asset có sẵn nhưng chưa có mốc Discard cần Apply bindings một lần; dev tạo settings mới có mốc Discard ngay từ lúc tạo.
 
 ## Thành phần
 

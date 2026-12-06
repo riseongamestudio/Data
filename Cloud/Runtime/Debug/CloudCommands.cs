@@ -4,7 +4,7 @@ using RiseOn.Debug;
 using UnityEngine.UIElements;
 namespace RiseOn.Data.Cloud {
     internal static partial class CloudCommands {
-        [DebugElement("Data.Cloud / Saves")]
+        [DebugElement("Inspect cloud saves")]
         private static VisualElement Saves() {
             var root = new VisualElement();
             var state = new Label(); state.style.whiteSpace = WhiteSpace.Normal; root.Add(state);

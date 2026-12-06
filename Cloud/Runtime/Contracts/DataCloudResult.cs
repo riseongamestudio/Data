@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 namespace RiseOn.Data.Cloud {
-    public enum DataCloudCode { Ready, AcceptedBySdk, NotInitialized, NotAuthenticated, Busy, NeedsSafeSync, ConflictPending, OwnerMismatch, StaleLocal, StaleContext, InvalidCandidate, TooLarge, Offline, Quota, Unavailable, Configuration, LocalError, ReceiptFailed, UnknownOutcome, ViewError, Canceled }
+    public enum DataCloudCode { Ready, AcceptedBySdk, NotInitialized, NotAuthenticated, Busy, NeedsSafeSync, ConflictPending, OwnerMismatch, StaleLocal, StaleContext, InvalidCandidate, TooLarge, Offline, Quota, Unavailable, Configuration, LocalError, ReceiptFailed, UnknownOutcome, ViewError, Canceled, Unsupported }
     public enum DataCloudPhase { Boot, Identity, Read, Decode, Choose, Import, Preflight, Pending, Dispatch, Receipt, Lifecycle, Observer }
     public sealed class DataCloudResult {
         public Guid Slot { get; }
