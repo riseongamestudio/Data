@@ -37,7 +37,7 @@ Dev cài các dependency theo bảng; UPM resolve version trong package.json. De
 
 Dev Windows chạy Editor simulation và Android mà không cần Apple SDK. Dev iOS cài Apple packages và native libraries trên Mac theo [Auth](https://github.com/riseongamestudio/Auth#cài-đặt), rồi cấu hình entitlement/container trong Apple Build Settings.
 
-Dev dùng checkout phát triển override dependency cùng đợt bằng `file:`; người phát hành chờ các version đã khai được served trước khi phát hành pack này.
+Dev cài các dependency trong bảng từ registry. Người phát triển checkout local có thể override bằng `file:` trong project thử riêng.
 
 ## Cài đặt
 
@@ -69,7 +69,7 @@ Dev dùng phiên bản registry theo entry sau; khi phát triển local, thay ve
 
 <!-- riseon:self-install -->
 ```json
-{ "dependencies": { "com.riseon.data.cloud": "1.0.0" } }
+{ "dependencies": { "com.riseon.data.cloud": "2.0.0" } }
 ```
 <!-- /riseon:self-install -->
 
@@ -125,7 +125,7 @@ Dev mở Debug nhóm **Data.Cloud**, mục **Inspect cloud saves** để đọc 
 
 Dev dùng `RODC001` để phát hiện semantic calls trực tiếp PGS Saved Games/GameKit Saved Games từ assembly tham chiếu Data.Cloud. Assembly của package/adapters/vendor được miễn theo identity, namespace game không được miễn. Dev có lý do riêng dùng pragma cục bộ `#pragma warning disable RODC001` kèm giải thích; JNI/PInvoke tự viết vẫn cần review vì analyzer C# không biết nội dung native.
 
-Dev bảo trì dùng [runner acceptance](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/1.0.0/tools/cloud_acceptance.py) với [fixture](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/1.0.0/tools/cloud-acceptance~/README.md) trong project riêng để chạy EditMode/PlayMode, compile Player Android/iOS, và dùng project thiếu Odin để kiểm Requirements. [Script analyzer](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/1.0.0/tools/cloud_analyzer.py) dùng compiler path explicit, Roslyn 4.3.1 và netstandard 2.0.3; `--check` đối chiếu DLL với source. Dev phát hành vẫn phải kiểm IL2CPP, cloud có tài khoản, hai thiết bị, quota và switch account/iCloud trên môi trường test; Editor không chứng minh delivery.
+Dev bảo trì dùng [runner acceptance](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/2.0.0/tools/cloud_acceptance.py) với [fixture](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/2.0.0/tools/cloud-acceptance~/README.md) trong project riêng để chạy EditMode/PlayMode, compile Player Android/iOS, và dùng project thiếu Odin để kiểm Requirements. [Script analyzer](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/2.0.0/tools/cloud_analyzer.py) dùng compiler path explicit, Roslyn 4.3.1 và netstandard 2.0.3; `--check` đối chiếu DLL với source. Dev phát hành vẫn phải kiểm IL2CPP, cloud có tài khoản, hai thiết bị, quota và switch account/iCloud trên môi trường test; Editor không chứng minh delivery.
 
 Nguồn cho dev tích hợp native: [SnapshotsClient](https://developers.google.com/android/reference/com/google/android/gms/games/SnapshotsClient), [Google Saved Games](https://developer.android.com/games/pgs/android/saved-games), [Apple fetch Saved Games](https://developer.apple.com/documentation/gamekit/gklocalplayer/fetchsavedgames(completionhandler:)).
 

@@ -4,7 +4,9 @@ Người tích hợp xem mục này để biết API và cách dùng package. Th
 
 ## [Unreleased]
 
-### Đề xuất 2.0.0
+## [2.0.0] - 2026-12-06
+
+### Thay đổi
 
 - Dev tích hợp dùng `DataCloudSdk.Boot` thay `new DataCloudBootStep()` vì constructor chỉ còn internal; dev dùng Data 2.0.0.
 - Dev chọn desktop/WebGL trong Editor vẫn nhận lỗi cấu hình conflict view/ordering và bindings; build Player unsupported bỏ qua native/common cloud validation để local Data tiếp tục chạy.
@@ -17,7 +19,7 @@ Người tích hợp xem mục này để biết API và cách dùng package. Th
 - Dev boot Auth cancel/LocalOnly cùng zero binding nhận Degraded có nguồn hợp lệ; Boot hoàn tất. Dev dùng custom conflict view mặc định 32760 trong dải decision 30000–32767; validator báo cấu hình tự che. Dev xóa binding bằng icon X chung của Utils.
 - Dev Apply bindings nhận generated source có Odin gate, kể cả khi catalog không rỗng.
 - Dev mở Debug thấy caption bắt đầu bằng động từ; Debug cùng đợt nhóm theo displayName của package.
-- Người phát hành giữ version trong package.json tới bước phát hành; dùng Bootstrapper 3.0.0 đã served và chờ Debug 3.0.0, Auth 2.0.0 và dependency nội bộ trong package.json được served. Dev dùng Utils 5.1.1 và Serializables 2.3.1 khi có dependency này.
+- Dev cài các dependency đúng version trong package.json từ registry; dev cài Odin riêng trước khi dùng pack.
 
 ## [1.0.0] - 2026-12-05
 
