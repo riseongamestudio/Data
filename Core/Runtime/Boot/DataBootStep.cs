@@ -5,6 +5,7 @@ using RiseOn.Bootstrapper;
 using UnityEngine;
 namespace RiseOn.Data {
     public sealed class DataBootStep : BootStep {
+        internal DataBootStep() { }
         internal enum Stage { LoadLocal }
         private readonly BootStepSettings defaults = DataSettings.DefaultBoot();
         public override BootStepSettings Settings => DataSettings.Current != null ? DataSettings.Current.boot : defaults;

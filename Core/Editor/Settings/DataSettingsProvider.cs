@@ -16,22 +16,38 @@ namespace RiseOn.Data.Editor {
         private string previewSignature;
         private string message;
         private Vector2 scroll;
+        private bool pageDrawn;
+        private bool reloading;
+        public override void OnActivate(string searchContext, UnityEngine.UIElements.VisualElement root) { reloading = false; AssemblyReloadEvents.beforeAssemblyReload += Reloading; }
+        private void Reloading() { reloading = true; }
         internal DataSettingsProvider() : base("Project/RiseOn/Data", SettingsScope.Project) { label = "Data"; }
         [SettingsProvider] private static SettingsProvider Create() { return new DataSettingsProvider(); }
         [MenuItem("RiseOn/Data/Settings")] internal static void Open() { SettingsService.OpenProjectSettings("Project/RiseOn/Data"); }
         internal static void CreateAsset() {
             if (DataSettings.Current != null) return;
             Directory.CreateDirectory(Path.GetDirectoryName(DataSettings.AssetPath));
-            AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<DataSettings>(), DataSettings.AssetPath); AssetDatabase.SaveAssets();
+            var settings = ScriptableObject.CreateInstance<DataSettings>(); settings.appliedAuthoring = DataArtifacts.Authoring(settings); AssetDatabase.CreateAsset(settings, DataSettings.AssetPath); AssetDatabase.SaveAssets();
         }
-        public override void OnDeactivate() { tree?.Dispose(); tree = null; }
-        public override void OnGUI(string searchContext) {
+        public override void OnDeactivate() {
+            AssemblyReloadEvents.beforeAssemblyReload -= Reloading;
             var settings = DataSettings.Current;
+            if (pageDrawn && !reloading && DataArtifacts.HasPending(settings)) {
+                try {
+                    var canDiscard = !string.IsNullOrEmpty(settings.appliedAuthoring);
+                    if (EditorUtility.DisplayDialog("Unapplied Data catalog and preservation", "Apply writes the catalog and preservation. Renamed usages require Preview renames and Refactor on this page first. Discard restores only unapplied authoring edits; scripts and runtime settings are unchanged.", "Apply catalog and preservation", canDiscard ? "Discard unapplied edits" : "Keep unapplied edits")) DataArtifacts.Apply(settings);
+                    else if (canDiscard) DataArtifacts.Discard(settings);
+                } catch (Exception error) { UnityEngine.Debug.LogException(error); }
+            }
+            pageDrawn = false; tree?.Dispose(); tree = null; }
+        public override void OnGUI(string searchContext) {
+            pageDrawn = true;
+            var settings = DataSettings.Current;
+            var previousLabelWidth = EditorGUIUtility.labelWidth;
             EditorGUIUtility.labelWidth = Mathf.Min(135, EditorGUIUtility.currentViewWidth * .4f);
             scroll = EditorGUILayout.BeginScrollView(scroll);
             if (message != null) EditorGUILayout.HelpBox(message, MessageType.Info);
             foreach (var issue in DataArtifacts.Issues()) issue.Draw();
-            if (settings == null) { EditorGUILayout.EndScrollView(); return; }
+            if (settings == null) { EditorGUILayout.EndScrollView(); EditorGUIUtility.labelWidth = previousLabelWidth; return; }
             if (tree == null || drawn != settings) { tree?.Dispose(); drawn = settings; tree = PropertyTree.Create(settings); }
             tree.UpdateTree();
             using (var section = Section.Foldout("Data.Keys", "Keys", "Each key stores one whole object. Apply writes typed factories and link.xml.", buttons: 1, onFold: (expanded, recursive) => {
@@ -63,12 +79,15 @@ namespace RiseOn.Data.Editor {
                     }
                     EditorGUILayout.HelpBox("Apply writes Assets/RiseOn/Data/Generated/DataKeys.g.cs and link.xml. Runtime always uses Newtonsoft JSON.", MessageType.Info);
                     if (GUILayout.Button("Preview renames")) Run(() => { preview = DataRename.Preview(KeysType(), Renames(settings)); previewSignature = Signature(settings); message = preview.Paths.Count is 0 ? "No game usages need renaming." : string.Join("\n", preview.Paths); });
-                    if (preview != null && GUILayout.Button("Refactor usages and Apply")) Run(() => {
+                    if (preview != null && GUILayout.Button("Refactor usages and apply catalog and preservation")) Run(() => {
                         if (previewSignature != Signature(settings)) throw new InvalidOperationException("Key edits changed. Preview again.");
                         DataArtifacts.Refactor(settings, preview); preview = null; message = "Renamed usages and applied Data artifacts.";
                     });
-                    if (GUILayout.Button("Apply")) Run(() => { DataArtifacts.Apply(settings); message = "Data keys and preservation artifacts applied."; });
-                    if (GUILayout.Button("Revert names")) Run(() => {
+                    if (GUILayout.Button("Apply catalog and preservation")) Run(() => { DataArtifacts.Apply(settings); message = "Data keys and preservation artifacts applied."; });
+                    if (!string.IsNullOrEmpty(settings.appliedAuthoring) && DataArtifacts.HasPending(settings) && GUILayout.Button("Discard unapplied catalog and preservation edits")) Run(() => { DataArtifacts.Discard(settings); preview = null; tree.UpdateTree(); });
+                    if (settings.keys.Any(value => !string.IsNullOrEmpty(value.previousSymbol)) && GUILayout.Button("Undo applied rename and usages")) Run(() => {
+                        if (DataArtifacts.HasPending(settings)) throw new InvalidOperationException("Apply or discard unapplied catalog edits before undoing an applied rename. For pending names, Preview and Refactor their usages first.");
+                        if (!EditorUtility.DisplayDialog("Undo applied rename and usages", "Reverse the last applied key rename in the catalog and source usages? Apply or discard unapplied catalog edits first; pending names require Preview and Refactor. Boot settings are preserved. Review source changes separately from asset Undo.", "Undo rename and usages", "Cancel")) return;
                         if (settings.keys.Any(x => x.previousSymbol != null && x.previousSymbol.Length > 0)) {
                             var renames = settings.keys.Where(x => !string.IsNullOrEmpty(x.previousSymbol) && x.previousSymbol != x.appliedSymbol).Select(x => (x.appliedSymbol, x.previousSymbol)).ToArray();
                             var reverse = DataRename.Preview(KeysType(), renames); message = "Reverse refactor: " + string.Join(", ", reverse.Paths);
@@ -83,7 +102,7 @@ namespace RiseOn.Data.Editor {
                 if (section.Open) { EditorGUILayout.HelpBox("Data Inspector uses the same queue and codec in an isolated fixture. Choose runtime explicitly to inspect a running game.", MessageType.Info); if (GUILayout.Button("Open Data Inspector")) DataInspector.Open(); }
             }
             if (tree.ApplyChanges()) Changed(settings);
-            EditorGUILayout.EndScrollView();
+            EditorGUILayout.EndScrollView(); EditorGUIUtility.labelWidth = previousLabelWidth;
             static (string From, string To)[] Renames(DataSettings settings) { return settings.keys.Where(x => !string.IsNullOrEmpty(x.appliedSymbol) && x.appliedSymbol != x.symbol).Select(x => (x.appliedSymbol, x.symbol)).ToArray(); }
             static void Remove(DataSettingsProvider context, DataSettings settings, int index) {
                 context.Run(() => {

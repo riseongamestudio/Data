@@ -4,7 +4,8 @@
     "RiseOn.Data",
     "RiseOn.Data.Editor",
     "RiseOn.Utils.Editor",
-    "RiseOn.Serializables"
+    "RiseOn.Serializables",
+    "RiseOn.Bootstrapper"
   ],
   "includePlatforms": [
     "Editor"

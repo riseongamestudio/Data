@@ -18,19 +18,19 @@ Dành cho lập trình viên Unity: `com.riseon.data` lưu snapshot local theo t
 
 ## Yêu cầu
 
-Người tích hợp cần Unity 6000.3, Odin Inspector từ Asset Store, Bootstrapper 1.0.0, Debug 1.0.0, Utils 4.1.0, Serializables 2.3.0 và Newtonsoft JSON UPM 3.2.2. Manifest khai dependency UPM; Odin cài riêng. Thiếu Odin thì Requirements assembly báo lỗi rõ và các assembly còn lại không compile.
+Dev cài các dependency theo bảng; UPM resolve version trong package.json. Dev cài Odin riêng trước khi dùng pack.
 
-| Phụ thuộc | Cách có | Người tích hợp dùng cho |
-|---|---|---|
-| Unity 6000.3 | Unity Hub | Chạy pack |
-| Odin Inspector | Asset Store, cài tay | Settings, typed Inspector và gate assembly |
-| `com.riseon.bootstrapper` 1.0.0 | Tự cài theo package.json, registry RiseOn | BootStep local trước gameplay |
-| `com.riseon.debug` 1.0.0 | Tự cài theo package.json, registry RiseOn | Status, snapshot và Flush explicit |
-| `com.riseon.utils` 4.1.0 | Tự cài theo package.json, registry RiseOn | Settings controls, DeferredSave và CodeRename |
-| `com.riseon.serializables` 2.3.0 | Tự cài theo package.json, registry RiseOn | SerType picker |
-| `com.unity.nuget.newtonsoft-json` 3.2.2 | Tự cài theo package.json, Unity Registry | Codec JSON cố định |
+| Package hoặc công cụ | Version tối thiểu | Cách có | Dev dùng cho |
+|---|---|---|---|
+| Unity | 6000.3 | Unity Hub | Chạy Editor và Player |
+| Odin Inspector | Bản hỗ trợ Unity 6000.3 | Asset Store, cài tay | Mở Settings và bật gate assembly `ODIN_INSPECTOR` |
+| `com.riseon.bootstrapper` | 3.0.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
+| `com.riseon.debug` | 3.0.0 | UPM, registry RiseOn | Nhóm công cụ theo tên pack và kiểm dữ liệu |
+| `com.riseon.utils` | 5.1.1 | UPM, registry RiseOn | Dùng Settings controls, DeferredSave và CodeRename |
+| `com.riseon.serializables` | 2.3.1 | UPM, registry RiseOn | Chọn kiểu và cấu hình được serialize |
+| `com.unity.nuget.newtonsoft-json` | 3.2.2 | UPM, Unity Registry | Đọc và ghi snapshot JSON |
 
-Người đọc bảng hiểu “Tự cài” là Package Manager lấy version từ Unity Registry và registry trong manifest, kể cả khi cài Data qua Git.
+Dev dùng checkout phát triển override dependency cùng đợt bằng `file:`; người phát hành chờ các version đã khai được served trước khi phát hành pack này.
 
 ## Cài đặt
 
@@ -54,13 +54,13 @@ Người dùng Git thêm `https://github.com/riseongamestudio/Data.git?path=/Cor
 
 Người dùng gameplay chỉ đọc/ghi local qua DataSdk. Game sở hữu model, validation/migration, legacy importer và lịch checkpoint. Data sở hữu envelope/backup/recovery, FIFO writer và committed snapshot. Consumer quan sát/import/metadata bằng API công khai; Data không biết cloud hoặc owner.
 
-Người tích hợp dùng DataSdk và các contract/key/result công khai. DataStore và Stage của DataBootStep là internal; Editor/tests của pack truy cập bằng friend assembly. Tool ngoài pack cần chuyển từ constructor store sang Boot/API DataSdk.
+Người tích hợp dùng DataSdk và các contract/key/result công khai. Dev dùng instance `DataSdk.Boot`; constructor `DataBootStep` chỉ dành cho nội bộ pack. DataStore và Stage của DataBootStep là internal; Editor/tests của pack truy cập bằng friend assembly. Tool ngoài pack cần chuyển từ constructor store sang Boot/API DataSdk.
 
 ## Hướng dẫn nhanh
 
 Người tích hợp mở **Project Settings > RiseOn > Data**, tạo settings, thêm key với tên C#, concrete model public có constructor public không tham số, schema từ 1 và contract/importer nếu cần. Model dùng fields/properties JSON thông thường; không cần attribute hay partial. Validator chặn graph chứa UnityEngine.Object, object/interface hoặc converter chưa được hỗ trợ. Dictionary dùng key string. Snapshot phải dùng đúng kiểu concrete đã khai tại root, member và phần tử collection; codec từ chối subtype bằng InvalidModel trước enqueue, không đổi file/version/checkpoint.
 
-Người tích hợp bấm **Apply** để ghi `Assets/RiseOn/Data/Generated/DataKeys.g.cs`, `link.xml` và fingerprint; giữ artifact trong source control. Keys ở namespace `RiseOn.Data.Generated`. Preservation giữ ctor/member của model và graph lồng nhau. Import/build chỉ kiểm stale, không tự sinh lại.
+Người tích hợp bấm **Apply catalog and preservation** để ghi `Assets/RiseOn/Data/Generated/DataKeys.g.cs`, `link.xml` và fingerprint; giữ artifact trong source control. Keys ở namespace `RiseOn.Data.Generated`. Preservation giữ ctor/member của model và graph lồng nhau. Import/build chỉ kiểm stale, không tự sinh lại.
 
 Người viết gameplay khai `declaration.Requires(DataSdk.Boot)` trong BootStep, rồi gọi API trên Unity main thread sau boot. Một key = một object nguyên khối = một file chính; dữ liệu cần commit cùng nhau ở chung object.
 
@@ -106,11 +106,13 @@ Người phát triển pack khai `[assembly: DataSlot("<guid N>", "State", typeo
 
 ## Công cụ
 
-Người đổi tên key dùng Preview renames → Refactor usages and Apply. Preview kết hợp Utils CodeRename với Roslyn để hợp nhất reference semantic qua mọi tổ hợp `#if` trong mỗi file Assets/embedded package, kể cả script bị loại khỏi assembly hiện tại; Delete kiểm usages cùng đường này. Preview từ chối file có hơn 10 symbol điều kiện hoặc reference không resolve được, không sửa source khi chưa chứng minh được binding. Thay file/thêm script sau preview phải preview lại. Revert sau Apply dùng applied name → previous name, bỏ draft tên chưa Apply; GUID/file save giữ nguyên. Source read-only/stale hoặc ghi artifact lỗi trả lỗi và khôi phục source/settings đã sửa; lỗi khôi phục liệt kê đường dẫn cần xử lý. Không alias tương thích.
+Người đổi tên key dùng Preview renames → Refactor usages and apply catalog and preservation. Preview kết hợp Utils CodeRename với Roslyn để hợp nhất reference semantic qua mọi tổ hợp `#if` trong mỗi file Assets/embedded package, kể cả script bị loại khỏi assembly hiện tại; Delete kiểm usages cùng đường này. Preview từ chối file có hơn 10 symbol điều kiện hoặc reference không resolve được, không sửa source khi chưa chứng minh được binding. Thay file/thêm script sau preview phải preview lại. **Undo applied rename and usages** (Apply hoặc Discard toàn bộ draft catalog trước; rename đang sửa cần Preview/Refactor) đảo rename gần nhất trong catalog và source sau khi dev xác nhận; GUID/file save giữ nguyên. Source read-only/stale hoặc ghi artifact lỗi trả lỗi và khôi phục source/settings đã sửa; lỗi khôi phục liệt kê đường dẫn cần xử lý. Không alias tương thích.
 
 Người kiểm dữ liệu mở **RiseOn > Data > Inspector**, chọn Simulation/Runtime rõ ràng. Editor Boot dùng `Library/RiseOn/DataSimulation/Store`; fixture Inspector riêng dùng `Library/RiseOn/DataSimulation/Inspector/Store`, cùng engine/queue/Newtonsoft. Chọn Runtime dùng chính writer của DataSdk đang chạy; không mở writer thứ hai hoặc tự mở player save. Load draft giải mã typed object qua Odin; Save dùng token lúc đọc, stale/error giữ draft. Create draft explicit khi Missing, Save validate. Fixture có inject primary/backup hỏng, schema tương lai, disk-full, denied, gián đoạn promote/import marker và reset xác nhận. Runtime Debug xem status/version/schema/queue, đọc snapshot explicit và Flush; không tự log payload.
 
 Người viết game nhận RODA001 semantic khi File/Stream/PlayerPrefs có thể bypass save API trong assembly tham chiếu Data. Literal root Assets/Packages/Library/Logs được bỏ qua; path động cần review. Importer hoặc IO ngoài save dùng pragma cục bộ kèm lý do. Analyzer và guard bytes/version có giới hạn, không phát hiện mọi writer ngoài process.
+
+Dev dùng **Discard unapplied catalog and preservation edits** để khôi phục authoring về lần Apply hoặc lúc tạo settings; thao tác này giữ source và cấu hình Boot. Dev dùng Preview/Refactor trên trang trước khi rời nếu muốn sửa cả usages của rename; hộp Apply/Discard chỉ áp dụng catalog và artifact của pack. Dev mở lại asset đã tạo trước khi có snapshot cần Apply một lần để có mốc Discard.
 
 ## Thành phần
 

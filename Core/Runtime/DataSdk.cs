@@ -31,9 +31,9 @@ namespace RiseOn.Data {
         public static Task<DataResult<MetadataVersion>> UpdateMetadataAsync(DataKey key, string metadataNamespace, byte[] bytes, MetadataVersion expected, CancellationToken token = default) { return Store == null ? NotReadyTask<MetadataVersion>(key) : Store.UpdateMetadataAsync(key, metadataNamespace, bytes, expected, token); }
         public static Task<DataResult<DataCommit>> ResetAsync(DataKey key, LocalVersion expected, CancellationToken token = default) { return Store == null ? NotReadyTask<DataCommit>(key) : Store.ResetAsync(key, expected, token); }
 #if UNITY_EDITOR || DEBUG_TOOLS
-        [DebugAction("Data / Flush local writes")]
+        [DebugAction("Flush local writes")]
         private static async Task<DebugResult> FlushDebug() { var result = await FlushAsync(); return result.IsSuccess ? DebugResult.Success(result.ToString()) : DebugResult.Failed(result.ToString()); }
-        [DebugElement("Data / Local slots")]
+        [DebugElement("Inspect local slots")]
         private static UnityEngine.UIElements.VisualElement DebugSlots() {
             var view = new UnityEngine.UIElements.VisualElement();
             foreach (var key in DataCatalog.Keys) {

@@ -22,6 +22,7 @@ namespace RiseOn.Data {
         [SerializeField] internal List<DataSlotSettings> keys = new();
         [SerializeField] internal BootStepSettings boot = DefaultBoot();
         [SerializeField, HideInInspector] internal string fingerprint;
+        [SerializeField, HideInInspector] internal string appliedAuthoring;
         internal static DataSettings Current => Resources.Load<DataSettings>(ResourceName);
         internal static BootStepSettings DefaultBoot() { var value = new BootStepSettings(); value.Stages.Add(new BootStageSettings("LoadLocal", "Loading local data")); value.Actions.Clear(); return value; }
     }

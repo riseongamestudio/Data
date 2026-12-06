@@ -18,6 +18,7 @@ namespace RiseOn.Data.Tests {
         public Progress Decode(byte[] bytes) { throw new InvalidOperationException("Validation must not decode saves."); }
     }
     public sealed class DataArtifactTests {
+        [Test] public void BootHasNoPublicConstructor() { Assert.IsEmpty(typeof(DataBootStep).GetConstructors()); Assert.AreSame(DataSdk.Boot, DataSdk.Boot); }
         private DataSettings settings;
         [SetUp] public void Setup() { settings = ScriptableObject.CreateInstance<DataSettings>(); settings.keys.Add(new DataSlotSettings { guid = "e15bb6fb8fda41bdb3cb375723491181", symbol = "Progress", model = new SerType(typeof(NestedProgress)) }); }
         [TearDown] public void Teardown() { UnityEngine.Object.DestroyImmediate(settings); }
