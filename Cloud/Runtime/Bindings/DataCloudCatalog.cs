@@ -17,13 +17,13 @@ namespace RiseOn.Data.Cloud {
     internal abstract class CloudBinding {
         internal DataKey Key { get; }
         internal int Budget { get; }
-        internal LocalVersion Version;
+        internal LocalVersion version;
         protected CloudBinding(DataKey key, int budget) { Key = key; Budget = budget; }
         internal abstract string Validate(int schema, byte[] bytes);
 #if UNITY_EDITOR || DEBUG_TOOLS
         internal abstract string Describe(int schema, byte[] bytes);
 #endif
-        internal CommittedSnapshot Read() { return DataSdk.ReadCommittedBytes(Key, Version); }
+        internal CommittedSnapshot Read() { return DataSdk.ReadCommittedBytes(Key, version); }
     }
     internal sealed class CloudBinding<T> : CloudBinding where T : class {
         private readonly DataKey<T> key;

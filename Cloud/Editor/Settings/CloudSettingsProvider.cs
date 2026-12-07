@@ -49,14 +49,14 @@ namespace RiseOn.Data.Cloud.Editor {
                 tree.UpdateTree();
                 using (var section = Section.Foldout("DataCloud.Keys", "Keys", "References the Data catalog. Removing a binding retains its cloud file.", buttons: 1)) {
                     if (section.Button(0, SdfIconType.Plus, "Choose a Data key")) {
-                        var choices = (references ?? CloudArtifacts.References()).Where(value => settings.keys.All(entry => entry.key != value.Key.Id.ToString("N"))).ToArray();
+                        var choices = (references ?? CloudArtifacts.References()).Where(value => settings.keys.All(entry => entry.key != value.key.Id.ToString("N"))).ToArray();
                         var rect = GUILayoutUtility.GetLastRect();
-                        RiseOn.Utils.Editor.SearchWindow.ChoiceSearchWindow.Open(rect, "Add cloud key", choices.Select(value => new RiseOn.Utils.Editor.SearchWindow.SearchChoice<CloudArtifacts.Reference>(value.Key.Name, value)), picked => { Undo.RecordObject(settings, "Add cloud key"); settings.keys.Add(new CloudSlotSettings { key = picked.Key.Id.ToString("N") }); Changed(settings); });
+                        RiseOn.Utils.Editor.SearchWindow.ChoiceSearchWindow.Open(rect, "Add cloud key", choices.Select(value => new RiseOn.Utils.Editor.SearchWindow.SearchChoice<CloudArtifacts.Reference>(value.key.Name, value)), picked => { Undo.RecordObject(settings, "Add cloud key"); settings.keys.Add(new CloudSlotSettings { key = picked.key.Id.ToString("N") }); Changed(settings); });
                     }
                     if (section.Open) {
                         if (settings.keys.Count is 0) EditorGUILayout.HelpBox("Choose Data keys to sync. Unselected keys stay local.", MessageType.Info);
                         for (var i = 0; i < settings.keys.Count; i++) {
-                            var entry = settings.keys[i]; var key = references?.FirstOrDefault(value => value.Key.Id.ToString("N") == entry.key)?.Key;
+                            var entry = settings.keys[i]; var key = references?.FirstOrDefault(value => value.key.Id.ToString("N") == entry.key)?.key;
                             using (new EditorGUILayout.HorizontalScope()) {
                                 GUILayout.Label(new GUIContent(key?.Name ?? "Removed Data key", entry.key), new GUIStyle(EditorStyles.label) { clipping = TextClipping.Ellipsis }, GUILayout.MinWidth(0), GUILayout.ExpandWidth(true), GUILayout.Height(EditorGUIUtility.singleLineHeight));
                                 GUILayout.Label(new GUIContent("Bytes", "Measured whole-envelope byte budget."), GUILayout.Width(34));
@@ -83,13 +83,13 @@ namespace RiseOn.Data.Cloud.Editor {
                     if (section.Open) {
                         Draw(tree, "simulationSortingOrder", "Sorting order");
                         var fixture = CloudSimulationSettings.instance;
-                        ChoiceFieldUtils.Enum(new GUIContent("Network outcome"), fixture.scenario, picked => { Undo.RecordObject(fixture, "Change cloud simulation"); fixture.scenario = picked; fixture.Store(); CloudSimulation.Current?.NotifyReconnect(); });
+                        ChoiceFieldUtils.Enum(new GUIContent("Network outcome"), fixture.scenario, picked => { Undo.RecordObject(fixture, "Change cloud simulation"); fixture.scenario = picked; fixture.Store(); CloudSimulation.current?.NotifyReconnect(); });
                         if (GUILayout.Button("Open Auth simulation")) SettingsService.OpenProjectSettings("Project/RiseOn/Auth");
                         if (Application.isPlaying && settings.keys.Count > 0) {
-                            var selected = (references ?? CloudArtifacts.References()).Where(value => settings.keys.Any(entry => entry.key == value.Key.Id.ToString("N"))).ToArray();
-                            ChoiceFieldUtils.Value(new GUIContent("Fixture key"), selected.Select(value => (value.Key.Name, value.Key.Id)).ToArray(), simulationKey, value => simulationKey = value);
+                            var selected = (references ?? CloudArtifacts.References()).Where(value => settings.keys.Any(entry => entry.key == value.key.Id.ToString("N"))).ToArray();
+                            ChoiceFieldUtils.Value(new GUIContent("Fixture key"), selected.Select(value => (value.key.Name, value.key.Id)).ToArray(), simulationKey, value => simulationKey = value);
                             if (GUILayout.Button("Add cloud copy from committed local")) Seed(this);
-                            if (GUILayout.Button("Switch simulated iCloud identity")) CloudSimulation.Current?.SwitchIdentity();
+                            if (GUILayout.Button("Switch simulated iCloud identity")) CloudSimulation.current?.SwitchIdentity();
                             EditorGUILayout.HelpBox("Add a cloud copy, edit local through Data Inspector, then Sync here to test choosing a whole version.", MessageType.Info);
                         }
                         if (Application.isPlaying && GUILayout.Button("Sync at safe checkpoint")) Run(() => { _ = DataCloudSdk.SyncAsync(); });

@@ -3,24 +3,24 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 namespace RiseOn.Data.Cloud {
     internal sealed class RemoteCopy {
-        internal string Id;
-        internal byte[] Bytes;
-        internal DateTime? SavedUtc;
-        internal string Device;
-        internal CloudEnvelope Envelope;
-        internal string Issue;
+        internal string id;
+        internal byte[] bytes;
+        internal DateTime? savedUtc;
+        internal string device;
+        internal CloudEnvelope envelope;
+        internal string issue;
     }
     internal sealed class RemoteRead {
-        internal List<RemoteCopy> Copies = new();
-        internal string Context;
-        internal bool ConfirmedMissing;
-        internal bool NativeConflict;
+        internal List<RemoteCopy> copies = new();
+        internal string context;
+        internal bool confirmedMissing;
+        internal bool nativeConflict;
     }
     internal sealed class CloudFault : Exception {
-        internal readonly DataCloudCode Code;
-        internal readonly string Domain, NativeCode;
-        internal readonly bool Dispatched;
-        internal CloudFault(DataCloudCode code, string detail, string domain = null, string nativeCode = null, bool dispatched = false) : base(detail) { Code = code; Domain = domain; NativeCode = nativeCode; Dispatched = dispatched; }
+        internal readonly DataCloudCode code;
+        internal readonly string domain, nativeCode;
+        internal readonly bool dispatched;
+        internal CloudFault(DataCloudCode code, string detail, string domain = null, string nativeCode = null, bool dispatched = false) : base(detail) { this.code = code; this.domain = domain; this.nativeCode = nativeCode; this.dispatched = dispatched; }
     }
     internal interface ICloudPlatform : IDisposable {
         string Name { get; }

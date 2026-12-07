@@ -4,6 +4,16 @@ Người tích hợp xem mục này để biết API và cách dùng package. Th
 
 ## [Unreleased]
 
+### Thay đổi
+
+- Người bảo trì dùng lowerCamelCase cho field implementation và fixture; dev giữ nguyên API public, key JSON cloud/bookkeeping và định dạng metadata.
+
+- Dev tích hợp cài `com.riseon.utils` tối thiểu 5.1.3 theo bản registry đã served.
+
+- Dev tích hợp dùng các bản cùng đợt: `com.riseon.data` 2.0.1, `com.riseon.auth` 2.0.1.
+
+- Dev tích hợp cài `com.riseon.bootstrapper` 3.0.1 theo bảng dependency trong README.
+
 ## [2.0.0] - 2026-12-06
 
 ### Thay đổi

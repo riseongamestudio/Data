@@ -4,8 +4,8 @@ using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 namespace RiseOn.Data.Cloud.Tests {
     public sealed class CloudEnvelopeTests {
-        private static CloudEnvelope Envelope(Guid id) { var bytes = Encoding.UTF8.GetBytes("{\"Level\":2}"); return new CloudEnvelope { Slot = id, Schema = 1, Owner = "Android:test", Commit = Guid.NewGuid().ToString("N"), Payload = bytes, Digest = CloudEnvelope.Hash(bytes) }; }
-        [Test] public void RoundTripIncludesLineageAndExactBytes() { var id = Guid.NewGuid(); var value = Envelope(id); value.Parent = Guid.NewGuid().ToString("N"); value.Discarded = new[] { Guid.NewGuid().ToString("N") }; var result = CloudEnvelope.Decode(value.Encode(), id); Assert.That(result.Payload, Is.EqualTo(value.Payload)); Assert.That(result.Parent, Is.EqualTo(value.Parent)); Assert.That(result.Discarded, Is.EqualTo(value.Discarded)); }
+        private static CloudEnvelope Envelope(Guid id) { var bytes = Encoding.UTF8.GetBytes("{\"Level\":2}"); return new CloudEnvelope { slot = id, schema = 1, owner = "Android:test", commit = Guid.NewGuid().ToString("N"), payload = bytes, digest = CloudEnvelope.Hash(bytes) }; }
+        [Test] public void RoundTripIncludesLineageAndExactBytes() { var id = Guid.NewGuid(); var value = Envelope(id); value.parent = Guid.NewGuid().ToString("N"); value.discarded = new[] { Guid.NewGuid().ToString("N") }; var result = CloudEnvelope.Decode(value.Encode(), id); Assert.That(result.payload, Is.EqualTo(value.payload)); Assert.That(result.parent, Is.EqualTo(value.parent)); Assert.That(result.discarded, Is.EqualTo(value.discarded)); }
         [TestCase("digest", "wrong")]
         [TestCase("owner", "")]
         [TestCase("commit", "invalid")]
