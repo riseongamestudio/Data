@@ -43,7 +43,7 @@ Người dùng registry thêm `com.riseon` tại `https://upm.riseongamestudio.c
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames", "com.cysharp"] }
   ],
-  "dependencies": { "com.riseon.data": "2.0.0" }
+  "dependencies": { "com.riseon.data": "2.0.1" }
 }
 ```
 <!-- /riseon:self-install -->

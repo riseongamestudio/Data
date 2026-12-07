@@ -4,6 +4,8 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-07
+
 ### Thay đổi
 
 - Dev Preview/Refactor/Undo rename dùng một lượt phân tích symbol cho Editor, Player và nhánh điều kiện; runner bỏ khởi tạo metadata ở assembly không có source ứng viên, giữ kiểm snapshot trước khi ghi. Người bảo trì dùng lowerCamelCase cho field nội bộ, giữ nguyên định dạng envelope và API công khai.

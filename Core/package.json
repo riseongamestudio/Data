@@ -1,6 +1,6 @@
 {
   "name": "com.riseon.data",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "displayName": "RiseOn Data",
   "description": "Typed local snapshots with versioned commits, recovery and opaque metadata.",
   "unity": "6000.3",
@@ -19,5 +19,5 @@
     "url": "https://github.com/riseongamestudio/Data.git",
     "directory": "Core"
   },
-  "documentationUrl": "https://github.com/riseongamestudio/Data/blob/com.riseon.data/2.0.0/Core/README.md"
+  "documentationUrl": "https://github.com/riseongamestudio/Data/blob/com.riseon.data/2.0.1/Core/README.md"
 }
