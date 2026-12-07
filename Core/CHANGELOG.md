@@ -4,6 +4,18 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-08
+
+### Sửa
+
+- Người bảo trì dùng Utils 6.0.0 cho helper test và điều phối rename dùng chung; không còn bản sao FileGuard hoặc compiler runner trong pack.
+
+
+### Sửa
+
+- Tài liệu package lõi chỉ hướng dẫn snapshot local và contract công khai; bỏ tên pack mở rộng khỏi phần giới thiệu. Danh mục package ở README gốc repo giữ nguyên.
+- Cài Bootstrapper 3.1.0, Debug 3.0.1 và Serializables 3.0.1 đã được kiểm cùng bản này; API và định dạng save không đổi.
+
 ## [2.0.1] - 2026-12-07
 
 ### Thay đổi

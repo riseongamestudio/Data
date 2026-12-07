@@ -1,8 +1,10 @@
 ﻿#pragma warning disable RODA001 // Editor source artifacts, not player saves.
 using System;
+using RiseOn.Utils.Editor;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using RiseOn.Utils.TestSupport;
 using RiseOn.Data.Editor;
 using UnityEditor;
 using UnityEngine;
@@ -13,15 +15,15 @@ namespace RiseOn.Data.Tests {
         public void UndoRequiresResolvedDraftAndPreservesOtherUsages(bool pending) {
             var settings = ScriptableObject.CreateInstance<DataSettings>();
             var paths = new[] { DataArtifacts.SourcePath, DataArtifacts.LinkPath };
-            var originals = paths.ToDictionary(path => path, path => File.Exists(path) ? File.ReadAllBytes(path) : null);
             var usage = "Assets/Editor/RenameUndoUsage_" + Guid.NewGuid().ToString("N") + ".cs";
+            using var guard = new FileGuard(paths.Concat(new[] { usage }).ToArray());
             AssetDatabase.StartAssetEditing();
             try {
                 settings.keys.Add(new DataSlotSettings { symbol = "Current", previousSymbol = "Earlier", model = new RiseOn.Serializables.SerType(typeof(Progress)) });
                 settings.keys.Add(new DataSlotSettings { symbol = "Other", model = new RiseOn.Serializables.SerType(typeof(Progress)) });
                 DataArtifacts.Apply(settings);
                 File.WriteAllText(usage, "using Alias = RiseOn.Data.Tests.RenameUndoKeys;\n/// <summary><see cref=\"Alias.Current\"/></summary>\ninternal static class RenameUndoUsage {\ninternal static int A => Alias.Current;\ninternal static int B => Alias.Other;\ninternal static string Text => \"Alias.Current\";\ninternal static string Symbol => nameof(Alias.Current);\n#if UNITY_ANDROID\ninternal static int Platform => Alias.Current;\n#elif UNITY_IOS\ninternal static int Platform => Alias.Current;\n#else\ninternal static int Platform => Alias.Current;\n#endif\n}");
-                var plan = DataRename.Preview(typeof(RenameUndoKeys), new[] { ("Current", "Earlier") });
+                var plan = CodeRename.Preview(typeof(RenameUndoKeys), new[] { ("Current", "Earlier") });
                 Assert.That(plan.Paths.Select(Path.GetFullPath), Does.Contain(Path.GetFullPath(usage)), "Preview must include a real source usage.");
                 var applied = EditorJsonUtility.ToJson(settings);
                 var appliedBytes = paths.ToDictionary(path => path, File.ReadAllBytes);
@@ -68,8 +70,7 @@ namespace RiseOn.Data.Tests {
                 }
             } finally {
                 try {
-                    foreach (var file in originals) { if (file.Value == null) File.Delete(file.Key); else File.WriteAllBytes(file.Key, file.Value); }
-                    File.Delete(usage); File.Delete(usage + ".meta");
+                    guard.Dispose();
                     UnityEngine.Object.DestroyImmediate(settings);
                 } finally { AssetDatabase.StopAssetEditing(); AssetDatabase.Refresh(); }
             }

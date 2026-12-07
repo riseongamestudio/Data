@@ -56,11 +56,11 @@ namespace RiseOn.Data.Editor {
                 throw;
             } finally { AssetDatabase.StopAssetEditing(); AssetDatabase.Refresh(); }
         }
-        internal static void Refactor(DataSettings settings, DataRename.Plan plan, bool reverse = false) {
+        internal static void Refactor(DataSettings settings, CodeRename.Plan plan, bool reverse = false) {
             if (reverse && HasPending(settings)) throw new InvalidOperationException("Apply or discard unapplied catalog edits before undoing an applied rename. For pending names, Preview and Refactor their usages first.");
             if (plan == null) throw new ArgumentNullException(nameof(plan));
             var renames = settings.keys.Select(key => (From: key.appliedSymbol, To: reverse && !string.IsNullOrEmpty(key.previousSymbol) ? key.previousSymbol : reverse ? key.appliedSymbol : key.symbol)).Where(x => !string.IsNullOrEmpty(x.From) && x.From != x.To).OrderBy(x => x.From, StringComparer.Ordinal).ToArray();
-            if (!renames.SequenceEqual(plan.renames.OrderBy(x => x.From, StringComparer.Ordinal))) throw new InvalidOperationException("Key edits changed. Preview again.");
+            if (!renames.SequenceEqual(plan.Renames.OrderBy(x => x.From, StringComparer.Ordinal))) throw new InvalidOperationException("Key edits changed. Preview again.");
             var snapshot = EditorJsonUtility.ToJson(settings);
             var originals = plan.Paths.ToDictionary(path => path, File.ReadAllBytes);
             foreach (var path in originals.Keys) if ((File.GetAttributes(path) & FileAttributes.ReadOnly) is not 0) throw new IOException("Rename target is read-only: " + path);
@@ -68,7 +68,7 @@ namespace RiseOn.Data.Editor {
                 Undo.RecordObject(settings, reverse ? "Revert Data names" : "Refactor Data names");
                 if (reverse) foreach (var key in settings.keys) key.symbol = string.IsNullOrEmpty(key.previousSymbol) ? key.appliedSymbol : key.previousSymbol;
                 Generate(settings);
-                DataRename.Apply(plan);
+                CodeRename.Apply(plan);
                 foreach (var key in settings.keys) {
                     if (reverse && !string.IsNullOrEmpty(key.previousSymbol)) { key.symbol = key.previousSymbol; key.appliedSymbol = key.previousSymbol; key.previousSymbol = null; }
                     else if (!reverse && key.appliedSymbol != key.symbol) { key.previousSymbol = key.appliedSymbol; key.appliedSymbol = key.symbol; }

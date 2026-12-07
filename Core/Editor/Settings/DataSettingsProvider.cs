@@ -12,7 +12,7 @@ namespace RiseOn.Data.Editor {
     internal sealed class DataSettingsProvider : SettingsProvider {
         private PropertyTree tree;
         private DataSettings drawn;
-        private DataRename.Plan preview;
+        private CodeRename.Plan preview;
         private string previewSignature;
         private string message;
         private Vector2 scroll;
@@ -78,7 +78,7 @@ namespace RiseOn.Data.Editor {
                         }
                     }
                     EditorGUILayout.HelpBox("Apply writes Assets/RiseOn/Data/Generated/DataKeys.g.cs and link.xml. Runtime always uses Newtonsoft JSON.", MessageType.Info);
-                    if (GUILayout.Button("Preview renames")) Run(() => { preview = DataRename.Preview(KeysType(), Renames(settings)); previewSignature = Signature(settings); message = preview.Paths.Count is 0 ? "No game usages need renaming." : string.Join("\n", preview.Paths); });
+                    if (GUILayout.Button("Preview renames")) Run(() => { preview = CodeRename.Preview(KeysType(), Renames(settings)); previewSignature = Signature(settings); message = preview.Paths.Count is 0 ? "No game usages need renaming." : string.Join("\n", preview.Paths); });
                     if (preview != null && GUILayout.Button("Refactor usages and apply catalog and preservation")) Run(() => {
                         if (previewSignature != Signature(settings)) throw new InvalidOperationException("Key edits changed. Preview again.");
                         DataArtifacts.Refactor(settings, preview); preview = null; message = "Renamed usages and applied Data artifacts.";
@@ -90,7 +90,7 @@ namespace RiseOn.Data.Editor {
                         if (!EditorUtility.DisplayDialog("Undo applied rename and usages", "Reverse the last applied key rename in the catalog and source usages? Apply or discard unapplied catalog edits first; pending names require Preview and Refactor. Boot settings are preserved. Review source changes separately from asset Undo.", "Undo rename and usages", "Cancel")) return;
                         if (settings.keys.Any(x => x.previousSymbol != null && x.previousSymbol.Length > 0)) {
                             var renames = settings.keys.Where(x => !string.IsNullOrEmpty(x.previousSymbol) && x.previousSymbol != x.appliedSymbol).Select(x => (x.appliedSymbol, x.previousSymbol)).ToArray();
-                            var reverse = DataRename.Preview(KeysType(), renames); message = "Reverse refactor: " + string.Join(", ", reverse.Paths);
+                            var reverse = CodeRename.Preview(KeysType(), renames); message = "Reverse refactor: " + string.Join(", ", reverse.Paths);
                             DataArtifacts.Refactor(settings, reverse, true);
                         } else { Undo.RecordObject(settings, "Revert Data names"); foreach (var key in settings.keys.Where(x => !string.IsNullOrEmpty(x.appliedSymbol))) key.symbol = key.appliedSymbol; Changed(settings); }
                         preview = null;
@@ -108,7 +108,7 @@ namespace RiseOn.Data.Editor {
                 context.Run(() => {
                     var key = settings.keys[index];
                     if (!string.IsNullOrEmpty(key.appliedSymbol)) {
-                        var plan = DataRename.Preview(KeysType(), new[] { (key.appliedSymbol, "RemovedDataSlot_" + key.guid) });
+                        var plan = CodeRename.Preview(KeysType(), new[] { (key.appliedSymbol, "RemovedDataSlot_" + key.guid) });
                         var usages = plan.Paths.Where(path => !string.Equals(Path.GetFullPath(path), Path.GetFullPath(DataArtifacts.SourcePath), StringComparison.OrdinalIgnoreCase)).ToArray();
                         if (usages.Length > 0) { context.message = "Remove these usages first:\n" + string.Join("\n", usages); return; }
                     }
