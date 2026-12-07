@@ -16,6 +16,10 @@ PACKAGES = [
     ('system.collections.immutable', '6.0.0', '0ca11ba45a9708811faa9f69ddecea69d9f96ff4b5613937dbf1102beb4449cb'),
 ]
 
+# Share process supervision with the Utils maintenance tools, including under Python -I.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from process_support import run_process
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--workdir', type=Path, required=True)
@@ -27,7 +31,7 @@ def main():
     nuget = work/'packages'
     for name, version, digest in PACKAGES:
         url = f'https://api.nuget.org/v3-flatcontainer/{name}/{version}/{name}.{version}.nupkg'
-        with urllib.request.urlopen(url, timeout=60) as response:
+        with urllib.request.urlopen(url) as response:
             data = response.read(64 * 1024 * 1024 + 1)
         if len(data) > 64 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != digest:
             raise ValueError('NuGet package digest differs: ' + name)
@@ -41,12 +45,12 @@ def main():
     compiler = nuget/'microsoft.net.compilers.toolset/4.3.1/tasks/net6.0/bincore/csc.dll'
     options = ['--dotnet', args.dotnet, '--compiler', str(compiler), '--nuget-root', str(nuget)]
     output = work/'RiseOn.Data.Generator.dll'
-    subprocess.run([sys.executable, str(root/'tools/build_generator.py'), *options, '--output', str(output)], check=True, timeout=120)
+    run_process([sys.executable, str(root/'tools/build_generator.py'), *options, '--output', str(output)], check=True)
     tracked = root/'Core/Runtime/Analyzer/RiseOn.Data.Generator.dll'
     if output.read_bytes() != tracked.read_bytes():
         raise ValueError('Tracked generator DLL differs from its pinned source build.')
     print('PASS generator parity: ' + hashlib.sha256(output.read_bytes()).hexdigest(), flush=True)
-    subprocess.run([sys.executable, str(root/'tools/test_generator.py'), *options, '--workdir', str(work/'tests')], check=True, timeout=180)
+    run_process([sys.executable, str(root/'tools/test_generator.py'), *options, '--workdir', str(work/'tests')], check=True)
 
 if __name__ == '__main__':
     try:

@@ -1,7 +1,11 @@
 """Run the native Apple bridge lifecycle/error probe on an isolated simulator."""
 from pathlib import Path
-import argparse, json, plistlib, shlex, subprocess, sys, time
+import argparse, inspect, json, plistlib, shlex, subprocess, sys, time
 
+
+# Share process supervision with the Utils maintenance tools, including under Python -I.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from process_support import run_process
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -14,13 +18,16 @@ def main():
     if not args.remote.startswith('/Volumes/SSD/BuildCache/impl1204/datacloud/') or '..' in args.remote.split('/'):
         raise ValueError('The remote probe must stay under its authorized Data.Cloud workspace.')
     remote=args.remote.rstrip('/'); q=shlex.quote
-    def ssh(command,timeout=60):
-        result=subprocess.run(['ssh','-o','BatchMode=yes','-o','ConnectTimeout=15','-i',str(args.key),args.host,'source /Volumes/SSD/BuildCache/env.sh && '+command],capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=timeout)
+    def ssh(command):
+        supervisor = 'import os, subprocess, sys\nfrom pathlib import Path\n' + inspect.getsource(run_process)
+        supervisor += "\nr = run_process(['/bin/zsh', '-lc', " + repr('source /Volumes/SSD/BuildCache/env.sh && '+command) + "])\nsys.exit(r.returncode)\n"
+        remote_command = 'python3 -c ' + q(supervisor)
+        result=run_process(['ssh','-o','BatchMode=yes','-o','ConnectTimeout=15','-o','ServerAliveInterval=15','-o','ServerAliveCountMax=3','-i',str(args.key),args.host,remote_command],capture_output=True,text=True,encoding='utf-8',errors='replace')
         with (output/'ssh.log').open('a',encoding='utf-8') as log: log.write(command+'\n'+result.stdout+result.stderr+'\n')
         if result.returncode: raise RuntimeError(result.stdout+result.stderr)
         return result.stdout.strip()
     def copy(source,destination):
-        subprocess.run(['scp','-q','-i',str(args.key),str(source),destination],check=True,timeout=60)
+        run_process(['scp','-v','-i',str(args.key),str(source),destination],check=True)
     root=Path(__file__).resolve().parents[1]
     info={'CFBundleExecutable':'CloudProbe','CFBundleIdentifier':'com.riseon.datacloud.lifecycleprobe','CFBundleName':'Cloud lifecycle probe','CFBundlePackageType':'APPL','CFBundleVersion':'1','CFBundleShortVersionString':'1.0','LSRequiresIPhoneOS':True,'UILaunchScreen':{},'UIDeviceFamily':[1,2]}
     (output/'Info.plist').write_bytes(plistlib.dumps(info))
@@ -48,7 +55,7 @@ def main():
     finally:
         if simulator:
             ssh('xcrun simctl shutdown '+q(simulator)); ssh('xcrun simctl delete '+q(simulator))
-        subprocess.run(['scp','-q','-r','-i',str(args.key),args.host+':'+remote+'/evidence',str(output)],check=True,timeout=60)
+        run_process(['scp','-v','-r','-i',str(args.key),args.host+':'+remote+'/evidence',str(output)],check=True)
         # Delete only this run's named inputs/app; preserve evidence on both hosts.
         cleanup='from pathlib import Path; import shutil; p=Path('+repr(remote)+'); assert str(p).startswith("/Volumes/SSD/BuildCache/impl1204/datacloud/"); shutil.rmtree(p/"CloudProbe.app") if (p/"CloudProbe.app").exists() else None; [(p/n).unlink(missing_ok=True) for n in ("RiseOnDataCloud.mm","Probe.mm")]'
         ssh('python3 -c '+q(cleanup))

@@ -1,6 +1,10 @@
 from pathlib import Path
 import argparse, subprocess, sys
 
+# Share process supervision with the Utils maintenance tools, including under Python -I.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from process_support import run_process
+
 def main():
     parser=argparse.ArgumentParser(description='Prepare and run Data.Cloud acceptance in an isolated Unity project.')
     parser.add_argument('--project',type=Path,required=True)
@@ -29,7 +33,7 @@ def main():
         command+=['-executeMethod',method]
         if stage!='capture':command+=['-quit']
     # Capture creates only an offscreen window; all execution remains Unity batchmode.
-    result=subprocess.run(command,timeout=600);sys.exit(result.returncode)
+    result=run_process(command, progress_paths=[output/('cloud-'+stage+'.log')]);sys.exit(result.returncode)
 
 if __name__=='__main__':
     try:main()

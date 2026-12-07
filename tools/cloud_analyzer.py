@@ -1,6 +1,10 @@
 from pathlib import Path
 import argparse, json, shutil, subprocess, sys
 
+# Share process supervision with the Utils maintenance tools, including under Python -I.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from process_support import run_process
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--workdir',type=Path,required=True)
@@ -13,15 +17,15 @@ def main():
     if not refs:raise RuntimeError('Restore netstandard.library 2.0.3 first.')
     runtime=args.unity_data/'NetCoreRuntime/dotnet.exe'; dll=work/'RiseOn.Data.Cloud.Generator.dll'; output=root/'Analyzer'/dll.name
     common=['-nologo','-nostdlib','-langversion:9.0','-deterministic+','-optimize+','-debug-','-pathmap:'+str(root)+'=/_/Data.Cloud']
-    subprocess.run([str(runtime),'exec',str(args.compiler),*common,'-target:library','-out:'+str(dll),*['-r:'+str(p) for p in refs+dependencies],str(root/'Generator~/CloudAnalyzer.cs')],check=True,timeout=60)
+    run_process([str(runtime),'exec',str(args.compiler),*common,'-target:library','-out:'+str(dll),*['-r:'+str(p) for p in refs+dependencies],str(root/'Generator~/CloudAnalyzer.cs')],check=True)
     if args.check:
         if not output.exists() or output.read_bytes()!=dll.read_bytes():raise RuntimeError('Committed analyzer differs from source.')
     else:output.parent.mkdir(exist_ok=True);shutil.copyfile(dll,output)
     for dependency in dependencies:shutil.copyfile(dependency,work/dependency.name)
     program=work/'AnalyzerChecks.dll'
-    subprocess.run([str(runtime),'exec',str(args.compiler),*common,'-target:exe','-out:'+str(program),*['-r:'+str(p) for p in refs+dependencies+[dll]],str(root/'Generator~/Tests/Program.cs')],check=True,timeout=60)
+    run_process([str(runtime),'exec',str(args.compiler),*common,'-target:exe','-out:'+str(program),*['-r:'+str(p) for p in refs+dependencies+[dll]],str(root/'Generator~/Tests/Program.cs')],check=True)
     program.with_suffix('.runtimeconfig.json').write_text(json.dumps({'runtimeOptions':{'tfm':'net6.0','framework':{'name':'Microsoft.NETCore.App','version':'6.0.21'}}}))
-    subprocess.run([str(runtime),str(program)],check=True,timeout=60)
+    run_process([str(runtime),str(program)],check=True)
 
 if __name__=='__main__':
     try:main()

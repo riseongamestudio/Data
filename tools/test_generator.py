@@ -5,6 +5,10 @@ import shutil
 import json
 import sys
 
+# Share process supervision with the Utils maintenance tools, including under Python -I.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from process_support import run_process
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--workdir', required=True)
@@ -23,9 +27,9 @@ def main():
     arguments = ['-nologo','-nostdlib','-target:exe','-langversion:9.0','-out:'+str(executable),str(root/'Core/Generator~/Tests/Program.cs')]
     arguments += ['-r:'+str(path) for path in list(refs.glob('*.dll'))+dependencies]
     runtime = args.dotnet or unity/'NetCoreRuntime/dotnet.exe'
-    subprocess.run([str(runtime),'exec',str(args.compiler or unity/'DotNetSdkRoslyn/csc.dll'),*arguments],check=True,timeout=60)
+    run_process([str(runtime),'exec',str(args.compiler or unity/'DotNetSdkRoslyn/csc.dll'),*arguments],check=True)
     (work/'GeneratorTests.runtimeconfig.json').write_text(json.dumps({'runtimeOptions':{'tfm':'net6.0','framework':{'name':'Microsoft.NETCore.App','version':'6.0.21'}}}))
-    subprocess.run([str(runtime),str(executable),str(refs)],check=True,timeout=60)
+    run_process([str(runtime),str(executable),str(refs)],check=True)
 
 if __name__ == '__main__':
     try: main()

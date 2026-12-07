@@ -3,6 +3,10 @@ import argparse
 import subprocess
 import sys
 
+# Share process supervision with the Utils maintenance tools, including under Python -I.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from process_support import run_process
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--unity-data', default='C:/Program Files/Unity/Hub/Editor/6000.3.19f1/Editor/Data')
@@ -24,7 +28,7 @@ def main():
     arguments = ['-nologo', '-nostdlib', '-target:library', '-langversion:9.0', '-deterministic+', '-optimize+', '-debug-', '-out:'+str(output), '-pathmap:'+str(root)+'=/_/Data']
     arguments += ['-r:'+str(reference) for reference in references]
     arguments += [str(root/'Core/Generator~/DataGenerator.cs')]
-    subprocess.run([str(args.dotnet or unity/'NetCoreRuntime/dotnet.exe'), 'exec', str(args.compiler or unity/'DotNetSdkRoslyn/csc.dll'), *arguments], check=True, timeout=60)
+    run_process([str(args.dotnet or unity/'NetCoreRuntime/dotnet.exe'), 'exec', str(args.compiler or unity/'DotNetSdkRoslyn/csc.dll'), *arguments], check=True)
     print(output)
 
 if __name__ == '__main__':

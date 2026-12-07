@@ -103,9 +103,9 @@ public static class DataAcceptance {
             var from = reverse ? "RenamedProgress" : "Progress"; var to = reverse ? "Progress" : "RenamedProgress";
             if (!reverse) { File.WriteAllBytes(Path.Combine(evidence, "rename-original.bin"), File.ReadAllBytes("Assets/ProgressModel.cs")); rowType.GetField("symbol", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(row, to); }
             if (reverse) rowType.GetField("symbol", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(row, "UnappliedDraft");
-            var rename = editor.GetType("RiseOn.Data.Editor.DataRename");
-            var plan = rename.GetMethod("Preview", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { keyType, new[] { (from, to) } });
-            var paths = (System.Collections.Generic.IReadOnlyList<string>)plan.GetType().GetProperty("Paths", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(plan);
+            var rename = AppDomain.CurrentDomain.GetAssemblies().Single(x => x.GetName().Name is "RiseOn.Utils.Editor").GetType("RiseOn.Utils.Editor.CodeRename");
+            var plan = rename.GetMethod("Preview", BindingFlags.Static | BindingFlags.Public).Invoke(null, new object[] { keyType, new[] { (from, to) } });
+            var paths = (System.Collections.Generic.IReadOnlyList<string>)plan.GetType().GetProperty("Paths", BindingFlags.Instance | BindingFlags.Public).GetValue(plan);
             if (!paths.Any(path => path.EndsWith("ProgressModel.cs"))) throw new Exception("Typed usage was absent from rename preview.");
             editor.GetType("RiseOn.Data.Editor.DataArtifacts").GetMethod("Refactor", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { settings, plan, reverse });
             if (reverse && !File.ReadAllBytes(Path.Combine(evidence, "rename-original.bin")).SequenceEqual(File.ReadAllBytes("Assets/ProgressModel.cs"))) throw new Exception("Reverse refactor did not restore exact source bytes.");
