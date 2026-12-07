@@ -1,3 +1,4 @@
 *.cs -text whitespace=cr-at-eol
 **/Generator~ export-ignore
 /tools export-ignore
+/tools/riseon.py -text

@@ -7,7 +7,7 @@ using UnityEditor;
 using UnityEngine;
 internal class CloudCaptureWindow : EditorWindow {
     internal SettingsProvider provider;
-    internal static readonly BindingFlags All = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    internal static readonly BindingFlags all = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     private void OnGUI() {
         try {
             if (provider == null) {
@@ -15,14 +15,14 @@ internal class CloudCaptureWindow : EditorWindow {
                 type = AppDomain.CurrentDomain.GetAssemblies().Single(value => value.GetName().Name is "RiseOn.Data.Cloud.Editor").GetType("RiseOn.Data.Cloud.Editor.CloudSettingsProvider");
                 provider = (SettingsProvider)Activator.CreateInstance(type, true); provider.OnActivate("", rootVisualElement);
             }
-            provider.GetType().GetField("scroll", All).SetValue(provider, Vector2.zero);
+            provider.GetType().GetField("scroll", all).SetValue(provider, Vector2.zero);
             provider.OnGUI("");
         } catch (Exception error) { CloudCapture.Fail(error); }
     }
     private void OnDisable() { provider?.OnDeactivate(); }
 }
 internal static class CloudCapture {
-    private static readonly string Output = Path.GetFullPath("../Screens/") + Path.DirectorySeparatorChar;
+    private static readonly string output = Path.GetFullPath("../Screens/") + Path.DirectorySeparatorChar;
     private static CloudCaptureWindow window;
     private static int index;
     private static double next;
@@ -31,14 +31,14 @@ internal static class CloudCapture {
     public static void Setup() {
         try {
             var type = typeof(DataCloudSdk).Assembly.GetType("RiseOn.Data.Cloud.DataCloudSettings");
-            var settings = (ScriptableObject)type.GetProperty("Current", CloudCaptureWindow.All).GetValue(null);
+            var settings = (ScriptableObject)type.GetProperty("Current", CloudCaptureWindow.all).GetValue(null);
             var serialized = new SerializedObject(settings); var keys = serialized.FindProperty("keys"); keys.arraySize = 2;
             keys.GetArrayElementAtIndex(0).FindPropertyRelative("key").stringValue = "75d23cb8cc9843059089f25bbf3831a1";
             keys.GetArrayElementAtIndex(0).FindPropertyRelative("budget").intValue = 3000000;
             keys.GetArrayElementAtIndex(1).FindPropertyRelative("key").stringValue = "b01e47a260284e4fa727d60f210078cb";
             keys.GetArrayElementAtIndex(1).FindPropertyRelative("budget").intValue = 2500000; serialized.ApplyModifiedPropertiesWithoutUndo();
             var editor = AppDomain.CurrentDomain.GetAssemblies().Single(value => value.GetName().Name is "RiseOn.Data.Cloud.Editor");
-            editor.GetType("RiseOn.Data.Cloud.Editor.CloudArtifacts").GetMethod("Apply", CloudCaptureWindow.All).Invoke(null, new object[] { settings }); AssetDatabase.SaveAssets();
+            editor.GetType("RiseOn.Data.Cloud.Editor.CloudArtifacts").GetMethod("Apply", CloudCaptureWindow.all).Invoke(null, new object[] { settings }); AssetDatabase.SaveAssets();
             Directory.CreateDirectory("Assets/CloudCaptureFixtures"); AssetDatabase.Refresh();
             var panel = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>("Assets/CloudCaptureFixtures/Panel.asset");
             if (panel == null) { panel = ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>(); AssetDatabase.CreateAsset(panel, "Assets/CloudCaptureFixtures/Panel.asset"); }
@@ -48,8 +48,8 @@ internal static class CloudCapture {
     }
     public static void Run() {
         try {
-            Directory.CreateDirectory(Output);
-            var type = typeof(DataCloudSdk).Assembly.GetType("RiseOn.Data.Cloud.DataCloudSettings"); settings = (ScriptableObject)type.GetProperty("Current", CloudCaptureWindow.All).GetValue(null); original = EditorJsonUtility.ToJson(settings);
+            Directory.CreateDirectory(output);
+            var type = typeof(DataCloudSdk).Assembly.GetType("RiseOn.Data.Cloud.DataCloudSettings"); settings = (ScriptableObject)type.GetProperty("Current", CloudCaptureWindow.all).GetValue(null); original = EditorJsonUtility.ToJson(settings);
             foreach (var key in new[] { "Keys", "View", "Remote", "Simulation" }) SessionState.SetBool("DataCloud." + key, true);
             SessionState.SetBool("DataCloud.Boot", false);
             window = ScriptableObject.CreateInstance<CloudCaptureWindow>(); window.minSize = new Vector2(300, 1000); window.maxSize = new Vector2(360, 1000);
@@ -60,19 +60,19 @@ internal static class CloudCapture {
     private static void Tick() {
         if (EditorApplication.timeSinceStartup < next) return;
         try {
-            var parent = typeof(EditorWindow).GetField("m_Parent", CloudCaptureWindow.All).GetValue(window);
-            parent.GetType().GetMethod("RepaintImmediately", CloudCaptureWindow.All).Invoke(parent, null);
-            var rect = (Rect)parent.GetType().GetProperty("position", CloudCaptureWindow.All).GetValue(parent);
+            var parent = typeof(EditorWindow).GetField("m_Parent", CloudCaptureWindow.all).GetValue(window);
+            parent.GetType().GetMethod("RepaintImmediately", CloudCaptureWindow.all).Invoke(parent, null);
+            var rect = (Rect)parent.GetType().GetProperty("position", CloudCaptureWindow.all).GetValue(parent);
             var scale = EditorGUIUtility.pixelsPerPoint;
             UnityEngine.Debug.Log("CLOUD_CAPTURE rect=" + rect + " dpi=" + scale);
             var texture = new RenderTexture((int)Math.Ceiling(rect.width * scale), (int)Math.Ceiling(rect.height * scale), 24); texture.Create();
-            parent.GetType().GetMethod("GrabPixels", CloudCaptureWindow.All).Invoke(parent, new object[] { texture, new Rect(0,0,texture.width,texture.height) });
+            parent.GetType().GetMethod("GrabPixels", CloudCaptureWindow.all).Invoke(parent, new object[] { texture, new Rect(0,0,texture.width,texture.height) });
             var previous = RenderTexture.active; RenderTexture.active = texture;
             var image = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false); image.ReadPixels(new Rect(0,0,texture.width,texture.height),0,0); image.Apply(); RenderTexture.active = previous;
             var pixels = image.GetPixels(); var flipped = new Color[pixels.Length];
             for (var y = 0; y < image.height; y++) Array.Copy(pixels,y*image.width,flipped,(image.height-1-y)*image.width,image.width);
             image.SetPixels(flipped); image.Apply();
-            File.WriteAllBytes(Output + "settings-" + (index % 2 is 0 ? "300" : "360") + (index < 2 ? "-native" : "-prefab") + ".png", image.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(image); UnityEngine.Object.DestroyImmediate(texture);
+            File.WriteAllBytes(output + "settings-" + (index % 2 is 0 ? "300" : "360") + (index < 2 ? "-native" : "-prefab") + ".png", image.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(image); UnityEngine.Object.DestroyImmediate(texture);
             if (++index < 4) {
                 if (index is 2) { var serialized = new SerializedObject(settings); serialized.FindProperty("conflictViewPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/CloudCaptureFixtures/ConflictViewWithAnIntentionallyLongName.prefab"); serialized.ApplyModifiedPropertiesWithoutUndo(); }
                 window.position = new Rect(-30000,-30000,index % 2 is 0 ? 300 : 360,1000); next = EditorApplication.timeSinceStartup + 2; return;

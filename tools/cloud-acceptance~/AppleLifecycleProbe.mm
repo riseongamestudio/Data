@@ -123,7 +123,10 @@ static void DialogProbe(void) {
         Replace(GKLocalPlayer.localPlayer, @selector(fetchSavedGamesWithCompletionHandler:), (IMP)Fetch);
         Replace(GKLocalPlayer.localPlayer, @selector(saveGameData:withName:completionHandler:), (IMP)Save);
         ROCCloudRun(0, "listen", "{}", Result); ROCCloudRun(1, "read", "{\"filename\":\"probe\"}", Result);
-        Later(^{ Check(heldRead != nil, @"Read is held"); [rocObserver identityChanged:nil];
+        Later(^{
+            // Drive identity changes explicitly while the probe owns the mocked account.
+            [NSNotificationCenter.defaultCenter removeObserver:rocObserver name:NSUbiquityIdentityDidChangeNotification object:nil];
+            Check(heldRead != nil, @"Read is held"); [rocObserver identityChanged:nil];
             Later(^{ Check([responses[@"1"][@"error"][@"code"] isEqualToString:@"StaleContext"], @"Read identity change completes stale"); NSUInteger count = replies;
                 heldRead(@[], nil); heldRead = nil;
                 Later(^{ Check(replies == count, @"Late read is cleanup only"); DialogProbe(); });
