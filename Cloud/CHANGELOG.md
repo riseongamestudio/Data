@@ -4,6 +4,8 @@ Người tích hợp xem mục này để biết API và cách dùng package. Th
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-07
+
 ### Thay đổi
 
 - Người bảo trì dùng lowerCamelCase cho field implementation và fixture; dev giữ nguyên API public, key JSON cloud/bookkeeping và định dạng metadata.

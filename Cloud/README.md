@@ -69,7 +69,7 @@ Dev dùng phiên bản registry theo entry sau; khi phát triển local, thay ve
 
 <!-- riseon:self-install -->
 ```json
-{ "dependencies": { "com.riseon.data.cloud": "2.0.0" } }
+{ "dependencies": { "com.riseon.data.cloud": "2.0.1" } }
 ```
 <!-- /riseon:self-install -->
 
