@@ -65,11 +65,11 @@ namespace RiseOn.Data {
         public IReadOnlyDictionary<string, DataMetadata> Metadata => metadata;
         public DataMetadata GetMetadata(string name) { return metadata.TryGetValue(name, out var value) ? value : new DataMetadata(Array.Empty<byte>(), default); }
         internal CommittedSnapshot(DataResult result, Envelope envelope) : base(result.Code, result.Phase, result.Slot, result.Error, result.Detail) {
-            bytes = envelope?.HasPayload is true ? (byte[])envelope.Payload.Clone() : null;
-            Schema = envelope?.Schema ?? 0; Digest = bytes == null ? null : Envelope.HashText(bytes);
-            Version = envelope?.Version ?? default; Checkpoint = envelope?.Checkpoint ?? default;
+            bytes = envelope?.hasPayload is true ? (byte[])envelope.payload.Clone() : null;
+            Schema = envelope?.schema ?? 0; Digest = bytes == null ? null : Envelope.HashText(bytes);
+            Version = envelope?.version ?? default; Checkpoint = envelope?.checkpoint ?? default;
             var copy = new Dictionary<string, DataMetadata>(StringComparer.Ordinal);
-            if (envelope != null) foreach (var item in envelope.Metadata) copy.Add(item.Key, new DataMetadata(item.Value.Bytes, item.Value.Version));
+            if (envelope != null) foreach (var item in envelope.metadata) copy.Add(item.Key, new DataMetadata(item.Value.Bytes, item.Value.Version));
             metadata = new System.Collections.ObjectModel.ReadOnlyDictionary<string, DataMetadata>(copy);
         }
     }
@@ -79,6 +79,6 @@ namespace RiseOn.Data {
         public Guid Checkpoint { get; }
         public DataCode Code { get; }
         public string Cause { get; }
-        internal DataChange(Guid slot, Envelope value, DataCode code) { Slot = slot; Version = value.Version; Checkpoint = value.Checkpoint; Cause = value.Cause; Code = code; }
+        internal DataChange(Guid slot, Envelope value, DataCode code) { Slot = slot; Version = value.version; Checkpoint = value.checkpoint; Cause = value.cause; Code = code; }
     }
 }

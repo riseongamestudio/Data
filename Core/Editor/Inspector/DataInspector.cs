@@ -32,7 +32,7 @@ namespace RiseOn.Data.Editor {
                 if (choice is StoreChoice.Simulation) ChoiceFieldUtils.Enum(new GUIContent("Fixture fault"), fault, next => fault = next);
                 if (choice is StoreChoice.Simulation && GUILayout.Button("Open simulation")) Execute(async () => {
                     if (simulation != null) { await simulation.FlushAsync(); simulation.Dispose(); }
-                    var files = new StoreFiles { Fault = (phase, _) => {
+                    var files = new StoreFiles { fault = (phase, _) => {
                         if (fault is FixtureFault.DiskFull && phase is DataPhase.TempWrite) throw new IOException("Injected fixture disk-full failure.");
                         if (fault is FixtureFault.ReadDenied && phase is DataPhase.Read) throw new UnauthorizedAccessException("Injected fixture read denial.");
                         if (fault is FixtureFault.InterruptPromotion && phase is DataPhase.Promote) throw new IOException("Injected fixture promotion interruption.");
@@ -73,7 +73,7 @@ namespace RiseOn.Data.Editor {
                 if (GUILayout.Button("Inject future schema")) context.Execute(async () => {
                     var snapshot = context.simulation.Status(context.selected); if (!snapshot.IsSuccess) throw new InvalidOperationException(snapshot.ToString());
                     var path = Path.Combine(context.simulation.DirectoryPath, context.selected.Id.ToString("N") + ".data");
-                    await context.simulation.FlushAsync(); context.simulation.Dispose(); context.simulation = null; var envelope = Envelope.Unpack(File.ReadAllBytes(path), context.selected.Id); envelope.Schema = context.selected.CurrentSchema + 1; File.WriteAllBytes(path, envelope.Pack()); context.status = "Future schema injected. Reopen simulation.";
+                    await context.simulation.FlushAsync(); context.simulation.Dispose(); context.simulation = null; var envelope = Envelope.Unpack(File.ReadAllBytes(path), context.selected.Id); envelope.schema = context.selected.CurrentSchema + 1; File.WriteAllBytes(path, envelope.Pack()); context.status = "Future schema injected. Reopen simulation.";
                 });
                 if (GUILayout.Button("Reset selected fixture slot")) context.Execute(async () => {
                     if (!EditorUtility.DisplayDialog("Reset fixture slot", "Archive the selected fixture bytes and commit Missing?", "Reset", "Cancel")) return;

@@ -4,6 +4,15 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 
 ## [Unreleased]
 
+### Thay đổi
+
+- Dev Preview/Refactor/Undo rename dùng một lượt phân tích symbol cho Editor, Player và nhánh điều kiện; runner bỏ khởi tạo metadata ở assembly không có source ứng viên, giữ kiểm snapshot trước khi ghi. Người bảo trì dùng lowerCamelCase cho field nội bộ, giữ nguyên định dạng envelope và API công khai.
+
+- Dev tích hợp cài `com.riseon.utils` tối thiểu 5.1.3 để rename trong settings (Preview/Refactor/Undo qua CodeRename) chạy tiến trình phân tích bằng GC workstation, không vượt giới hạn 60 giây ở lần chạy đầu.
+
+- Dev tích hợp cài `com.riseon.bootstrapper` 3.0.1, `com.riseon.serializables` 3.0.0 theo bảng dependency trong README.
+- Dev cấu hình catalog bằng serialization Unity; dev lưu snapshot Data dùng model JSON concrete theo contract Data và không gắn converter SerRef/EnumMap.
+
 ## [2.0.0] - 2026-12-06
 
 ### Thay đổi

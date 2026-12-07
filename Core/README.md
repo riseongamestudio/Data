@@ -24,10 +24,10 @@ Dev cài các dependency theo bảng; UPM resolve version trong package.json. De
 |---|---|---|---|
 | Unity | 6000.3 | Unity Hub | Chạy Editor và Player |
 | Odin Inspector | Bản hỗ trợ Unity 6000.3 | Asset Store, cài tay | Mở Settings và bật gate assembly `ODIN_INSPECTOR` |
-| `com.riseon.bootstrapper` | 3.0.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
+| `com.riseon.bootstrapper` | 3.0.1 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
 | `com.riseon.debug` | 3.0.0 | UPM, registry RiseOn | Nhóm công cụ theo tên pack và kiểm dữ liệu |
-| `com.riseon.utils` | 5.1.1 | UPM, registry RiseOn | Dùng Settings controls, DeferredSave và CodeRename |
-| `com.riseon.serializables` | 2.3.1 | UPM, registry RiseOn | Chọn kiểu và cấu hình được serialize |
+| `com.riseon.utils` | 5.1.3 | UPM, registry RiseOn | Dùng Settings controls và DeferredSave |
+| `com.riseon.serializables` | 3.0.0 | UPM, registry RiseOn | Chọn kiểu và cấu hình được serialize |
 | `com.unity.nuget.newtonsoft-json` | 3.2.2 | UPM, Unity Registry | Đọc và ghi snapshot JSON |
 
 Dev cài các dependency trong bảng từ registry. Người phát triển checkout local có thể override bằng `file:` trong project thử riêng.
@@ -106,7 +106,7 @@ Người phát triển pack khai `[assembly: DataSlot("<guid N>", "State", typeo
 
 ## Công cụ
 
-Người đổi tên key dùng Preview renames → Refactor usages and apply catalog and preservation. Preview kết hợp Utils CodeRename với Roslyn để hợp nhất reference semantic qua mọi tổ hợp `#if` trong mỗi file Assets/embedded package, kể cả script bị loại khỏi assembly hiện tại; Delete kiểm usages cùng đường này. Preview từ chối file có hơn 10 symbol điều kiện hoặc reference không resolve được, không sửa source khi chưa chứng minh được binding. Thay file/thêm script sau preview phải preview lại. **Undo applied rename and usages** (Apply hoặc Discard toàn bộ draft catalog trước; rename đang sửa cần Preview/Refactor) đảo rename gần nhất trong catalog và source sau khi dev xác nhận; GUID/file save giữ nguyên. Source read-only/stale hoặc ghi artifact lỗi trả lỗi và khôi phục source/settings đã sửa; lỗi khôi phục liệt kê đường dẫn cần xử lý. Không alias tương thích.
+Người đổi tên key dùng Preview renames → Refactor usages and apply catalog and preservation. Preview dùng runner Roslyn của pack để hợp nhất reference semantic qua mọi tổ hợp `#if` trong mỗi file Assets/embedded package, kể cả script bị loại khỏi assembly hiện tại; Delete kiểm usages cùng đường này. Preview từ chối file có hơn 10 symbol điều kiện hoặc reference không resolve được, không sửa source khi chưa chứng minh được binding. Thay file/thêm script sau preview phải preview lại. **Undo applied rename and usages** (Apply hoặc Discard toàn bộ draft catalog trước; rename đang sửa cần Preview/Refactor) đảo rename gần nhất trong catalog và source sau khi dev xác nhận; GUID/file save giữ nguyên. Source read-only/stale hoặc ghi artifact lỗi trả lỗi và khôi phục source/settings đã sửa; lỗi khôi phục liệt kê đường dẫn cần xử lý. Không alias tương thích.
 
 Người kiểm dữ liệu mở **RiseOn > Data > Inspector**, chọn Simulation/Runtime rõ ràng. Editor Boot dùng `Library/RiseOn/DataSimulation/Store`; fixture Inspector riêng dùng `Library/RiseOn/DataSimulation/Inspector/Store`, cùng engine/queue/Newtonsoft. Chọn Runtime dùng chính writer của DataSdk đang chạy; không mở writer thứ hai hoặc tự mở player save. Load draft giải mã typed object qua Odin; Save dùng token lúc đọc, stale/error giữ draft. Create draft explicit khi Missing, Save validate. Fixture có inject primary/backup hỏng, schema tương lai, disk-full, denied, gián đoạn promote/import marker và reset xác nhận. Runtime Debug xem status/version/schema/queue, đọc snapshot explicit và Flush; không tự log payload.
 
@@ -129,3 +129,5 @@ Người nâng cấp xem [CHANGELOG](CHANGELOG.md) để biết API và cách t�
 ## Giấy phép
 
 Người phân phối xem [MIT](LICENSE.md).
+
+Người bảo trì dùng runner rename của pack để hợp nhất symbol-bound edits từ Editor, Player và các nhánh điều kiện trong một preview; dev xem Paths trước khi Refactor, tạo preview mới nếu tập source hoặc bytes đã đổi.

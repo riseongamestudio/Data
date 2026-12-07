@@ -39,11 +39,11 @@ namespace RiseOn.Data.Tests {
         public Progress Decode(byte[] bytes) { return JsonConvert.DeserializeObject<Progress>(Encoding.UTF8.GetString(bytes)) ?? throw new InvalidDataException("Null legacy model."); }
     }
     public sealed class AuxiliaryProgress : IDataLegacyImporter<Progress> {
-        internal static int Level;
+        internal static int level;
         public string PrimaryPath => "old.json";
         public string BackupPath => "old.json.bak";
-        public bool HasAuxiliaryData => Level > 0;
-        public Progress Decode(byte[] bytes) { if (bytes != null) throw new InvalidDataException("Invalid fixture file."); return new Progress { Level = Level }; }
+        public bool HasAuxiliaryData => level > 0;
+        public Progress Decode(byte[] bytes) { if (bytes != null) throw new InvalidDataException("Invalid fixture file."); return new Progress { Level = level }; }
     }
     public sealed class ParentPathProgress : IDataLegacyImporter<Progress> {
         public string PrimaryPath => "../other.json";
@@ -131,8 +131,8 @@ namespace RiseOn.Data.Tests {
         [UnityTest] public IEnumerator RecoveryPreservesCheckpointAndBadBytes() { return Run(async () => {
             await SaveTwice(); var backup = Envelope.Unpack(File.ReadAllBytes(PathFor() + ".bak"), key.Id); await store.FlushAsync(); store.Dispose(); store = null;
             File.WriteAllBytes(PathFor(), new byte[] { 2, 3 }); Reopen(); Assert.AreEqual(DataCode.Recovered, (await store.BootAsync()).Code);
-            var read = store.Load(key); Assert.AreEqual(1, read.Value.Level); Assert.AreEqual(backup.Version, read.Version); Assert.AreEqual(backup.Checkpoint, read.Checkpoint);
-            Assert.AreEqual(1, Directory.GetFiles(directory, "*.rejected-*").Length); Assert.AreEqual(1, key.Decode(backup.Schema, backup.Payload) is Progress progress ? progress.Level : -1);
+            var read = store.Load(key); Assert.AreEqual(1, read.Value.Level); Assert.AreEqual(backup.version, read.Version); Assert.AreEqual(backup.checkpoint, read.Checkpoint);
+            Assert.AreEqual(1, Directory.GetFiles(directory, "*.rejected-*").Length); Assert.AreEqual(1, key.Decode(backup.schema, backup.payload) is Progress progress ? progress.Level : -1);
             Assert.IsTrue((await store.SaveAsync(key, new Progress { Level = 3 }, read.Version)).IsSuccess);
         }); }
         [UnityTest] public IEnumerator BothCorruptBlockDefaultsAndExplicitResetArchives() { return Run(async () => {
@@ -143,36 +143,36 @@ namespace RiseOn.Data.Tests {
             Assert.IsTrue((await store.SaveAsync(key, new Progress { Level = 6 }, store.Load(key).Version)).IsSuccess);
         }); }
         [UnityTest] public IEnumerator FutureSchemaNeverRollsBackBackup() { return Run(async () => {
-            await SaveTwice(); await store.FlushAsync(); store.Dispose(); store = null; var primary = Envelope.Unpack(File.ReadAllBytes(PathFor()), key.Id); primary.Schema = 999; var future = primary.Pack(); File.WriteAllBytes(PathFor(), future);
+            await SaveTwice(); await store.FlushAsync(); store.Dispose(); store = null; var primary = Envelope.Unpack(File.ReadAllBytes(PathFor()), key.Id); primary.schema = 999; var future = primary.Pack(); File.WriteAllBytes(PathFor(), future);
             Reopen(); Assert.AreEqual(DataCode.UnsupportedSchema, (await store.BootAsync()).Code); Assert.AreEqual(DataCode.UnsupportedSchema, (await store.SaveAsync(key, new Progress(), default)).Code); CollectionAssert.AreEqual(future, File.ReadAllBytes(PathFor()));
         }); }
         [UnityTest] public IEnumerator BackupIsDecodedAndValidated() { return Run(async () => {
-            await SaveTwice(); await store.FlushAsync(); store.Dispose(); store = null; var backup = Envelope.Unpack(File.ReadAllBytes(PathFor() + ".bak"), key.Id); backup.Payload = Encoding.UTF8.GetBytes("{\"Level\":-9}"); File.WriteAllBytes(PathFor() + ".bak", backup.Pack()); File.WriteAllBytes(PathFor(), new byte[] { 1 });
+            await SaveTwice(); await store.FlushAsync(); store.Dispose(); store = null; var backup = Envelope.Unpack(File.ReadAllBytes(PathFor() + ".bak"), key.Id); backup.payload = Encoding.UTF8.GetBytes("{\"Level\":-9}"); File.WriteAllBytes(PathFor() + ".bak", backup.Pack()); File.WriteAllBytes(PathFor(), new byte[] { 1 });
             Reopen(); Assert.AreEqual(DataCode.Corrupt, (await store.BootAsync()).Code);
         }); }
         [UnityTest] public IEnumerator ReadDeniedIsNotMissingOrRecovery() { return Run(async () => {
-            files.Fault = (phase, path) => { if (phase is DataPhase.Read && path.EndsWith(".data")) throw new UnauthorizedAccessException("Fixture denied"); };
+            files.fault = (phase, path) => { if (phase is DataPhase.Read && path.EndsWith(".data")) throw new UnauthorizedAccessException("Fixture denied"); };
             var result = await store.BootAsync(); Assert.AreEqual(DataCode.ReadFailed, result.Code); Assert.IsInstanceOf<UnauthorizedAccessException>(result.Error); Assert.AreEqual(0, Directory.GetFiles(directory).Length);
         }); }
         [UnityTest] public IEnumerator RepairFailureLeavesBackupAndFailsBoot() { return Run(async () => {
             await SaveTwice(); await store.FlushAsync(); var backup = File.ReadAllBytes(PathFor() + ".bak"); store.Dispose(); store = null; File.WriteAllBytes(PathFor(), new byte[] { 1 });
-            files.Fault = (phase, _) => { if (phase is DataPhase.Repair) throw new IOException("Repair failed"); }; Reopen(); var result = await store.BootAsync(); Assert.AreEqual(DataCode.WriteFailed, result.Code); Assert.AreEqual(DataPhase.Repair, result.Phase); CollectionAssert.AreEqual(backup, File.ReadAllBytes(PathFor() + ".bak"));
+            files.fault = (phase, _) => { if (phase is DataPhase.Repair) throw new IOException("Repair failed"); }; Reopen(); var result = await store.BootAsync(); Assert.AreEqual(DataCode.WriteFailed, result.Code); Assert.AreEqual(DataPhase.Repair, result.Phase); CollectionAssert.AreEqual(backup, File.ReadAllBytes(PathFor() + ".bak"));
         }); }
         [UnityTest] public IEnumerator WriteFailuresKeepCommittedVersionAndBackup() { return Run(async () => {
             await SaveTwice(); var stable = store.Load(key); var primary = File.ReadAllBytes(PathFor());
             foreach (var failedPhase in new[] { DataPhase.TempWrite, DataPhase.TempVerify, DataPhase.Backup, DataPhase.Promote }) {
-                files.Fault = (phase, _) => { if (phase == failedPhase) throw new IOException("Injected " + phase); };
+                files.fault = (phase, _) => { if (phase == failedPhase) throw new IOException("Injected " + phase); };
                 var result = await store.SaveAsync(key, new Progress { Level = 10 }, stable.Version); Assert.AreEqual(DataCode.WriteFailed, result.Code, failedPhase.ToString()); Assert.AreEqual(failedPhase, result.Phase); Assert.AreEqual(stable.Version, store.Load(key).Version); CollectionAssert.AreEqual(primary, File.ReadAllBytes(PathFor()));
-                files.Fault = null; Assert.IsNotNull(Envelope.Unpack(File.ReadAllBytes(PathFor() + ".bak"), key.Id));
+                files.fault = null; Assert.IsNotNull(Envelope.Unpack(File.ReadAllBytes(PathFor() + ".bak"), key.Id));
             }
             Assert.IsFalse((await store.FlushAsync()).IsSuccess); Reopen(); Assert.IsTrue((await store.BootAsync()).IsSuccess); Assert.AreEqual(2, store.Load(key).Value.Level);
         }); }
         [UnityTest] public IEnumerator CancelWaiterDoesNotWithdrawWrite() { return Run(async () => {
             await store.BootAsync(); var expected = store.Load(key).Version;
             using var entered = new ManualResetEventSlim(); using var release = new ManualResetEventSlim(); using var cancel = new CancellationTokenSource();
-            files.Fault = (phase, _) => { if (phase is DataPhase.TempWrite) { entered.Set(); if (!release.Wait(10000)) throw new TimeoutException(); } };
+            files.fault = (phase, _) => { if (phase is DataPhase.TempWrite) { entered.Set(); if (!release.Wait(10000)) throw new TimeoutException(); } };
             var save = store.SaveAsync(key, new Progress { Level = 7 }, expected, cancel.Token);
-            while (!entered.IsSet) await Task.Yield(); cancel.Cancel(); Assert.AreEqual(DataCode.Canceled, (await save).Code); release.Set(); files.Fault = null;
+            while (!entered.IsSet) await Task.Yield(); cancel.Cancel(); Assert.AreEqual(DataCode.Canceled, (await save).Code); release.Set(); files.fault = null;
             Assert.IsTrue((await store.FlushAsync()).IsSuccess); Assert.AreEqual(7, store.Load(key).Value.Level);
         }); }
         [UnityTest] public IEnumerator LegacyBackupImportRestartAndMarker() { return Run(async () => {
@@ -184,7 +184,7 @@ namespace RiseOn.Data.Tests {
         }); }
         [UnityTest] public IEnumerator InterruptedMarkerUsesCommittedStoreOnRestart() { return Run(async () => {
             store.Dispose(); key = new DataKey<Progress>(key.Id, "Progress", 1, new ProgressContract(), new LegacyProgress()); store = null; File.WriteAllText(Path.Combine(legacyRoot, "old.json"), "{\"Level\":15}");
-            files.Fault = (phase, _) => { if (phase is DataPhase.Marker) throw new IOException("Marker interrupted"); }; Reopen(); var result = await store.BootAsync(); Assert.AreEqual(DataCode.WriteFailed, result.Code); Assert.AreEqual(DataPhase.Marker, result.Phase); files.Fault = null;
+            files.fault = (phase, _) => { if (phase is DataPhase.Marker) throw new IOException("Marker interrupted"); }; Reopen(); var result = await store.BootAsync(); Assert.AreEqual(DataCode.WriteFailed, result.Code); Assert.AreEqual(DataPhase.Marker, result.Phase); files.fault = null;
             Reopen(); await store.BootAsync(); Assert.AreEqual(15, store.Load(key).Value.Level);
         }); }
         [UnityTest] public IEnumerator MigrationValidationAndNoOpVersion() { return Run(async () => {
@@ -201,11 +201,11 @@ namespace RiseOn.Data.Tests {
         [UnityTest] public IEnumerator ConcurrentFlushWaitersShareAcceptedBarrier() { return Run(async () => {
             await store.BootAsync();
             using var entered = new ManualResetEventSlim(); using var release = new ManualResetEventSlim();
-            files.Fault = (phase, _) => { if (phase is DataPhase.TempWrite) { entered.Set(); if (!release.Wait(10000)) throw new TimeoutException(); } };
+            files.fault = (phase, _) => { if (phase is DataPhase.TempWrite) { entered.Set(); if (!release.Wait(10000)) throw new TimeoutException(); } };
             var save = store.SaveAsync(key, new Progress { Level = 8 }, store.Load(key).Version);
             while (!entered.IsSet) await Task.Yield();
             var first = store.FlushAsync(); var second = store.FlushAsync(); Assert.IsFalse(first.IsCompleted); Assert.IsFalse(second.IsCompleted);
-            release.Set(); files.Fault = null; Assert.IsTrue((await first).IsSuccess); Assert.IsTrue((await second).IsSuccess); Assert.IsTrue((await save).IsSuccess);
+            release.Set(); files.fault = null; Assert.IsTrue((await first).IsSuccess); Assert.IsTrue((await second).IsSuccess); Assert.IsTrue((await save).IsSuccess);
         }); }
         [UnityTest] public IEnumerator BothLegacyCandidatesInvalidNeverCreateDefaults() { return Run(async () => {
             store.Dispose(); key = new DataKey<Progress>(key.Id, "Progress", 1, new ProgressContract(), new LegacyProgress()); store = null;
@@ -229,12 +229,12 @@ namespace RiseOn.Data.Tests {
             Assert.AreEqual(Path.GetFullPath("Library/RiseOn/DataSimulation/Store"), DataSdk.Store.DirectoryPath);
         }); }
         [UnityTest] public IEnumerator AuxiliaryOnlyLegacySourceIsImportedAndNeverReplayed() { return Run(async () => {
-            store.Dispose(); key = new DataKey<Progress>(key.Id, "Progress", 1, new ProgressContract(), new AuxiliaryProgress()); store = null; AuxiliaryProgress.Level = 18;
+            store.Dispose(); key = new DataKey<Progress>(key.Id, "Progress", 1, new ProgressContract(), new AuxiliaryProgress()); store = null; AuxiliaryProgress.level = 18;
             Reopen(); Assert.AreEqual(DataCode.Imported, (await store.BootAsync()).Code); Assert.AreEqual(18, store.Load(key).Value.Level);
-            await store.FlushAsync(); AuxiliaryProgress.Level = 3; Reopen(); await store.BootAsync(); Assert.AreEqual(18, store.Load(key).Value.Level);
+            await store.FlushAsync(); AuxiliaryProgress.level = 3; Reopen(); await store.BootAsync(); Assert.AreEqual(18, store.Load(key).Value.Level);
         }); }
         [UnityTest] public IEnumerator AuxiliarySourceCannotMaskCorruptLegacyFiles() { return Run(async () => {
-            store.Dispose(); key = new DataKey<Progress>(key.Id, "Progress", 1, new ProgressContract(), new AuxiliaryProgress()); store = null; AuxiliaryProgress.Level = 19;
+            store.Dispose(); key = new DataKey<Progress>(key.Id, "Progress", 1, new ProgressContract(), new AuxiliaryProgress()); store = null; AuxiliaryProgress.level = 19;
             File.WriteAllText(Path.Combine(legacyRoot, "old.json"), "{"); Reopen(); Assert.AreEqual(DataCode.RecoveryRequired, (await store.BootAsync()).Code); Assert.IsFalse(File.Exists(PathFor()));
         }); }
         [Test] public void ParentLegacyPathsAreRejectedBeforeReading() {

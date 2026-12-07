@@ -60,7 +60,7 @@ namespace RiseOn.Data.Editor {
             if (reverse && HasPending(settings)) throw new InvalidOperationException("Apply or discard unapplied catalog edits before undoing an applied rename. For pending names, Preview and Refactor their usages first.");
             if (plan == null) throw new ArgumentNullException(nameof(plan));
             var renames = settings.keys.Select(key => (From: key.appliedSymbol, To: reverse && !string.IsNullOrEmpty(key.previousSymbol) ? key.previousSymbol : reverse ? key.appliedSymbol : key.symbol)).Where(x => !string.IsNullOrEmpty(x.From) && x.From != x.To).OrderBy(x => x.From, StringComparer.Ordinal).ToArray();
-            if (!renames.SequenceEqual(plan.Renames.OrderBy(x => x.From, StringComparer.Ordinal))) throw new InvalidOperationException("Key edits changed. Preview again.");
+            if (!renames.SequenceEqual(plan.renames.OrderBy(x => x.From, StringComparer.Ordinal))) throw new InvalidOperationException("Key edits changed. Preview again.");
             var snapshot = EditorJsonUtility.ToJson(settings);
             var originals = plan.Paths.ToDictionary(path => path, File.ReadAllBytes);
             foreach (var path in originals.Keys) if ((File.GetAttributes(path) & FileAttributes.ReadOnly) is not 0) throw new IOException("Rename target is read-only: " + path);

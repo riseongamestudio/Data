@@ -23,9 +23,12 @@ internal static class DataRenameProgram {
             var edits = new Dictionary<string, Dictionary<int, (int Length, string Text)>>(StringComparer.OrdinalIgnoreCase);
             var originals = request.Writable.ToDictionary(path => path, File.ReadAllBytes, StringComparer.OrdinalIgnoreCase);
             foreach (var input in request.Assemblies) {
+                var candidates = input.Sources.Where(allowed.Contains).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(path => new KeyValuePair<string, string>(path, File.ReadAllText(path))).Where(x => map.Keys.Any(x.Value.Contains)).ToArray();
+                if (candidates.Length is 0) continue;
                 var sources = input.Sources.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(path => path, File.ReadAllText);
                 var references = input.References.Distinct(StringComparer.OrdinalIgnoreCase).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
-                foreach (var file in sources.Where(x => allowed.Contains(x.Key) && map.Keys.Any(x.Value.Contains))) {
+                foreach (var file in candidates) {
                     // Enumerating conditional symbols covers Player, platform, and custom-define branches.
                     // Large state spaces fail before any project source is changed.
                     var raw = CSharpSyntaxTree.ParseText(file.Value).GetRoot();
