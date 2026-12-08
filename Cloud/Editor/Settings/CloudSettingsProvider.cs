@@ -41,8 +41,10 @@ namespace RiseOn.Data.Cloud.Editor {
             pageDrawn = true;
             var previous = EditorGUIUtility.labelWidth; EditorGUIUtility.labelWidth = Mathf.Min(130, EditorGUIUtility.currentViewWidth * .4f);
             scroll = EditorGUILayout.BeginScrollView(scroll);
+            DebugModule.DrawIssues();
             if (message != null) EditorGUILayout.HelpBox(message, MessageType.Error);
             SettingsIssue.Draw(issues ?? CloudValidation.Issues(EditorUserBuildSettings.activeBuildTarget));
+            DebugModule.Draw();
             var settings = DataCloudSettings.Current;
             if (settings != null) {
                 if (tree == null || drawn != settings) { tree?.Dispose(); drawn = settings; tree = PropertyTree.Create(settings); }

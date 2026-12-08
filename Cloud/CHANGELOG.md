@@ -4,6 +4,14 @@ Người tích hợp xem mục này để biết API và cách dùng package. Th
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-08
+
+### Thay đổi
+
+- Debug là module tùy chọn, bỏ dependency trực tiếp và tham chiếu Debug khỏi assembly lõi. Cài Debug major 3 để dùng lệnh/panel; trang settings luôn có trạng thái và Install, cảnh báo khi sai major. API chính và dữ liệu lưu giữ nguyên. Dùng Bootstrapper 3.1.0 và Data 2.0.3 đã kiểm cùng bản này.
+
+- Dev tích hợp dùng Utils 6.0.0; compiler/scanner rename theo dõi tiến triển và hỗ trợ hủy theo contract của Utils.
+
 ## [2.0.1] - 2026-12-07
 
 ### Thay đổi

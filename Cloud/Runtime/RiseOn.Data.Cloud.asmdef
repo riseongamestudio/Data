@@ -4,9 +4,7 @@
   "references": [
     "RiseOn.Data",
     "RiseOn.Auth",
-    "RiseOn.Bootstrapper",
-    "RiseOn.Debug",
-    "RiseOn.Debug.Tools"
+    "RiseOn.Bootstrapper"
   ],
   "includePlatforms": [],
   "defineConstraints": [

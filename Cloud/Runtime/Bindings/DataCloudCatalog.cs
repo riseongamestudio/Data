@@ -20,22 +20,18 @@ namespace RiseOn.Data.Cloud {
         internal LocalVersion version;
         protected CloudBinding(DataKey key, int budget) { Key = key; Budget = budget; }
         internal abstract string Validate(int schema, byte[] bytes);
-#if UNITY_EDITOR || DEBUG_TOOLS
         internal abstract string Describe(int schema, byte[] bytes);
-#endif
         internal CommittedSnapshot Read() { return DataSdk.ReadCommittedBytes(Key, version); }
     }
     internal sealed class CloudBinding<T> : CloudBinding where T : class {
         private readonly DataKey<T> key;
         internal CloudBinding(DataKey<T> key, int budget) : base(key, budget) { this.key = key; }
         internal override string Validate(int schema, byte[] bytes) { var result = DataSdk.DecodeSnapshot(key, schema, bytes); return result.IsSuccess ? null : result.ToString(); }
-#if UNITY_EDITOR || DEBUG_TOOLS
         internal override string Describe(int schema, byte[] bytes) {
             var decoded = DataSdk.DecodeSnapshot(key, schema, bytes);
             if (!decoded.IsSuccess) return decoded.ToString();
             var encoded = DataSdk.EncodeSnapshot(key, decoded.Value);
             return encoded.IsSuccess ? System.Text.Encoding.UTF8.GetString(encoded.Value) : encoded.ToString();
         }
-#endif
     }
 }

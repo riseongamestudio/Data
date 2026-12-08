@@ -1,10 +1,9 @@
-﻿#if UNITY_EDITOR || DEBUG_TOOLS
-using System;
+﻿using System;
 using RiseOn.Debug;
 using UnityEngine.UIElements;
 namespace RiseOn.Data.Cloud {
     internal static partial class CloudCommands {
-        [DebugElement("Inspect cloud saves")]
+        [DebugElement("Inspect cloud saves", Category = "Data.Cloud")]
         private static VisualElement Saves() {
             var root = new VisualElement();
             var state = new Label(); state.style.whiteSpace = WhiteSpace.Normal; root.Add(state);
@@ -15,7 +14,7 @@ namespace RiseOn.Data.Cloud {
             var copies = new VisualElement(); root.Add(copies);
             root.Add(new Button(() => {
                 copies.Clear(); if (DataCloudSdk.manager == null) return;
-                foreach (var copy in DataCloudSdk.manager.DebugCopies()) { copies.Add(new Label(copy.Label)); copies.Add(new TextField { value = copy.Snapshot, multiline = true, isReadOnly = true }); }
+                foreach (var copy in DataCloudSdk.manager.DescribeCopies()) { copies.Add(new Label(copy.Label)); copies.Add(new TextField { value = copy.Snapshot, multiline = true, isReadOnly = true }); }
             }) { text = "Inspect decoded candidates" });
             return root;
 
@@ -23,4 +22,3 @@ namespace RiseOn.Data.Cloud {
         }
     }
 }
-#endif

@@ -23,11 +23,11 @@ Dev cài các dependency theo bảng; UPM resolve version trong package.json. De
 |---|---|---|---|
 | Unity | 6000.3 | Unity Hub | Chạy Editor và Player |
 | Odin Inspector | Bản hỗ trợ Unity 6000.3 | Asset Store, cài tay | Mở Settings và bật gate assembly `ODIN_INSPECTOR` |
-| `com.riseon.data` | 2.0.1 | UPM, registry RiseOn | Lưu snapshot, backup, import và metadata local |
+| `com.riseon.data` | 2.0.3 | UPM, registry RiseOn | Lưu snapshot, backup, import và metadata local |
 | `com.riseon.auth` | 2.0.1 | UPM, registry RiseOn | Dùng phiên Play Games hoặc Game Center |
-| `com.riseon.bootstrapper` | 3.0.1 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
-| `com.riseon.utils` | 5.1.3 | UPM, registry RiseOn | Dùng Settings controls, DeferredSave và CodeRename |
-| `com.riseon.debug` | 3.0.0 | UPM, registry RiseOn | Nhóm công cụ theo tên pack và kiểm dữ liệu |
+| `com.riseon.bootstrapper` | 3.1.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
+| `com.riseon.utils` | 6.0.0 | UPM, registry RiseOn | Dùng Settings controls, DeferredSave và CodeRename |
+| `com.riseon.debug`, tùy chọn | >=3.0.0 <4.0.0 | UPM, cài riêng | Lệnh/panel trong Editor hoặc DEBUG_TOOLS; không cần cho API chính |
 | `com.google.play.games` | 2.3.0 | UPM, registry RiseOn | Gọi Play Games Android; bridge dùng games-v2 22.1.0 |
 | `com.unity.nuget.newtonsoft-json` | 3.2.2 | UPM, Unity Registry | Đọc và ghi snapshot JSON |
 | `com.unity.modules.uielements` | 1.0.0 | UPM, Unity Registry | Hiển thị UIDocument tương tác |
@@ -69,7 +69,7 @@ Dev dùng phiên bản registry theo entry sau; khi phát triển local, thay ve
 
 <!-- riseon:self-install -->
 ```json
-{ "dependencies": { "com.riseon.data.cloud": "2.0.1" } }
+{ "dependencies": { "com.riseon.data.cloud": "2.0.2" } }
 ```
 <!-- /riseon:self-install -->
 
@@ -155,3 +155,7 @@ Dev nâng cấp đọc [CHANGELOG](CHANGELOG.md).
 ## Giấy phép
 
 Dev phân phối đọc [MIT](LICENSE.md).
+
+Người phát triển xem **Debug commands** trên trang settings của chính pack. Thiếu Debug có **Install**; sai major có cảnh báo và **Install supported Debug** đầu trang. Module riêng hỗ trợ `[3.0.0,4.0.0)`, không có asset hay trang settings riêng; chỉ thực hiện lệnh khi được gọi.
+
+Người bảo trì chạy `tools/test-debug-module.py` tại gốc repo với Unity/Odin/HiddenDesk. Profile Core kiểm có/vắng Debug thật; Cloud kiểm Debug được hỗ trợ, fixture metadata sai major và fixture Auth loại lệnh/dependency Debug trong bản chép để cô lập module vắng Debug. Auth hiện vẫn kéo Debug bắt buộc, nên consumer Cloud chưa thể vắng Debug hoàn toàn.

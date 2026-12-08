@@ -10,11 +10,13 @@ namespace RiseOn.Data.Cloud.Tests {
         private static string Output => Path.GetFullPath("..");
         public static void Setup() {
             try {
-                var debug = AppDomain.CurrentDomain.GetAssemblies().Single(value => value.GetName().Name is "RiseOn.Debug.Editor");
+                var debug = AppDomain.CurrentDomain.GetAssemblies().SingleOrDefault(value => value.GetName().Name is "RiseOn.Debug.Editor");
+                if (debug != null) {
                 var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
                 var settings = debug.GetType("RiseOn.Debug.Editor.DebugProjectSettings").GetMethod("Create", flags).Invoke(null, null);
                 debug.GetType("RiseOn.Debug.Editor.DebugCompiler").GetMethod("Apply", flags).Invoke(null, new[] { settings });
-                CloudSettingsProvider.CreateAsset(); CloudArtifacts.Apply(DataCloudSettings.Current); AssetDatabase.SaveAssets(); File.WriteAllText(Path.Combine(Output, "setup.txt"), "Applied Debug and empty cloud binding fixture.");
+                }
+                CloudSettingsProvider.CreateAsset(); CloudArtifacts.Apply(DataCloudSettings.Current); AssetDatabase.SaveAssets(); File.WriteAllText(Path.Combine(Output, "setup.txt"), "Applied empty cloud binding fixture and configured Debug when installed.");
             }
             catch (Exception error) { UnityEngine.Debug.LogException(error); EditorApplication.Exit(1); }
         }

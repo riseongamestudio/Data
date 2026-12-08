@@ -300,8 +300,7 @@ namespace RiseOn.Data.Cloud {
                 if (slots.Values.Any(slot => !slot.safe && slot.identity != identity)) Invalidate();
             } catch (Exception error) { foreach (var slot in slots.Values) PublishFailure(slot, error, DataCloudPhase.Identity); }
         }
-#if UNITY_EDITOR || DEBUG_TOOLS
-        internal IEnumerable<(string Label, string Snapshot)> DebugCopies() {
+        internal IEnumerable<(string Label, string Snapshot)> DescribeCopies() {
             foreach (var slot in slots.Values) {
                 if (slot.candidates == null) continue;
                 for (var i = 0; i < slot.candidates.copies.Count; i++) {
@@ -310,7 +309,6 @@ namespace RiseOn.Data.Cloud {
                 }
             }
         }
-#endif
         private DataCloudResult Result(Slot slot, DataCloudCode code, DataCloudPhase phase, string detail = null, bool accepted = false) { return new(slot.binding.Key.Id, code, phase, detail, platform.Name, accepted: accepted); }
         private DataCloudResult Failure(Slot slot, Exception error, DataCloudPhase phase) {
             if (error is CloudFault fault) return new(slot.binding.Key.Id, slot.dispatched && fault.dispatched ? DataCloudCode.UnknownOutcome : fault.code, phase, fault.Message, platform.Name, fault.domain, fault.nativeCode);
