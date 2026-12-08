@@ -1,7 +1,6 @@
 """Compile and test Data with optional Debug modules in an isolated Unity project."""
 import argparse
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -141,9 +140,8 @@ def main():
     def run(label, arguments, graphics=False):
         graphics = graphics or args.graphics
         log = reports / (label + '.log')
-        base = ['-batchmode', '-force-d3d11' if graphics else '-nographics', '-projectPath', str(project), '-logFile', str(log), *arguments]
+        base = ['-batchmode', '-force-d3d11' if graphics else '-nographics', '-projectPath', str(project), *arguments]
         print('RUN', label, flush=True)
-        base = [value for index, value in enumerate(base) if value != '-logFile' and (index == 0 or base[index - 1] != '-logFile')]
         code = run_unity(args.unity, base, log, args.timeout, cwd=project)
         text = log.read_text('utf8', errors='replace') if log.exists() else ''
         errors = re.findall(r'^.*(?:error CS\d+|Failed to load.*asset|YAML parse error|Error while reading).*$' , text, re.M)

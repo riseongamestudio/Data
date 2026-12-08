@@ -17,10 +17,13 @@ namespace RiseOn.Data.Acceptance {
         public bool ConstructorRan;
         public JsonOnlySnapshot() { ConstructorRan = true; }
     }
-#if !UNITY_EDITOR
-    internal static class PlayerProbe {
+#if DATA_ACCEPTANCE_READY
+    internal sealed class PlayerProbe : MonoBehaviour {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static async void Run() {
+        private static void Create() {
+            if (!Application.isEditor) new GameObject("Data acceptance probe").AddComponent<PlayerProbe>();
+        }
+        private async void Start() {
             try {
                 var result = await DataSdk.Boot.WhenReady();
                 if (!result.AllowsDependents) throw new Exception(result.Failure?.Message);
@@ -41,11 +44,10 @@ namespace RiseOn.Data.Acceptance {
                 var same = await DataSdk.SaveAsync(key, loaded.Value, loaded.Version);
                 if (!same.IsSuccess || same.Value.Version != loaded.Version) throw new Exception("No-op CAS failed.");
                 if (!(await DataSdk.FlushAsync()).IsSuccess) throw new Exception("Flush failed.");
-                UnityEngine.Debug.Log($"DATA_PROBE_PASS level={level} backend=IL2CPP nested=3 inventory=7 jsonOnlyCtor=true checkpoint={saved.Value.Checkpoint}");
+                UnityEngine.Debug.Log($"DATA_PROBE_PASS level={level} platform={UnityEngine.Application.platform} nested=3 inventory=7 jsonOnlyCtor=true checkpoint={saved.Value.Checkpoint}");
             } catch (Exception error) { UnityEngine.Debug.LogError("DATA_PROBE_FAIL " + error); }
         }
     }
-#endif
     internal static class ConditionalProbe {
 #if UNITY_EDITOR
         internal static DataKey<ProgressSnapshot> Editor => RiseOn.Data.Generated.DataKeys.Progress;
@@ -59,4 +61,5 @@ namespace RiseOn.Data.Acceptance {
         internal static DataKey<ProgressSnapshot> Tools => RiseOn.Data.Generated.DataKeys.Progress;
 #endif
     }
+#endif
 }

@@ -1,5 +1,9 @@
 # Kiểm module Debug
 
+Người bảo trì truyền `--hiddendesk <UPM>/tools/hiddendesk/hiddendesk.ps1` từ checkout/bundle tooling có `riseon.unity_process` và `UnityLifetime.cs`. Mọi phase, kể cả createProject và headless, dùng cùng helper quản lý lifetime, log riêng từng invocation và desktop ẩn, giữ Licensing Client dùng chung. Receipt đầy đủ ở `<output>-reports/unity-invocations/<id>/process.json`, bản tra cứu ở `<log>.process.json`; lỗi UPM/IPC trả 126, timeout trả 124 và làm phase thất bại. Người phát hành cập nhật pin public sau khi tooling được phát hành; không pin commit local chưa push.
+
+Người kiểm Data.Cloud truyền thêm `--tooling <UPM checkout>` cho `cloud_acceptance.py` ở mọi stage; capture dùng D3D11 trên desktop ẩn, các stage khác dùng headless qua cùng helper.
+
 Người bảo trì chạy Python 3.11+, Unity 6000.3.19f1 có Android/iOS và Odin hợp lệ trên Windows:
 
 ```powershell

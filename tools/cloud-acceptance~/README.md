@@ -2,7 +2,7 @@
 
 Người bảo trì dùng các script này trong project thử riêng, không copy vào game. Project cài Cloud/dependencies qua manifest, Odin và `testables: ["com.riseon.data.cloud"]`.
 
-Người bảo trì gọi `python -I tools/cloud_acceptance.py --project <project-thử> --unity <Unity.exe> --stage prepare`, rồi lần lượt `setup`, `fixture`, `edit`, `play`, `compile`. Prepare chỉ ghi file fixture mới và từ chối đè file có sẵn; setup tạo Debug/Cloud settings; fixture Apply key test Data.Cloud. Stage capture chạy Unity batchmode với cửa sổ ngoài màn hình; môi trường Windows nên đặt process trên desktop ẩn theo quy trình studio. Logs/ảnh nằm cạnh project thử.
+Người bảo trì gọi `python -I tools/cloud_acceptance.py --tooling <UPM-checkout> --project <project-thử> --unity <Unity.exe> --stage prepare`, rồi lần lượt `setup`, `fixture`, `edit`, `play`, `compile`, giữ `--tooling` ở mỗi stage. Tooling cần `riseon.unity_process` và `UnityLifetime.cs`. Prepare chỉ ghi file fixture mới và từ chối đè file có sẵn; setup tạo Debug/Cloud settings; fixture Apply key test Data.Cloud. Mọi lượt Unity dùng helper chung; stage capture dùng D3D11 trên desktop ẩn. Logs/ảnh nằm cạnh project thử, receipt ở `<log>.process.json` và log vật lý riêng từng invocation.
 
 Người bảo trì chạy compile để kiểm script Player Android/iOS. Stage này không build IL2CPP/native app hoặc chứng minh cloud có tài khoản; kiểm native cần Play/tester/signing và iCloud container đúng của project test.
 

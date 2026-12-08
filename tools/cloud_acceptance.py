@@ -1,7 +1,6 @@
 from pathlib import Path
 import argparse, sys
 
-
 def main():
     parser=argparse.ArgumentParser(description='Prepare and run Data.Cloud acceptance in an isolated Unity project.')
     parser.add_argument('--project',type=Path,required=True)
@@ -24,8 +23,8 @@ def main():
             path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(b'\xef\xbb\xbf'+text.replace('\r\n','\n').rstrip('\n').replace('\n','\r\n').encode('utf-8'))
         print('Prepared fixture scripts. Run setup, then fixture, then edit/play/compile.');return
     output=project.parent;stage=args.stage
-    command=[str(args.unity),'-batchmode','-projectPath',str(project),'-buildTarget','Android','-logFile',str(output/('cloud-'+stage+'.log'))]
-    if stage!='capture':command+=['-nographics']
+    command=[str(args.unity),'-batchmode','-job-worker-count','2','-projectPath',str(project),'-buildTarget','Android','-logFile',str(output/('cloud-'+stage+'.log'))]
+    command+=['-force-d3d11' if stage=='capture' else '-nographics']
     if stage in ('edit','play'):
         command+=['-runTests','-testPlatform','EditMode' if stage=='edit' else 'PlayMode','-assemblyNames','RiseOn.Data.Cloud.Tests' if stage=='edit' else 'RiseOn.Data.Cloud.PlayTests','-testResults',str(output/('cloud-'+stage+'.xml'))]
     else:
