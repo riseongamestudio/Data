@@ -4,6 +4,20 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-08
+
+- Người bảo trì preview rename chỉ phân tích assembly chứa key và các assembly tham chiếu, vẫn hợp nhất Editor/Player và scripts bị loại bởi điều kiện; không tạo Roslyn compilation cho mọi package không liên quan.
+
+### Sửa lỗi
+
+- Người bảo trì dùng fixture acceptance với profile Bootstrapper riêng cho Data; setup không còn phản chiếu vào lịch đã xóa của settings Data. Probe chờ readiness trong Start sau Auto activation và ghi đúng platform đang chạy.
+
+
+### Thay đổi
+
+- Dev cấu hình lịch boot theo profile của Bootstrapper 4.0.0; pack khai mặc định qua `CreateDefaults()` và giữ cấu hình nghiệp vụ riêng.
+- Consumer nhận lỗi rõ khi chờ trước kích hoạt hoặc khi profile tắt step; dependency RiseOn khớp các version đã kiểm trong sandbox local.
+
 ## [2.0.3] - 2026-12-08
 
 ### Thay đổi

@@ -20,10 +20,9 @@ namespace RiseOn.Data {
         internal const string AssetPath = "Assets/RiseOn/Data/Resources/RiseOnDataSettings.asset";
         internal const string GeneratedDirectory = "Assets/RiseOn/Data/Generated";
         [SerializeField] internal List<DataSlotSettings> keys = new();
-        [SerializeField] internal BootStepSettings boot = DefaultBoot();
         [SerializeField, HideInInspector] internal string fingerprint;
         [SerializeField, HideInInspector] internal string appliedAuthoring;
         internal static DataSettings Current => Resources.Load<DataSettings>(ResourceName);
-        internal static BootStepSettings DefaultBoot() { var value = new BootStepSettings(); value.Stages.Add(new BootStageSettings("LoadLocal", "Loading local data")); value.Actions.Clear(); return value; }
+
     }
 }

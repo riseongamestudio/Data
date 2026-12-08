@@ -99,7 +99,7 @@ namespace RiseOn.Data.Editor {
                     });
                 }
             }
-            using (var section = Section.Foldout("Data.Boot", "Boot", "Gameplay requires DataSdk.Boot. No Auth or network dependency.", onFold: (expanded, recursive) => { if (recursive) Section.SetExpandedRecursively(tree.GetPropertyAtPath("boot"), expanded); })) { if (section.Open) tree.GetPropertyAtPath("boot").Draw(new GUIContent("Local preload")); }
+            using (var section = Section.Foldout("Data.Boot", "Boot", "Gameplay requires DataSdk.Boot. No Auth or network dependency.")) { if (section.Open && GUILayout.Button("Configure boot profiles")) SettingsService.OpenProjectSettings("Project/RiseOn/Bootstrapper"); }
             using (var section = Section.Foldout("Data.Simulation", "Simulation", "Explicit Library/RiseOn/DataSimulation store; never falls back from player data.")) {
                 if (section.Open) { EditorGUILayout.HelpBox("Data Inspector uses the same queue and codec in an isolated fixture. Choose runtime explicitly to inspect a running game.", MessageType.Info); if (GUILayout.Button("Open Data Inspector")) DataInspector.Open(); }
             }

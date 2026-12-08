@@ -24,7 +24,7 @@ Dev cài các dependency theo bảng; UPM resolve version trong package.json. De
 |---|---|---|---|
 | Unity | 6000.3 | Unity Hub | Chạy Editor và Player |
 | Odin Inspector | Bản hỗ trợ Unity 6000.3 | Asset Store, cài tay | Mở Settings và bật gate assembly `ODIN_INSPECTOR` |
-| `com.riseon.bootstrapper` | 3.1.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
+| `com.riseon.bootstrapper` | 4.0.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
 | `com.riseon.debug`, tùy chọn | >=3.0.0 <4.0.0 | UPM, cài riêng | Lệnh/panel trong Editor hoặc DEBUG_TOOLS; không cần cho API chính |
 | `com.riseon.utils` | 6.0.0 | UPM, registry RiseOn | Dùng Settings controls và DeferredSave |
 | `com.riseon.serializables` | 3.0.1 | UPM, registry RiseOn | Chọn kiểu và cấu hình được serialize |
@@ -43,7 +43,7 @@ Người dùng registry thêm `com.riseon` tại `https://upm.riseongamestudio.c
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames", "com.cysharp"] }
   ],
-  "dependencies": { "com.riseon.data": "2.0.3" }
+  "dependencies": { "com.riseon.data": "3.0.0" }
 }
 ```
 <!-- /riseon:self-install -->
@@ -120,11 +120,17 @@ Người đọc source xem [catalog/codec](Runtime/Catalog/README.md), [store](R
 
 ## Kiểm thử
 
-Người phát triển chạy EditMode `RiseOn.Data.Tests`, PlayMode `RiseOn.Data.PlayTests`; Roslyn harness qua `tools/test_generator.py --workdir <thư mục thử>`; rename semantic/nhánh điều kiện qua `tools/test_rename.py --workdir <thư mục thử>`. `tools/build_generator.py` tái tạo DLL deterministic bằng compiler Unity 6000.3.19f1, Roslyn 4.3.1, netstandard.library 2.0.3 trong NuGet cache. `tools/acceptance~` dành riêng cho project thử mobile/stripping, không tự chạy trong game.
+Người phát triển chạy EditMode `RiseOn.Data.Tests`, PlayMode `RiseOn.Data.PlayTests`; Roslyn harness qua `tools/test_generator.py --workdir <thư mục thử>`; rename semantic/nhánh điều kiện qua `tools/test_rename.py --workdir <thư mục thử>`. `tools/build_generator.py` tái tạo DLL deterministic bằng compiler Unity 6000.3.19f1, Roslyn 4.3.1, netstandard.library 2.0.3 trong NuGet cache. `tools/acceptance~` dành riêng cho project thử mobile/stripping, không tự chạy trong game. Người bảo trì chép `ProgressSnapshot.cs` vào Assets và `DataAcceptance.cs` vào Assets/Editor của project thử, chạy batchmode `-executeMethod DataAcceptance.SetupData -quit`, rồi mở scene `Assets/DataProbe.unity` để kiểm probe. Setup tạo profile `DataAcceptance` của Bootstrapper, chỉ bật bước Data và gán scene probe; không đặt lịch trong settings Data. Probe đợi readiness từ `MonoBehaviour.Start`, sau Auto activation. Trong Editor, người bảo trì thêm component `PlayerProbe` qua harness để chạy cùng kiểm nested JSON/save; callback tự tạo probe chỉ chạy trong Player. Log `DATA_PROBE_PASS` ghi platform, còn stripping/constructor trên IL2CPP phải kiểm bằng Player IL2CPP thật.
 
 ## Lịch sử thay đổi
 
 Người nâng cấp xem [CHANGELOG](CHANGELOG.md) để biết API và cách tích hợp.
+
+## Profile khởi động
+
+Dev cấu hình bật/tắt, chặn/nền, predecessor, weight, text, action lỗi và ngưỡng chậm trong **Project Settings > RiseOn > Bootstrapper**, theo từng profile. Pack chỉ khai `CreateDefaults()` và dependency bắt buộc; settings nghiệp vụ vẫn thuộc pack này.
+
+Auto mặc định kích hoạt boot một lần từ scene đầu tiên (scene chưa gán dùng Default). Dev muốn kích hoạt chủ động tắt Auto và gọi `BootSdk.Start(BootProfiles.Gameplay)` sau khi Apply profile keys; hàm trả ngay cùng `BootRun` khi gọi lại cùng profile. Dev `await BootSdk.Completed` để chờ bước chặn hoặc gọi `WhenReady()` trên BootStep tương ứng của pack để đọc kết quả bước. Chờ trước kích hoạt hoặc bước bị tắt báo lỗi rõ; profile khác sau kích hoạt bị từ chối. Dev đọc Snapshot/Report để xem cả bước nền.
 
 ## Giấy phép
 

@@ -7,9 +7,7 @@ namespace RiseOn.Data {
     public sealed class DataBootStep : BootStep {
         internal DataBootStep() { }
         internal enum Stage { LoadLocal }
-        private readonly BootStepSettings defaults = DataSettings.DefaultBoot();
-        public override BootStepSettings Settings => DataSettings.Current != null ? DataSettings.Current.boot : defaults;
-        public override UnityEngine.Object SettingsOwner => DataSettings.Current;
+        public override BootStepSettings CreateDefaults() { var value = new BootStepSettings(); value.Stages.Add(new BootStageSettings("LoadLocal", "Loading local data")); value.Actions.Clear(); return value; }
         public override void Declare(BootDeclaration declaration) { declaration.Stages<Stage>(); }
         public override async Task<BootResult> ExecuteAsync(BootContext context, CancellationToken token) {
             context?.Begin(Stage.LoadLocal);
