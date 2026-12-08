@@ -63,11 +63,17 @@ internal static class DebugMatrixChecks {
     }
     private const BindingFlags All = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     private static Type Find(string name) { return AppDomain.CurrentDomain.GetAssemblies().Select(value => value.GetType(name)).FirstOrDefault(value => value != null); }
-    private static object Call(string type, string method, params object[] arguments) { return Find(type).GetMethods(All).Single(value => value.Name == method && value.GetParameters().Length == arguments.Length).Invoke(null, arguments); }
+    private static object Call(string type, string method, params object[] arguments) {
+        var owner = Find(type) ?? throw new TypeLoadException(type);
+        var target = owner.GetMethods(All).SingleOrDefault(value => value.Name == method && value.GetParameters().Length == arguments.Length)
+            ?? throw new MissingMethodException(type, method + "/" + arguments.Length);
+        return target.Invoke(null, arguments);
+    }
     private static object Current(string type) { return Find(type).GetProperty("Current", All).GetValue(null); }
     public static void PrepareFixture() {
         try {
-            foreach (string provider in new[] { "RiseOn.Data.Editor.DataSettingsProvider", "RiseOn.Achievement.Editor.AchievementSettingsProvider", "RiseOn.Bootstrapper.Editor.BootSettingsProvider", "RiseOn.Auth.Editor.AuthSettingsProvider", "RiseOn.Data.Cloud.Editor.CloudSettingsProvider", "RiseOn.Achievement.Cloud.Editor.CloudSettingsProvider" }) {
+            // Auth 3 has no authoring settings asset; its provider only displays setup and simulation controls.
+            foreach (string provider in new[] { "RiseOn.Data.Editor.DataSettingsProvider", "RiseOn.Achievement.Editor.AchievementSettingsProvider", "RiseOn.Bootstrapper.Editor.BootSettingsProvider", "RiseOn.Data.Cloud.Editor.CloudSettingsProvider", "RiseOn.Achievement.Cloud.Editor.CloudSettingsProvider" }) {
                 if (Find(provider) != null) Call(provider, "CreateAsset");
             }
             var data = (UnityEngine.Object)Current("RiseOn.Data.DataSettings");
