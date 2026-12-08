@@ -4,6 +4,12 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 
 ## [Unreleased]
 
+## [2.0.3] - 2026-12-08
+
+### Thay đổi
+
+- Debug là module tùy chọn, bỏ dependency trực tiếp và tham chiếu Debug khỏi assembly lõi. Cài Debug major 3 để dùng lệnh/panel; trang settings luôn có trạng thái và Install, cảnh báo khi sai major. API chính và dữ liệu lưu giữ nguyên.
+
 ## [2.0.2] - 2026-12-08
 
 ### Sửa

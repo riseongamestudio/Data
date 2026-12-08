@@ -31,9 +31,7 @@ namespace RiseOn.Data {
         internal abstract object Decode(int schema, byte[] bytes);
         internal abstract IDataLegacy Legacy { get; }
         internal abstract System.Threading.Tasks.Task<DataResult<DataCommit>> Save(DataStore store, object draft, LocalVersion expected);
-#if UNITY_EDITOR || DEBUG_TOOLS
         internal abstract string Describe(int schema, byte[] bytes);
-#endif
     }
     internal interface IDataLegacy {
         string PrimaryPath { get; }
@@ -73,14 +71,12 @@ namespace RiseOn.Data {
             return value;
         }
         internal override System.Threading.Tasks.Task<DataResult<DataCommit>> Save(DataStore store, object draft, LocalVersion expected) { return store.SaveAsync(this, (T)draft, expected); }
-#if UNITY_EDITOR || DEBUG_TOOLS
         internal override string Describe(int schema, byte[] bytes) {
             var snapshot = (T)Decode(schema, bytes);
             using var text = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
             using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented }) JsonSerializer.Create(Settings()).Serialize(writer, snapshot, typeof(T));
             return text.ToString();
         }
-#endif
         private static readonly IContractResolver resolver = new SnapshotResolver();
         private sealed class SnapshotResolver : DefaultContractResolver {
             protected override JsonProperty CreateProperty(MemberInfo member, MemberSerialization serialization) {

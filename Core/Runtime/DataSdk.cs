@@ -3,9 +3,6 @@ using System.IO;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-#if UNITY_EDITOR || DEBUG_TOOLS
-using RiseOn.Debug;
-#endif
 using UnityEngine;
 namespace RiseOn.Data {
     public static partial class DataSdk {
@@ -30,25 +27,6 @@ namespace RiseOn.Data {
         public static Task<DataResult<DataCommit>> ImportAsync(DataKey key, int schema, byte[] bytes, LocalVersion expected, string cause, CancellationToken token = default) { return Store == null ? NotReadyTask<DataCommit>(key) : Store.ImportAsync(key, schema, bytes, expected, cause, token); }
         public static Task<DataResult<MetadataVersion>> UpdateMetadataAsync(DataKey key, string metadataNamespace, byte[] bytes, MetadataVersion expected, CancellationToken token = default) { return Store == null ? NotReadyTask<MetadataVersion>(key) : Store.UpdateMetadataAsync(key, metadataNamespace, bytes, expected, token); }
         public static Task<DataResult<DataCommit>> ResetAsync(DataKey key, LocalVersion expected, CancellationToken token = default) { return Store == null ? NotReadyTask<DataCommit>(key) : Store.ResetAsync(key, expected, token); }
-#if UNITY_EDITOR || DEBUG_TOOLS
-        [DebugAction("Flush local writes")]
-        private static async Task<DebugResult> FlushDebug() { var result = await FlushAsync(); return result.IsSuccess ? DebugResult.Success(result.ToString()) : DebugResult.Failed(result.ToString()); }
-        [DebugElement("Inspect local slots")]
-        private static UnityEngine.UIElements.VisualElement DebugSlots() {
-            var view = new UnityEngine.UIElements.VisualElement();
-            foreach (var key in DataCatalog.Keys) {
-                var row = new UnityEngine.UIElements.Label(key.Name); view.Add(row);
-                row.schedule.Execute(() => { if (Store == null) { row.text = key.Name + ": Not initialized"; return; } var status = Store.Status(key); row.text = $"{key.Name}: {status.Code} / schema {key.CurrentSchema} / {status.Version} / queue {Store.PendingWrites}"; }).Every(250);
-                var snapshot = new UnityEngine.UIElements.TextField { multiline = true, isReadOnly = true, value = "Read a detached snapshot to inspect its model." };
-                view.Add(new UnityEngine.UIElements.Button(() => {
-                    try { var status = Store?.Status(key); snapshot.value = status?.IsSuccess is true && status.Bytes != null ? key.Describe(status.Schema, status.Bytes) : status?.ToString() ?? "Not initialized"; }
-                    catch (Exception error) { snapshot.value = error.ToString(); }
-                }) { text = "Read " + key.Name + " snapshot" });
-                view.Add(snapshot);
-            }
-            return view;
-        }
-#endif
         private static DataResult NotReady(DataKey key) { return new DataResult(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default); }
         private static Task<DataResult<T>> NotReadyTask<T>(DataKey key) { return Task.FromResult(new DataResult<T>(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default)); }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

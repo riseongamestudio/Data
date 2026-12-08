@@ -25,7 +25,7 @@ Dev cài các dependency theo bảng; UPM resolve version trong package.json. De
 | Unity | 6000.3 | Unity Hub | Chạy Editor và Player |
 | Odin Inspector | Bản hỗ trợ Unity 6000.3 | Asset Store, cài tay | Mở Settings và bật gate assembly `ODIN_INSPECTOR` |
 | `com.riseon.bootstrapper` | 3.1.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
-| `com.riseon.debug` | 3.0.1 | UPM, registry RiseOn | Nhóm công cụ theo tên pack và kiểm dữ liệu |
+| `com.riseon.debug`, tùy chọn | >=3.0.0 <4.0.0 | UPM, cài riêng | Lệnh/panel trong Editor hoặc DEBUG_TOOLS; không cần cho API chính |
 | `com.riseon.utils` | 6.0.0 | UPM, registry RiseOn | Dùng Settings controls và DeferredSave |
 | `com.riseon.serializables` | 3.0.1 | UPM, registry RiseOn | Chọn kiểu và cấu hình được serialize |
 | `com.unity.nuget.newtonsoft-json` | 3.2.2 | UPM, Unity Registry | Đọc và ghi snapshot JSON |
@@ -43,7 +43,7 @@ Người dùng registry thêm `com.riseon` tại `https://upm.riseongamestudio.c
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames", "com.cysharp"] }
   ],
-  "dependencies": { "com.riseon.data": "2.0.2" }
+  "dependencies": { "com.riseon.data": "2.0.3" }
 }
 ```
 <!-- /riseon:self-install -->
@@ -106,7 +106,7 @@ Người phát triển pack khai `[assembly: DataSlot("<guid N>", "State", typeo
 
 ## Công cụ
 
-Người đổi tên key dùng Preview renames → Refactor usages and apply catalog and preservation. Preview dùng `Utils.CodeRename` dùng chung để hợp nhất reference semantic qua mọi tổ hợp `#if` trong mỗi file Assets/embedded package, kể cả script bị loại khỏi assembly hiện tại; Delete kiểm usages cùng đường này. Preview từ chối file có hơn 10 symbol điều kiện hoặc reference không resolve được, không sửa source khi chưa chứng minh được binding. Thay file/thêm script sau preview phải preview lại. **Undo applied rename and usages** (Apply hoặc Discard toàn bộ draft catalog trước; rename đang sửa cần Preview/Refactor) đảo rename gần nhất trong catalog và source sau khi dev xác nhận; GUID/file save giữ nguyên. Source read-only/stale hoặc ghi artifact lỗi trả lỗi và khôi phục source/settings đã sửa; lỗi khôi phục liệt kê đường dẫn cần xử lý. Không alias tương thích.
+Người đổi tên key dùng Preview renames → Refactor usages and apply catalog and preservation. Preview dùng runner Roslyn của pack để hợp nhất reference semantic qua mọi tổ hợp `#if` trong mỗi file Assets/embedded package, kể cả script bị loại khỏi assembly hiện tại; Delete kiểm usages cùng đường này. Preview từ chối file có hơn 10 symbol điều kiện hoặc reference không resolve được, không sửa source khi chưa chứng minh được binding. Thay file/thêm script sau preview phải preview lại. **Undo applied rename and usages** (Apply hoặc Discard toàn bộ draft catalog trước; rename đang sửa cần Preview/Refactor) đảo rename gần nhất trong catalog và source sau khi dev xác nhận; GUID/file save giữ nguyên. Source read-only/stale hoặc ghi artifact lỗi trả lỗi và khôi phục source/settings đã sửa; lỗi khôi phục liệt kê đường dẫn cần xử lý. Không alias tương thích.
 
 Người kiểm dữ liệu mở **RiseOn > Data > Inspector**, chọn Simulation/Runtime rõ ràng. Editor Boot dùng `Library/RiseOn/DataSimulation/Store`; fixture Inspector riêng dùng `Library/RiseOn/DataSimulation/Inspector/Store`, cùng engine/queue/Newtonsoft. Chọn Runtime dùng chính writer của DataSdk đang chạy; không mở writer thứ hai hoặc tự mở player save. Load draft giải mã typed object qua Odin; Save dùng token lúc đọc, stale/error giữ draft. Create draft explicit khi Missing, Save validate. Fixture có inject primary/backup hỏng, schema tương lai, disk-full, denied, gián đoạn promote/import marker và reset xác nhận. Runtime Debug xem status/version/schema/queue, đọc snapshot explicit và Flush; không tự log payload.
 
@@ -120,9 +120,7 @@ Người đọc source xem [catalog/codec](Runtime/Catalog/README.md), [store](R
 
 ## Kiểm thử
 
-Người phát triển chạy EditMode `RiseOn.Data.Tests`, PlayMode `RiseOn.Data.PlayTests`; Roslyn harness qua `tools/test_generator.py --workdir <thư mục thử>`; rename semantic/nhánh điều kiện qua `Utils/tools/test_code_rename_conditions.py --workdir <thư mục thử>`. `tools/build_generator.py` tái tạo DLL deterministic bằng compiler Unity 6000.3.19f1, Roslyn 4.3.1, netstandard.library 2.0.2 trong NuGet cache. `tools/acceptance~` dành riêng cho project thử mobile/stripping, không tự chạy trong game.
-
-Người bảo trì kiểm bản này cùng Utils 6.0.0; project kiểm phát hành cài Utils từ registry RiseOn theo bảng dependency. Người viết test dùng assembly `RiseOn.Utils.TestSupport` để bảo vệ file/meta và dọn folder do test tạo.
+Người phát triển chạy EditMode `RiseOn.Data.Tests`, PlayMode `RiseOn.Data.PlayTests`; Roslyn harness qua `tools/test_generator.py --workdir <thư mục thử>`; rename semantic/nhánh điều kiện qua `tools/test_rename.py --workdir <thư mục thử>`. `tools/build_generator.py` tái tạo DLL deterministic bằng compiler Unity 6000.3.19f1, Roslyn 4.3.1, netstandard.library 2.0.3 trong NuGet cache. `tools/acceptance~` dành riêng cho project thử mobile/stripping, không tự chạy trong game.
 
 ## Lịch sử thay đổi
 
@@ -133,3 +131,7 @@ Người nâng cấp xem [CHANGELOG](CHANGELOG.md) để biết API và cách t�
 Người phân phối xem [MIT](LICENSE.md).
 
 Người bảo trì dùng `Utils.CodeRename` dùng chung để hợp nhất symbol-bound edits từ Editor, Player và các nhánh điều kiện trong một preview; dev xem Paths trước khi Refactor, tạo preview mới nếu tập source hoặc bytes đã đổi.
+
+Người phát triển xem **Debug commands** trên trang settings của chính pack. Thiếu Debug có **Install**; sai major có cảnh báo và **Install supported Debug** đầu trang. Module riêng hỗ trợ `[3.0.0,4.0.0)`, không có asset hay trang settings riêng; chỉ thực hiện lệnh khi được gọi.
+
+Người bảo trì chạy `tools/test-debug-module.py` tại gốc repo với Unity/Odin/HiddenDesk, `--package Core --debug with` và `--package Core --debug without` để kiểm có/vắng Debug thật. Thêm `--no-odin` trong project mới để kiểm Requirements; script kiểm Editor, Android/iOS và EditMode/PlayMode.

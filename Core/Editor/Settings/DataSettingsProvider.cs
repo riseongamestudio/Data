@@ -45,8 +45,10 @@ namespace RiseOn.Data.Editor {
             var previousLabelWidth = EditorGUIUtility.labelWidth;
             EditorGUIUtility.labelWidth = Mathf.Min(135, EditorGUIUtility.currentViewWidth * .4f);
             scroll = EditorGUILayout.BeginScrollView(scroll);
+            DebugModule.DrawIssues();
             if (message != null) EditorGUILayout.HelpBox(message, MessageType.Info);
             foreach (var issue in DataArtifacts.Issues()) issue.Draw();
+            DebugModule.Draw();
             if (settings == null) { EditorGUILayout.EndScrollView(); EditorGUIUtility.labelWidth = previousLabelWidth; return; }
             if (tree == null || drawn != settings) { tree?.Dispose(); drawn = settings; tree = PropertyTree.Create(settings); }
             tree.UpdateTree();
