@@ -8,9 +8,7 @@ namespace RiseOn.Data.Cloud {
     public sealed class DataCloudBootStep : BootStep {
         internal DataCloudBootStep() { }
         internal enum Stage { Sync }
-        private readonly BootStepSettings defaults = DataCloudSettings.DefaultBoot();
-        public override BootStepSettings Settings => DataCloudSettings.Current != null ? DataCloudSettings.Current.boot : defaults;
-        public override UnityEngine.Object SettingsOwner => DataCloudSettings.Current;
+        public override BootStepSettings CreateDefaults() { var value = new BootStepSettings(); value.Stages.Add(new BootStageSettings("Sync", "Checking cloud saves")); value.Actions.Clear(); return value; }
         public override string Name => "Data.Cloud";
         public override void Declare(BootDeclaration declaration) { declaration.Requires(DataSdk.Boot); declaration.Requires(AuthSdk.Boot); declaration.Stages<Stage>(); }
         public override async Task<BootResult> ExecuteAsync(BootContext context, CancellationToken token) {

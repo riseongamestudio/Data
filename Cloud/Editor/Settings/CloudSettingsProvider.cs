@@ -80,7 +80,7 @@ namespace RiseOn.Data.Cloud.Editor {
                 using (var section = Section.Foldout("DataCloud.Remote", "Remote setup", "Platform setup stays in the vendor's own settings.")) {
                     if (section.Open) { if (GUILayout.Button("Open Google setup")) GooglePlayGames.Editor.GPGSAndroidSetupUI.MenuItemFileGPGSAndroidSetup(); if (GUILayout.Button("Open Apple settings")) SettingsService.OpenProjectSettings("Project/Apple Build Settings"); }
                 }
-                using (var section = Section.Foldout("DataCloud.Boot", "Boot", "Sync after Data and Auth, before gameplay.", onFold: (expanded, recursive) => { if (recursive) Section.SetExpandedRecursively(tree.GetPropertyAtPath("boot"), expanded); })) { if (section.Open) Draw(tree, "boot", "Cloud check"); }
+                using (var section = Section.Foldout("DataCloud.Boot", "Boot", "Sync after Data and Auth, before gameplay.")) { if (section.Open && GUILayout.Button("Configure boot profiles")) SettingsService.OpenProjectSettings("Project/RiseOn/Bootstrapper"); }
                 using (var section = Section.Foldout("DataCloud.Simulation", "Simulation", "Editor-only remote fixture. Authentication always comes from Auth simulation.")) {
                     if (section.Open) {
                         Draw(tree, "simulationSortingOrder", "Sorting order");

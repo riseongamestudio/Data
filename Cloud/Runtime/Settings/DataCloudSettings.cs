@@ -18,10 +18,9 @@ namespace RiseOn.Data.Cloud {
         [SerializeField] internal int simulationSortingOrder = 31000;
         [SerializeField] internal float debounceSeconds;
         [SerializeField] internal float maximumWaitSeconds;
-        [SerializeField] internal BootStepSettings boot = DefaultBoot();
         [SerializeField, HideInInspector] internal string fingerprint;
         [SerializeField, HideInInspector] internal string appliedAuthoring;
         internal static DataCloudSettings Current => Resources.Load<DataCloudSettings>(ResourceName);
-        internal static BootStepSettings DefaultBoot() { var value = new BootStepSettings(); value.Stages.Add(new BootStageSettings("Sync", "Checking cloud saves")); value.Actions.Clear(); return value; }
+
     }
 }
