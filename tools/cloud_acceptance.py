@@ -1,16 +1,16 @@
 from pathlib import Path
-import argparse, subprocess, sys
+import argparse, sys
 
-# Share process supervision with the Utils maintenance tools, including under Python -I.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from process_support import run_process
 
 def main():
     parser=argparse.ArgumentParser(description='Prepare and run Data.Cloud acceptance in an isolated Unity project.')
     parser.add_argument('--project',type=Path,required=True)
     parser.add_argument('--unity',type=Path,required=True)
     parser.add_argument('--stage',choices=['prepare','setup','fixture','edit','play','compile','capture'],required=True)
+    parser.add_argument('--tooling', type=Path, required=True)
     args=parser.parse_args();project=args.project.resolve();root=Path(__file__).resolve().parent
+    sys.path.insert(0, str(args.tooling.resolve() / 'tools'))
+    from riseon.unity_process import run_unity
     if args.stage=='prepare':
         if not (project/'Packages/manifest.json').exists():raise RuntimeError('Create an isolated project with Data.Cloud, its dependencies, Odin, and package testables first.')
         fixture=(root/'cloud-acceptance~/CloudFixture.cs').read_text(encoding='utf-8-sig')
@@ -33,7 +33,9 @@ def main():
         command+=['-executeMethod',method]
         if stage!='capture':command+=['-quit']
     # Capture creates only an offscreen window; all execution remains Unity batchmode.
-    result=run_process(command, progress_paths=[output/('cloud-'+stage+'.log')]);sys.exit(result.returncode)
+    flags=command[1:]
+    index=flags.index('-logFile');log=Path(flags[index+1]);del flags[index:index+2]
+    sys.exit(run_unity(args.unity,flags,log,600,cwd=project))
 
 if __name__=='__main__':
     try:main()

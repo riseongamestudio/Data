@@ -1,0 +1,44 @@
+name: Optional Debug modules
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  unity:
+    runs-on: [self-hosted, Windows, riseon-unity]
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [Core, Cloud]
+        debug: [with, without, unsupported]
+        odin: [with, without]
+        exclude:
+          - package: Core
+            debug: unsupported
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          $profile = if ('${{ matrix.odin }}' -eq 'without') { @('--no-odin') } else { @('--graphics') }
+          $fixture = if ('${{ matrix.package }}' -eq 'Cloud' -and '${{ matrix.debug }}' -eq 'without') { @('--auth-without-debug-fixture') } else { @() }
+          python tools/test-debug-module.py `
+            --unity "$env:RISEON_UNITY" `
+            --odin-source "$env:RISEON_ODIN_SOURCE" `
+            --hiddendesk "$env:RISEON_HIDDENDESK" `
+            --local-root "$env:RISEON_SOURCE_ROOT" `
+            --output "$env:RUNNER_TEMP/debug-${{ matrix.package }}-${{ matrix.debug }}-${{ matrix.odin }}-${{ github.run_id }}-${{ github.run_attempt }}" `
+            --package ${{ matrix.package }} --debug ${{ matrix.debug }} --timeout 600 @profile @fixture
+      - if: matrix.odin == 'with'
+        shell: pwsh
+        run: |
+          $fixture = if ('${{ matrix.package }}' -eq 'Cloud' -and '${{ matrix.debug }}' -eq 'without') { @('--auth-without-debug-fixture') } else { @() }
+          python tools/test-debug-module.py `
+            --unity "$env:RISEON_UNITY" --odin-source "$env:RISEON_ODIN_SOURCE" --hiddendesk "$env:RISEON_HIDDENDESK" `
+            --local-root "$env:RISEON_SOURCE_ROOT" `
+            --output "$env:RUNNER_TEMP/debug-${{ matrix.package }}-${{ matrix.debug }}-${{ matrix.odin }}-${{ github.run_id }}-${{ github.run_attempt }}" `
+            --package ${{ matrix.package }} --debug ${{ matrix.debug }} --resume --phase compile --debug-tools --graphics --timeout 600 @fixture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: debug-${{ matrix.package }}-${{ matrix.debug }}-${{ matrix.odin }}
+          path: ${{ runner.temp }}/debug-${{ matrix.package }}-${{ matrix.debug }}-${{ matrix.odin }}-${{ github.run_id }}-${{ github.run_attempt }}-reports

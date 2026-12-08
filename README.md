@@ -21,3 +21,5 @@ commit Utils đã pin lên remote trước khi đưa workflow Data lên remote; 
 nhánh hoặc đổi pin, kiểm lại parity DLL và test generator với đúng commit đó.
 Lịch sử CI/tooling nằm trong [CHANGELOG](CHANGELOG.md) ở gốc repo; các package
 vẫn giữ lịch sử riêng trong thư mục của chúng.
+
+Người bảo trì dùng [ma trận Debug](tools/README.md) để kiểm module khi có/vắng Debug, sai major và không Odin trên project riêng.

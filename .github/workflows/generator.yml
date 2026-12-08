@@ -26,3 +26,9 @@ jobs:
         env:
           RISEON_UTILS_TOOLS: ${{ github.workspace }}/.ci-utils/tools
         run: python -I tools/check_generator.py --workdir "$env:RUNNER_TEMP/data-generator" --dotnet (Get-Command dotnet).Source
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.408'
+      - name: Execute Cloud analyzer contracts
+        shell: pwsh
+        run: dotnet run --project Cloud/Generator~/Tests/AnalyzerChecks.csproj --configuration Release
