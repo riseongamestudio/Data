@@ -26,7 +26,7 @@ jobs:
             --odin-source "$env:RISEON_ODIN_SOURCE" `
             --hiddendesk "$env:RISEON_HIDDENDESK" `
             --local-root "$env:RISEON_SOURCE_ROOT" `
-            --output "$env:RUNNER_TEMP/debug-${{ matrix.package }}-${{ matrix.debug }}-${{ matrix.odin }}-${{ github.run_id }}-${{ github.run_attempt }}" `
+            --output "$env:RUNNER_TEMP/u-${{ github.run_id }}-${{ github.run_attempt }}" `
             --package ${{ matrix.package }} --debug ${{ matrix.debug }} --timeout 600 @profileArgs @fixtureArgs
       - if: matrix.odin == 'with'
         shell: pwsh
@@ -35,10 +35,10 @@ jobs:
           python tools/test-debug-module.py `
             --unity "$env:RISEON_UNITY" --odin-source "$env:RISEON_ODIN_SOURCE" --hiddendesk "$env:RISEON_HIDDENDESK" `
             --local-root "$env:RISEON_SOURCE_ROOT" `
-            --output "$env:RUNNER_TEMP/debug-${{ matrix.package }}-${{ matrix.debug }}-${{ matrix.odin }}-${{ github.run_id }}-${{ github.run_attempt }}" `
+            --output "$env:RUNNER_TEMP/u-${{ github.run_id }}-${{ github.run_attempt }}" `
             --package ${{ matrix.package }} --debug ${{ matrix.debug }} --resume --phase compile --debug-tools --graphics --timeout 600 @fixtureArgs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: debug-${{ matrix.package }}-${{ matrix.debug }}-${{ matrix.odin }}
-          path: ${{ runner.temp }}/debug-${{ matrix.package }}-${{ matrix.debug }}-${{ matrix.odin }}-${{ github.run_id }}-${{ github.run_attempt }}-reports
+          path: ${{ runner.temp }}/u-${{ github.run_id }}-${{ github.run_attempt }}-reports
