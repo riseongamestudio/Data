@@ -4,6 +4,10 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-09
+
+- README gọi đúng tên thao tác Refactor usages and apply catalog and preservation.
+
 ## [3.0.0] - 2026-12-08
 
 - Người bảo trì preview rename chỉ phân tích assembly chứa key và các assembly tham chiếu, vẫn hợp nhất Editor/Player và scripts bị loại bởi điều kiện; không tạo Roslyn compilation cho mọi package không liên quan.

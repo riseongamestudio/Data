@@ -28,6 +28,7 @@ namespace RiseOn.Data.Cloud.Editor {
                 context.panel.scaleMode = PanelScaleMode.ScaleWithScreenSize; context.panel.referenceResolution = new Vector2Int(720, 1280);
                 context.document = context.host.AddComponent<UIDocument>(); context.document.panelSettings = context.panel;
                 var root = context.document.rootVisualElement; root.style.position = Position.Absolute; root.style.left = root.style.right = root.style.top = root.style.bottom = 0;
+                RiseOn.Utils.UIToolkitTheme.Apply(root, EditorGUIUtility.isProSkin);
                 root.style.justifyContent = Justify.Center; root.style.alignItems = Align.Center; root.style.backgroundColor = new Color(0, 0, 0, .45f); root.style.opacity = 0;
                 var card = new VisualElement(); card.style.width = Length.Percent(92); card.style.maxWidth = 520; card.style.maxHeight = Length.Percent(90);
                 card.style.paddingLeft = card.style.paddingRight = card.style.paddingTop = card.style.paddingBottom = 16;

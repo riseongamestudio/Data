@@ -43,7 +43,7 @@ Người dùng registry thêm `com.riseon` tại `https://upm.riseongamestudio.c
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames", "com.cysharp"] }
   ],
-  "dependencies": { "com.riseon.data": "3.0.0" }
+  "dependencies": { "com.riseon.data": "3.0.1" }
 }
 ```
 <!-- /riseon:self-install -->
@@ -136,7 +136,7 @@ Auto mặc định kích hoạt boot một lần từ scene đầu tiên (scene 
 
 Người phân phối xem [MIT](LICENSE.md).
 
-Người bảo trì dùng `Utils.CodeRename` dùng chung để hợp nhất symbol-bound edits từ Editor, Player và các nhánh điều kiện trong một preview; dev xem Paths trước khi Refactor, tạo preview mới nếu tập source hoặc bytes đã đổi.
+Người bảo trì dùng `Utils.CodeRename` dùng chung để hợp nhất symbol-bound edits từ Editor, Player và các nhánh điều kiện trong một preview; dev xem Paths trước khi **Refactor usages and apply catalog and preservation**, tạo preview mới nếu tập source hoặc bytes đã đổi.
 
 Người phát triển xem **Debug commands** trên trang settings của chính pack. Thiếu Debug có **Install**; sai major có cảnh báo và **Install supported Debug** đầu trang. Module riêng hỗ trợ `[3.0.0,4.0.0)`, không có asset hay trang settings riêng; chỉ thực hiện lệnh khi được gọi.
 

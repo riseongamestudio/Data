@@ -26,7 +26,7 @@ Dev cài các dependency theo bảng; UPM resolve version trong package.json. De
 | `com.riseon.data` | 3.0.0 | UPM, registry RiseOn | Lưu snapshot, backup, import và metadata local |
 | `com.riseon.auth` | 3.0.0 | UPM, registry RiseOn | Dùng phiên Play Games hoặc Game Center |
 | `com.riseon.bootstrapper` | 4.0.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
-| `com.riseon.utils` | 6.0.0 | UPM, registry RiseOn | Dùng Settings controls, DeferredSave và CodeRename |
+| `com.riseon.utils` | 6.1.0 | UPM, registry RiseOn | Dùng Settings controls, DeferredSave và CodeRename |
 | `com.riseon.debug`, tùy chọn | >=3.0.0 <4.0.0 | UPM, cài riêng | Lệnh/panel trong Editor hoặc DEBUG_TOOLS; không cần cho API chính |
 | `com.google.play.games` | 2.3.0 | UPM, registry RiseOn | Gọi Play Games Android; bridge dùng games-v2 22.1.0 |
 | `com.unity.nuget.newtonsoft-json` | 3.2.2 | UPM, Unity Registry | Đọc và ghi snapshot JSON |
@@ -58,7 +58,7 @@ Dev tích hợp thêm registry và dependency sau vào manifest của project:
     }
   ],
   "dependencies": {
-    "com.riseon.data.cloud": "1.0.0"
+    "com.riseon.data.cloud": "3.0.1"
   }
 }
 ```
@@ -69,7 +69,7 @@ Dev dùng phiên bản registry theo entry sau; khi phát triển local, thay ve
 
 <!-- riseon:self-install -->
 ```json
-{ "dependencies": { "com.riseon.data.cloud": "3.0.0" } }
+{ "dependencies": { "com.riseon.data.cloud": "3.0.1" } }
 ```
 <!-- /riseon:self-install -->
 

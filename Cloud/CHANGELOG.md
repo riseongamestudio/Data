@@ -4,6 +4,10 @@ Người tích hợp xem mục này để biết API và cách dùng package. Th
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-09
+
+- Dev dùng theme control chung của Utils cho toàn bộ control con trong view giả lập, kể cả thanh cuộn khi nội dung tràn.
+
 ## [3.0.0] - 2026-12-08
 
 
