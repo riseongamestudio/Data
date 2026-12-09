@@ -28,8 +28,11 @@ namespace RiseOn.Data.Cloud.Tests {
             var level = committed.Bytes == null ? 1 : (int)Newtonsoft.Json.Linq.JObject.Parse(System.Text.Encoding.UTF8.GetString(committed.Bytes))["Level"] + 1;
             var imported = DataSdk.ImportAsync(key, 1, System.Text.Encoding.UTF8.GetBytes("{\"Level\":" + level + "}"), version, "Cloud.PlayProbe");
             while (!imported.IsCompleted) yield return null; Assert.That(imported.Result.IsSuccess, Is.True);
-            for (var i = 0; i < 600 && (state == null || state.Dirty); i++) yield return null;
-            Assert.That(state, Is.Not.Null); Assert.That(state.Dirty, Is.False); Assert.That(state.Result.Code, Is.EqualTo(DataCloudCode.AcceptedBySdk));
+            var deadline = Time.realtimeSinceStartupAsDouble + 10;
+            while ((state == null || state.Dirty) && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(state, Is.Not.Null, "The cloud change observer did not report the committed slot.");
+            Assert.That(state.Dirty, Is.False, $"The upload receipt was not recorded: {state.Result}");
+            Assert.That(state.Result.Code, Is.EqualTo(DataCloudCode.AcceptedBySdk));
             var flushed = DataSdk.FlushAsync(); while (!flushed.IsCompleted) yield return null; Assert.That(flushed.Result.IsSuccess, Is.True, flushed.Result.ToString());
             DataCloudSdk.Shutdown();
             dataBoot = DataSdk.Boot.ExecuteAsync(null, default); while (!dataBoot.IsCompleted) yield return null; Assert.That(dataBoot.Result.AllowsDependents, Is.True, dataBoot.Result.Failure?.Message ?? dataBoot.Result.Reason);
