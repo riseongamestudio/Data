@@ -4,6 +4,10 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 
 ## [Unreleased]
 
+### Sửa lỗi
+
+- Thử lại tối đa ba lần khi thao tác thay thế file atomic trên Windows báo lỗi tạm thời không xóa được file cũ; lỗi kéo dài vẫn được trả về, giữ nguyên quy tắc bảo toàn dữ liệu và định dạng save.
+
 ## [3.0.1] - 2026-12-09
 
 - README gọi đúng tên thao tác Refactor usages and apply catalog and preservation.

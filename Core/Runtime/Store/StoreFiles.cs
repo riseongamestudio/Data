@@ -17,9 +17,10 @@ namespace RiseOn.Data {
         internal void Promote(string temp, string target, DataPhase phase) {
             fault?.Invoke(phase, target);
             // No delete/move fallback: an unsupported atomic replacement is a write failure.
-            if (File.Exists(target)) File.Replace(temp, target, null);
+            if (File.Exists(target)) ReplaceTransient(temp, target);
             else File.Move(temp, target);
         }
+        private static void ReplaceTransient(string temp, string target) { AtomicReplaceRetry.Run(temp, target, (source, destination) => File.Replace(source, destination, null)); }
         internal void Preserve(string path) {
             var bytes = Read(path); if (bytes == null) return;
             var target = path + ".rejected-" + Guid.NewGuid().ToString("N");
