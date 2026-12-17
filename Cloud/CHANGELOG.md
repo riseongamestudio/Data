@@ -2,7 +2,9 @@
 
 Integrators see this section for API and package usage. Changes according to Keep a Changelog.
 
-## [Unreleased]
+## [5.0.3] - 2026-12-18
+
+- Publish against Data 5.0.3 and Auth 5.0.3 with the current Unity 6.7 tooling.
 
 ## [5.0.1] - 2026-12-17
 

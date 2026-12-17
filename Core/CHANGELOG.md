@@ -1,5 +1,9 @@
 # Change log
 
+## [5.0.3] - 2026-12-18
+
+- Publish against the served Auth 5.0.3 dependency and the current Unity 6.7 tooling.
+
 ## [5.0.2] - 2026-12-18
 
 - Publish the clean Unity 6.7 dependency closure.
