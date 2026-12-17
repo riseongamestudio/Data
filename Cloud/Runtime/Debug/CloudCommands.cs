@@ -7,18 +7,35 @@ namespace RiseOn.Data.Cloud {
         private static VisualElement Saves() {
             var root = new VisualElement();
             var state = new Label(); state.style.whiteSpace = WhiteSpace.Normal; root.Add(state);
-            var subscription = DataCloudSdk.manager?.Observe(_ => Refresh(state)); Refresh(state);
-            root.RegisterCallback<DetachFromPanelEvent>(_ => subscription?.Dispose());
-            root.Add(new Label("Pause mutations before Sync, then reload Data before resuming gameplay."));
-            root.Add(new Button(async () => { try { var result = await DataCloudSdk.SyncAsync(); Refresh(state); if (!result.Succeeded) state.text += "\nSafe Sync needs attention."; } catch (Exception error) { state.text = error.Message; } }) { text = "Sync at safe checkpoint" });
-            var copies = new VisualElement(); root.Add(copies);
+            IDisposable subscription = null;
+            void Attach() { subscription?.Dispose(); subscription = DataCloudSdk.ObserveChanges(Refresh); }
+            root.RegisterCallback<AttachToPanelEvent>(_ => Attach());
+            root.RegisterCallback<DetachFromPanelEvent>(_ => { subscription?.Dispose(); subscription = null; });
+            Refresh(DataCloudSdk.State);
+            root.Add(new Label("Pause mutations, Sync at a safe checkpoint, then reload Data before gameplay resumes."));
+            var sync = new Button { text = "Sync whole save set" };
+            sync.clicked += async () => {
+                sync.SetEnabled(false);
+                try { await DataCloudSdk.SyncAsync(); Refresh(DataCloudSdk.State); }
+                catch (Exception error) { state.text = error.GetType().Name; }
+                finally { sync.SetEnabled(true); }
+            };
+            root.Add(sync);
+            root.Add(new Button(Attach) { text = "Observe current owner" });
+            var models = new VisualElement(); root.Add(models);
             root.Add(new Button(() => {
-                copies.Clear(); if (DataCloudSdk.manager == null) return;
-                foreach (var copy in DataCloudSdk.manager.DescribeCopies()) { copies.Add(new Label(copy.Label)); copies.Add(new TextField { value = copy.Snapshot, multiline = true, isReadOnly = true }); }
-            }) { text = "Inspect decoded candidates" });
+                models.Clear();
+                try {
+                    foreach (var row in DataCloudSdk.DescribeLocal()) {
+                        models.Add(new Label(row.Name));
+                        models.Add(new TextField { multiline = true, isReadOnly = true, value = row.Json });
+                    }
+                } catch (Exception error) { models.Clear(); models.Add(new Label(error.GetType().Name)); }
+            }) { text = "Inspect detached local models" });
             return root;
-
-            static void Refresh(Label label) { label.text = DataCloudSdk.manager == null ? "Data.Cloud not initialized" : string.Join("\n", System.Linq.Enumerable.Select(DataCloudSdk.manager.State, value => $"{value.Slot:N}: dirty={value.Dirty}, pending={value.ConflictPending}, safeSync={value.NeedsSafeSync}\n{value.Result}")); }
+            void Refresh(DataCloudChange value) {
+                state.text = $"Whole save set: {value.Checkpoint:N}\ndirty={value.Dirty}, pending={value.Pending}, conflict={value.ConflictPending}, safeSync={value.NeedsSafeSync}\n{value.Result}";
+            }
         }
     }
 }

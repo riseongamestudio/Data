@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 namespace RiseOn.Data {
-    public enum DataCode { Loaded, Missing, Recovered, Imported, CommittedLocal, Success, NotInitialized, InvalidKey, InvalidModel, UnsupportedSchema, MigrationFailed, Corrupt, RecoveryRequired, ReadFailed, WriteFailed, StaleLocal, StaleMetadata, ExternalChange, Canceled }
+    public enum DataCode { Loaded, Missing, Recovered, Imported, CommittedLocal, Success, NotInitialized, InvalidKey, InvalidModel, UnsupportedSchema, MigrationFailed, Corrupt, RecoveryRequired, ReadFailed, WriteFailed, StaleLocal, StaleMetadata, ExternalChange, Canceled, Unsupported, UpgradeRequired }
     public enum DataPhase { Catalog, Read, Envelope, Decode, Validate, LegacyRead, LegacyDecode, Capture, Version, TempWrite, TempVerify, Backup, Promote, Repair, Marker, Metadata, Flush, Observer }
     public readonly struct LocalVersion : IEquatable<LocalVersion> {
         internal readonly Guid value;
@@ -64,6 +64,17 @@ namespace RiseOn.Data {
         public Guid Checkpoint { get; }
         public IReadOnlyDictionary<string, DataMetadata> Metadata => metadata;
         public DataMetadata GetMetadata(string name) { return metadata.TryGetValue(name, out var value) ? value : new DataMetadata(Array.Empty<byte>(), default); }
+
+        internal CommittedSnapshot(SavePart part, LocalVersion version, Guid checkpoint, IReadOnlyDictionary<string, DataMetadata> localMetadata = null)
+            : base(DataCode.Loaded, DataPhase.Read, part.Id) {
+            bytes = part.Capture();
+            Schema = part.Schema;
+            Digest = Envelope.HashText(bytes);
+            Version = version;
+            Checkpoint = checkpoint;
+            metadata = localMetadata ?? new System.Collections.ObjectModel.ReadOnlyDictionary<string, DataMetadata>(
+                new Dictionary<string, DataMetadata>(StringComparer.Ordinal));
+        }
         internal CommittedSnapshot(DataResult result, Envelope envelope) : base(result.Code, result.Phase, result.Slot, result.Error, result.Detail) {
             bytes = envelope?.hasPayload is true ? (byte[])envelope.payload.Clone() : null;
             Schema = envelope?.schema ?? 0; Digest = bytes == null ? null : Envelope.HashText(bytes);
@@ -79,6 +90,9 @@ namespace RiseOn.Data {
         public Guid Checkpoint { get; }
         public DataCode Code { get; }
         public string Cause { get; }
+        internal DataChange(Guid slot, LocalVersion version, Guid checkpoint, string cause, DataCode code) {
+            Slot = slot; Version = version; Checkpoint = checkpoint; Cause = cause; Code = code;
+        }
         internal DataChange(Guid slot, Envelope value, DataCode code) { Slot = slot; Version = value.version; Checkpoint = value.checkpoint; Cause = value.cause; Code = code; }
     }
 }

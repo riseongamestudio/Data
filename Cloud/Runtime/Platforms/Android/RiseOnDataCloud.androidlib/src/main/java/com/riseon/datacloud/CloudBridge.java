@@ -25,50 +25,107 @@ public final class CloudBridge {
         List<Snapshot> snapshots = new ArrayList<>();
     }
     private static void fail(Callback callback, Exception error, boolean dispatched) {
-        boolean offline = error instanceof java.io.IOException || error instanceof ApiException && ((ApiException)error).getStatusCode() == 7;
+        boolean offline = error instanceof ApiException && ((ApiException)error).getStatusCode() == 7;
         callback.complete(null, dispatched ? "UnknownOutcome" : offline ? "Offline" : "Unavailable", error.getClass().getName(), error instanceof ApiException ? Integer.toString(((ApiException)error).getStatusCode()) : null, error.getMessage(), dispatched);
     }
     private static String hash(byte[] bytes) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
         StringBuilder text = new StringBuilder(); for (byte value : digest) text.append(String.format(Locale.ROOT, "%02x", value & 255)); return text.toString();
     }
-    private static Task<Opened> open(Activity activity, String filename) {
+    private static Task<Opened> open(Activity activity, String filename) { return open(activity, filename, null); }
+    private static Task<Opened> open(Activity activity, String filename, String expectedPlayer) {
         SnapshotsClient client = PlayGames.getSnapshotsClient(activity);
         return client.load(true).continueWithTask(task -> {
             if (!task.isSuccessful()) throw task.getException();
             var annotated = task.getResult(); var buffer = annotated.get(); boolean found = false;
             try {
-                if (annotated.isStale()) throw new java.io.IOException("Network preflight returned stale cache data.");
-                for (SnapshotMetadata metadata : buffer) if (filename.equals(metadata.getUniqueName())) found = true;
+                if (annotated.isStale()) throw new IllegalStateException("Network preflight returned stale cache data.");
+                for (SnapshotMetadata metadata : buffer) if (filename.equals(metadata.getUniqueName())) {
+                    if (expectedPlayer != null && (metadata.getOwner() == null || !expectedPlayer.equals(metadata.getOwner().getPlayerId())))
+                        throw new SecurityException("Snapshot metadata belongs to a different player.");
+                    found = true;
+                }
             } finally { buffer.release(); }
             if (!found) {
                 Opened empty = new Opened(); empty.client = client;
                 empty.json = new JSONObject().put("context", "missing").put("missing", true).put("conflict", false).put("copies", new JSONArray());
                 return Tasks.forResult(empty);
             }
-            return client.open(filename, false, SnapshotsClient.RESOLUTION_POLICY_MANUAL).continueWith(open -> {
+            return client.open(filename, false, SnapshotsClient.RESOLUTION_POLICY_MANUAL).continueWithTask(open -> {
                 if (!open.isSuccessful()) throw open.getException();
                 Opened result = new Opened(); result.client = client; result.result = open.getResult();
-                if (result.result.isConflict()) {
-                    result.snapshots.add(result.result.getConflict().getSnapshot()); result.snapshots.add(result.result.getConflict().getConflictingSnapshot());
-                } else result.snapshots.add(result.result.getData());
                 try {
+                    if (result.result.isConflict()) {
+                        result.snapshots.add(result.result.getConflict().getSnapshot()); result.snapshots.add(result.result.getConflict().getConflictingSnapshot());
+                    } else result.snapshots.add(result.result.getData());
                     JSONArray copies = new JSONArray(); List<String> fingerprints = new ArrayList<>();
                     for (Snapshot snapshot : result.snapshots) {
-                        SnapshotMetadata metadata = snapshot.getMetadata(); byte[] bytes = snapshot.getSnapshotContents().readFully();
+                        SnapshotMetadata metadata = snapshot.getMetadata();
+                        if (expectedPlayer != null && (metadata.getOwner() == null || !expectedPlayer.equals(metadata.getOwner().getPlayerId())))
+                            throw new SecurityException("Snapshot data belongs to a different player.");
+                        byte[] bytes = snapshot.getSnapshotContents().readFully();
                         String id = metadata.getSnapshotId();
                         copies.put(new JSONObject().put("id", id).put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("time", metadata.getLastModifiedTimestamp()));
                         fingerprints.add(id + ":" + hash(bytes));
                     }
                     Collections.sort(fingerprints);
                     result.json = new JSONObject().put("context", hash(String.join("|", fingerprints).getBytes(StandardCharsets.UTF_8))).put("missing", false).put("conflict", result.result.isConflict()).put("copies", copies);
-                    return result;
-                } catch (Exception error) { for (Snapshot snapshot : result.snapshots) client.discardAndClose(snapshot); throw error; }
+                    return Tasks.forResult(result);
+                } catch (Exception error) {
+                    // Keep the original read failure, but settle every acquired handle
+                    // before completing the failed operation. One close cannot skip others.
+                    return close(result).continueWithTask(closed -> {
+                        if (!closed.isSuccessful() && closed.getException() != error) error.addSuppressed(closed.getException());
+                        return Tasks.forException(error);
+                    });
+                }
             });
         });
     }
     private static Task<Void> close(Opened opened) {
-        List<Task<?>> closing = new ArrayList<>(); for (Snapshot snapshot : opened.snapshots) closing.add(opened.client.discardAndClose(snapshot)); opened.snapshots.clear(); return Tasks.whenAll(closing);
+        List<Snapshot> acquired = new ArrayList<>(opened.snapshots);
+        opened.snapshots.clear();
+        List<Task<?>> closing = new ArrayList<>();
+        for (Snapshot snapshot : acquired) {
+            if (snapshot == null) continue;
+            try {
+                Task<?> operation = opened.client.discardAndClose(snapshot);
+                closing.add(operation != null ? operation : Tasks.forException(new IllegalStateException("Snapshot close returned no task.")));
+            } catch (Exception error) { closing.add(Tasks.forException(error)); }
+        }
+        return Tasks.whenAll(closing);
+    }
+    public static void identitySet(Activity activity, Callback callback) {
+        PlayGames.getPlayersClient(activity).getCurrentPlayer().addOnCompleteListener(task -> {
+            if (!task.isSuccessful()) { fail(callback, task.getException(), false); return; }
+            try {
+                String id = task.getResult().getPlayerId();
+                if (id == null || id.trim().isEmpty()) throw new SecurityException("No current PGS player.");
+                callback.complete(new JSONObject().put("player", id).put("principal", "pgs:" + id).toString(), null, null, null, null, false);
+            } catch (Exception error) { fail(callback, error, false); }
+        });
+    }
+    public static void readSet(Activity activity, String filename, String expectedPlayer, Callback callback) {
+        PlayGames.getPlayersClient(activity).getCurrentPlayer().addOnCompleteListener(before -> {
+            if (!before.isSuccessful()) { fail(callback, before.getException(), false); return; }
+            try {
+            if (!expectedPlayer.equals(before.getResult().getPlayerId())) { callback.complete(null, "OwnerMismatch", "PGS", null, "Player changed before read.", false); return; }
+            open(activity, filename, expectedPlayer).addOnCompleteListener(task -> {
+                if (!task.isSuccessful()) { fail(callback, task.getException(), false); return; }
+                Opened opened = task.getResult();
+                close(opened).addOnCompleteListener(closed -> {
+                    if (!closed.isSuccessful()) { fail(callback, closed.getException(), false); return; }
+                    PlayGames.getPlayersClient(activity).getCurrentPlayer().addOnCompleteListener(after -> {
+                        if (!after.isSuccessful()) { fail(callback, after.getException(), false); return; }
+                        try {
+                        if (!expectedPlayer.equals(after.getResult().getPlayerId())) { callback.complete(null, "OwnerMismatch", "PGS", null, "Player changed during read.", false); return; }
+                        callback.complete(opened.json.toString(), null, null, null, null, false);
+                        } catch (Exception error) { fail(callback, error, false); }
+                    });
+                });
+            });
+            } catch (Exception error) { fail(callback, error, false); }
+        });
     }
     public static void read(Activity activity, String filename, Callback callback) {
         open(activity, filename).addOnCompleteListener(task -> {

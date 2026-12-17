@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using UnityEditor;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 namespace RiseOn.Data.Cloud.Editor {
     // Apply explicitly writes generated source artifacts, never player snapshots.
 #pragma warning disable RODA001
@@ -22,7 +22,7 @@ namespace RiseOn.Data.Cloud.Editor {
             return authoring.ToString(Newtonsoft.Json.Formatting.None);
         }
         internal static bool HasPending(DataCloudSettings settings) { return settings != null && Authoring(settings) != settings.appliedAuthoring; }
-        internal static void Discard(DataCloudSettings settings) {
+        internal static void Discard(DataCloudSettings settings) { IssueService.RequireMutation();
             if (string.IsNullOrEmpty(settings.appliedAuthoring)) throw new InvalidOperationException("Apply the initial catalog before discarding edits.");
             Undo.RecordObject(settings, "Discard unapplied authoring edits");
             UnityEngine.JsonUtility.FromJsonOverwrite(settings.appliedAuthoring, settings);
@@ -54,9 +54,10 @@ namespace RiseOn.Data.Cloud.Editor {
             var text = source.ToString().Replace("\r\n", "\n").Replace("\n", "\r\n");
             return (new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(text)).ToArray(), CloudEnvelope.Hash(Encoding.UTF8.GetBytes(identity.ToString())));
         }
-        internal static void Apply(DataCloudSettings settings) {
+        internal static void Apply(DataCloudSettings settings) { IssueService.RequireMutation();
             var result = Generate(settings);
             if (settings.debounceSeconds < 0 || settings.maximumWaitSeconds < settings.debounceSeconds) throw new InvalidOperationException("Maximum wait must be at least the debounce delay.");
+            if (settings.fingerprint == result.Fingerprint && File.Exists(SourcePath) && File.ReadAllBytes(SourcePath).SequenceEqual(result.Source) && !HasPending(settings)) return;
             Directory.CreateDirectory(Path.GetDirectoryName(SourcePath)); File.WriteAllBytes(SourcePath, result.Source);
             Undo.RecordObject(settings, "Apply Data.Cloud bindings"); settings.fingerprint = result.Fingerprint; settings.appliedAuthoring = Authoring(settings); EditorUtility.SetDirty(settings); DeferredSave.Request(settings); AssetDatabase.ImportAsset(SourcePath);
         }
@@ -68,7 +69,7 @@ namespace RiseOn.Data.Cloud.Editor {
                 if (settings.debounceSeconds < 0 || settings.maximumWaitSeconds < settings.debounceSeconds || float.IsNaN(settings.debounceSeconds) || float.IsNaN(settings.maximumWaitSeconds) || float.IsInfinity(settings.maximumWaitSeconds)) return "Debounce and maximum wait must be finite, nonnegative, and ordered.";
                 if (settings.simulationSortingOrder < 30000 || settings.simulationSortingOrder > 32767 || settings.conflictViewPrefab != null && settings.viewSortingOrder < 30000 || settings.viewSortingOrder > 32767) return "Use decision sorting order 30000–32767 for the custom conflict view and simulation. Orders below 30000 can hide the choice behind boot covers (10000–19999) or developer overlays (20000–29999).";
                 if (settings.conflictViewPrefab != null) {
-                    if (!PrefabUtility.IsPartOfPrefabAsset(settings.conflictViewPrefab)) return "Conflict View must be a prefab asset.";
+                    if (!UnityEditor.PrefabUtility.IsPartOfPrefabAsset(settings.conflictViewPrefab)) return "Conflict View must be a prefab asset.";
                     var views = settings.conflictViewPrefab.GetComponentsInChildren<UnityEngine.MonoBehaviour>(true).OfType<IDataCloudConflictView>().ToArray();
                     if (views.Length is not 1 || views[0].Document == null || views[0].Document.panelSettings == null) return "Conflict View requires exactly one IDataCloudConflictView, UIDocument, and PanelSettings.";
                     if (!settings.conflictViewPrefab.activeSelf || !views[0].Document.enabled || views[0].Document.GetComponentsInParent<UnityEngine.Transform>(true).Any(value => !value.gameObject.activeSelf)) return "Enable the conflict prefab, its parent hierarchy, and its UIDocument.";

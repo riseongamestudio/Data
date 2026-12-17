@@ -1,21 +1,61 @@
 ﻿using System;
-using System.Threading.Tasks;
 using RiseOn.Debug;
+
 namespace RiseOn.Data {
     internal static partial class DataCommands {
-        [DebugAction("Flush local writes", Category = "Data")]
-        private static async Task<DebugResult> FlushDebug() { var result = await DataSdk.FlushAsync(); return result.IsSuccess ? DebugResult.Success(result.ToString()) : DebugResult.Failed(result.ToString()); }
-        [DebugElement("Inspect local slots", Category = "Data")]
+        [DebugElement("Inspect whole-save-set", Category = "Data")]
         private static UnityEngine.UIElements.VisualElement DebugSlots() {
             var view = new UnityEngine.UIElements.VisualElement();
             foreach (var key in DataCatalog.Keys) {
-                var row = new UnityEngine.UIElements.Label(key.Name); view.Add(row);
-                row.schedule.Execute(() => { if (DataSdk.Store == null) { row.text = key.Name + ": Not initialized"; return; } var status = DataSdk.Store.Status(key); row.text = $"{key.Name}: {status.Code} / schema {key.CurrentSchema} / {status.Version} / queue {DataSdk.Store.PendingWrites}"; }).Every(250);
-                var snapshot = new UnityEngine.UIElements.TextField { multiline = true, isReadOnly = true, value = "Read a detached snapshot to inspect its model." };
+                DataOwnerLease displayedLease = null;
+                var snapshot = new UnityEngine.UIElements.TextField {
+                    multiline = true,
+                    isReadOnly = true,
+                    value = "Read a detached whole-save-set snapshot."
+                };
+                var row = new UnityEngine.UIElements.Label(key.Name);
+                view.Add(row);
+                row.schedule.Execute(() => {
+                    if (displayedLease != null && !displayedLease.IsCurrent) {
+                        snapshot.value = "Runtime owner changed; previous model view cleared.";
+                        displayedLease.Dispose();
+                        displayedLease = null;
+                    }
+                    using var lease = DataSdk.AcquireOwnerLease();
+                    if (lease == null || !lease.IsCurrent) {
+                        row.text = key.Name + ": Runtime owner unavailable";
+                        return;
+                    }
+                    var state = lease.Read(key);
+                    row.text = $"{key.Name}: {state.Code} / schema {state.Schema} / {state.Version} / {state.Digest ?? "(none)"}";
+                }).Every(250);
                 view.Add(new UnityEngine.UIElements.Button(() => {
-                    try { var status = DataSdk.Store?.Status(key); snapshot.value = status?.IsSuccess is true && status.Bytes != null ? key.Describe(status.Schema, status.Bytes) : status?.ToString() ?? "Not initialized"; }
-                    catch (Exception error) { snapshot.value = error.ToString(); }
-                }) { text = "Read " + key.Name + " snapshot" });
+                    displayedLease?.Dispose();
+                    displayedLease = null;
+                    var lease = DataSdk.AcquireOwnerLease();
+                    if (lease == null || !lease.IsCurrent) {
+                        lease?.Dispose();
+                        snapshot.value = "Runtime owner changed; read was rejected.";
+                        return;
+                    }
+                    try {
+                        var detached = lease.Read(key);
+                        var description = detached.IsSuccess && detached.Bytes != null
+                            ? key.Describe(detached.Schema, detached.Bytes) + "\nDigest: " + detached.Digest
+                            : detached.Code + " / " + detached.Phase;
+                        if (lease.IsCurrent) {
+                            displayedLease = lease;
+                            snapshot.value = description;
+                        } else snapshot.value = "Runtime owner changed; detached view was rejected.";
+                    } catch (Exception error) {
+                        snapshot.value = error.Message;
+                    } finally { if (!ReferenceEquals(displayedLease, lease)) lease.Dispose(); }
+                }) { text = "Read detached " + key.Name });
+                snapshot.RegisterCallback<UnityEngine.UIElements.DetachFromPanelEvent>(_ => {
+                    snapshot.value = "Read a detached whole-save-set snapshot.";
+                    displayedLease?.Dispose();
+                    displayedLease = null;
+                });
                 view.Add(snapshot);
             }
             return view;

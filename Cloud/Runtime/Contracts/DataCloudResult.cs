@@ -23,14 +23,20 @@ namespace RiseOn.Data.Cloud {
         public IReadOnlyList<DataCloudResult> Keys { get; }
         public bool Succeeded => Keys.All(value => value.Succeeded);
         internal SyncResult(IEnumerable<DataCloudResult> keys) { Keys = Array.AsReadOnly(keys.ToArray()); }
+        public override string ToString() => string.Join("\n", Keys.Select(value => value.ToString()));
     }
     public sealed class DataCloudChange {
         public Guid Slot { get; }
         public bool Dirty { get; }
         public bool NeedsSafeSync { get; }
+        /// <summary>Whole-set choice remains unresolved or deferred for this owner. Independent of the latest Result code; local Save does not settle it.</summary>
         public bool ConflictPending { get; }
         public DataCloudResult Result { get; }
         public long Version { get; }
-        internal DataCloudChange(Guid slot, bool dirty, bool safe, bool deferred, DataCloudResult result, long version) { Slot = slot; Dirty = dirty; NeedsSafeSync = safe; ConflictPending = deferred; Result = result; Version = version; }
+        /// <summary>Durable unresolved whole-set cloud attempt; never cleared by a timeout.</summary>
+        public bool Pending { get; }
+        /// <summary>Local whole-set content identity. Slot is Guid.Empty for whole-set events.</summary>
+        public Guid Checkpoint { get; }
+        internal DataCloudChange(Guid slot, bool dirty, bool safe, bool deferred, DataCloudResult result, long version, bool pending = false, Guid checkpoint = default) { Pending = pending; Checkpoint = checkpoint; Slot = slot; Dirty = dirty; NeedsSafeSync = safe; ConflictPending = deferred; Result = result; Version = version; }
     }
 }

@@ -1,10 +1,10 @@
 ﻿#pragma warning disable RODA001 // Editor source artifacts, not player saves.
 using System;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
-using RiseOn.Utils.TestSupport;
+using RiseOn.Core.TestSupport;
 using RiseOn.Data.Editor;
 using UnityEditor;
 using UnityEngine;
@@ -19,9 +19,10 @@ namespace RiseOn.Data.Tests {
             using var guard = new FileGuard(paths.Concat(new[] { usage }).ToArray());
             AssetDatabase.StartAssetEditing();
             try {
-                settings.keys.Add(new DataSlotSettings { symbol = "Current", previousSymbol = "Earlier", model = new RiseOn.Serializables.SerType(typeof(Progress)) });
-                settings.keys.Add(new DataSlotSettings { symbol = "Other", model = new RiseOn.Serializables.SerType(typeof(Progress)) });
-                DataArtifacts.Apply(settings);
+                DataTestFixture.ConfigureSecurity(settings);
+                settings.keys.Add(new DataSlotSettings { symbol = "Current", previousSymbol = "Earlier", model = new RiseOn.Serialization.SerType(typeof(Progress)) });
+                settings.keys.Add(new DataSlotSettings { symbol = "Other", model = new RiseOn.Serialization.SerType(typeof(Progress)) });
+                ActionTestUtility.Run(() => DataArtifacts.Apply(settings));
                 File.WriteAllText(usage, "using Alias = RiseOn.Data.Tests.RenameUndoKeys;\n/// <summary><see cref=\"Alias.Current\"/></summary>\ninternal static class RenameUndoUsage {\ninternal static int A => Alias.Current;\ninternal static int B => Alias.Other;\ninternal static string Text => \"Alias.Current\";\ninternal static string Symbol => nameof(Alias.Current);\n#if UNITY_ANDROID\ninternal static int Platform => Alias.Current;\n#elif UNITY_IOS\ninternal static int Platform => Alias.Current;\n#else\ninternal static int Platform => Alias.Current;\n#endif\n}");
                 var plan = CodeRename.Preview(typeof(RenameUndoKeys), new[] { ("Current", "Earlier") });
                 Assert.That(plan.Paths.Select(Path.GetFullPath), Does.Contain(Path.GetFullPath(usage)), "Preview must include a real source usage.");
@@ -30,7 +31,7 @@ namespace RiseOn.Data.Tests {
                 var usageBytes = File.ReadAllBytes(usage);
                 if (!pending) {
                     Assert.That(DataArtifacts.HasPending(settings), Is.False);
-                    DataArtifacts.Refactor(settings, plan, true);
+                    ActionTestUtility.Run(() => DataArtifacts.Refactor(settings, plan, true));
                     Assert.That(settings.keys[0].symbol, Is.EqualTo("Earlier"));
                     Assert.That(settings.keys[0].appliedSymbol, Is.EqualTo("Earlier"));
                     Assert.That(settings.keys[0].previousSymbol, Is.Null.Or.Empty);
@@ -47,7 +48,7 @@ namespace RiseOn.Data.Tests {
                     return;
                 }
                 File.AppendAllText(usage, "\n// Changed after preview.");
-                var stale = Assert.Throws<InvalidOperationException>(() => DataArtifacts.Refactor(settings, plan, true));
+                var stale = Assert.Throws<InvalidOperationException>(() => ActionTestUtility.Run(() => DataArtifacts.Refactor(settings, plan, true)));
                 StringAssert.Contains("preview is stale", stale.Message);
                 foreach (var file in appliedBytes) CollectionAssert.AreEqual(file.Value, File.ReadAllBytes(file.Key));
                 File.WriteAllBytes(usage, usageBytes);
@@ -55,12 +56,12 @@ namespace RiseOn.Data.Tests {
                     EditorJsonUtility.FromJsonOverwrite(applied, settings);
                     switch (change) {
                         case "PendingName": settings.keys[1].symbol = "PendingOther"; break;
-                        case "NewRow": settings.keys.Add(new DataSlotSettings { symbol = "NewOther", model = new RiseOn.Serializables.SerType(typeof(Progress)) }); break;
+                        case "NewRow": settings.keys.Add(new DataSlotSettings { symbol = "NewOther", model = new RiseOn.Serialization.SerType(typeof(Progress)) }); break;
                         case "RemovedRow": settings.keys.RemoveAt(1); break;
                         case "Schema": settings.keys[1].schema++; break;
                     }
                     var draft = EditorJsonUtility.ToJson(settings);
-                    var error = Assert.Throws<InvalidOperationException>(() => DataArtifacts.Refactor(settings, plan, true), change);
+                    var error = Assert.Throws<InvalidOperationException>(() => ActionTestUtility.Run(() => DataArtifacts.Refactor(settings, plan, true)), change);
                     StringAssert.Contains("Apply or discard", error.Message);
                     Assert.That(EditorJsonUtility.ToJson(settings), Is.EqualTo(draft), change);
                     CollectionAssert.AreEqual(usageBytes, File.ReadAllBytes(usage), change);

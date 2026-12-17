@@ -6,8 +6,9 @@
     "RiseOn.Data.Cloud.Editor",
     "RiseOn.Data",
     "RiseOn.Auth",
-    "RiseOn.Bootstrapper",
-    "RiseOn.Utils.Editor"
+    "RiseOn.Bootstrap",
+    "RiseOn.Core.Editor",
+    "RiseOn.Core.TestSupport"
   ],
   "includePlatforms": [
     "Editor"

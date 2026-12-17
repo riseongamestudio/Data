@@ -1,91 +1,108 @@
-# Lịch sử thay đổi
-
-Dành cho lập trình viên tích hợp và người bảo trì gói.
+# Change log
 
 ## [Unreleased]
 
+- **Breaking:** Unity 6000.7.0f1 is now the minimum supported Editor version.
+
+### Changed
+
+- Migration for `com.riseon.data@5.0.0`: the package ID remains `com.riseon.data`. Use namespace `RiseOn.Data` and `DataSdk`. Update assembly references and singular RiseOn settings/resource paths together. No compatibility aliases are provided.
+
+
+### AI CLI P1 root rewrite
+
+- Normalize rename inputs once, rejecting ambiguous or conflicting pairs before preview or apply; route both Debug installers through the shared asynchronous package action.
+
+- Register catalog and cloud actions with generated schemas and strict DTOs; keep all settings writes behind the shared action service.
+
+- Route catalog drafts and cloud simulation through the action service; report generated-file drift and true no-op applies.
+
+
+For integration programmers and package maintainers.
+
+
 ## [3.0.1] - 2026-12-09
 
-- README gọi đúng tên thao tác Refactor usages and apply catalog and preservation.
+- README correctly names the operation Refactor usages and apply catalog and preservation.
 
 ## [3.0.0] - 2026-12-08
 
-- Người bảo trì preview rename chỉ phân tích assembly chứa key và các assembly tham chiếu, vẫn hợp nhất Editor/Player và scripts bị loại bởi điều kiện; không tạo Roslyn compilation cho mọi package không liên quan.
+- The preview rename maintainer only parses keyed assemblies and referenced assemblies, still merges Editor/Player and scripts eliminated by condition; Do not create Roslyn compilation for any unrelated packages.
 
-### Sửa lỗi
+### Bug fix
 
-- Người bảo trì dùng fixture acceptance với profile Bootstrapper riêng cho Data; setup không còn phản chiếu vào lịch đã xóa của settings Data. Probe chờ readiness trong Start sau Auto activation và ghi đúng platform đang chạy.
+- Maintainer uses fixture acceptance with separate Bootstrapper profile for Data; setup is no longer reflected in settings Data's deleted calendar. Probe waits for readiness in Start after Auto activation and records the correct running platform.
 
 
-### Thay đổi
+### Change
 
-- Dev cấu hình lịch boot theo profile của Bootstrapper 4.0.0; pack khai mặc định qua `CreateDefaults()` và giữ cấu hình nghiệp vụ riêng.
-- Consumer nhận lỗi rõ khi chờ trước kích hoạt hoặc khi profile tắt step; dependency RiseOn khớp các version đã kiểm trong sandbox local.
+- Dev configures boot schedule according to Bootstrapper 4.0.0 profile; pack declares by default via `CreateDefaults()` and keeps its own business configuration.
+- The consumer receives a clear error when waiting before activating or when the profile turns off the step; RiseOn dependency matches the versions checked in the local sandbox.
 
 ## [2.0.3] - 2026-12-08
 
-### Thay đổi
+### Change
 
-- Debug là module tùy chọn, bỏ dependency trực tiếp và tham chiếu Debug khỏi assembly lõi. Cài Debug major 3 để dùng lệnh/panel; trang settings luôn có trạng thái và Install, cảnh báo khi sai major. API chính và dữ liệu lưu giữ nguyên.
+- Debug is an optional module, removing direct dependencies and Debug references from the core assembly. Install Debug major 3 to use command/panel; The settings page always has status and Install, warning when the major is wrong. Main API and data retention intact.
 
 ## [2.0.2] - 2026-12-08
 
-### Sửa
+### Fix
 
-- Người bảo trì dùng Utils 6.0.0 cho helper test và điều phối rename dùng chung; không còn bản sao FileGuard hoặc compiler runner trong pack.
+- Maintainers use Utils 6.0.0 for helper testing and shared rename coordination; no more copies of FileGuard or compiler runner in package.
 
 
-### Sửa
+### Fix
 
-- Tài liệu package lõi chỉ hướng dẫn snapshot local và contract công khai; bỏ tên pack mở rộng khỏi phần giới thiệu. Danh mục package ở README gốc repo giữ nguyên.
-- Cài Bootstrapper 3.1.0, Debug 3.0.1 và Serializables 3.0.1 đã được kiểm cùng bản này; API và định dạng save không đổi.
+- The core package documentation only guides local snapshots and public contracts; Remove the expansion pack name from the introduction. The package list in the original README of the repo remains the same.
+- Install Bootstrapper 3.1.0, Debug 3.0.1 and Serializables 3.0.1 tested with this version; The API and save format are unchanged.
 
 ## [2.0.1] - 2026-12-07
 
-### Thay đổi
+### Change
 
-- Dev Preview/Refactor/Undo rename dùng một lượt phân tích symbol cho Editor, Player và nhánh điều kiện; runner bỏ khởi tạo metadata ở assembly không có source ứng viên, giữ kiểm snapshot trước khi ghi. Người bảo trì dùng lowerCamelCase cho field nội bộ, giữ nguyên định dạng envelope và API công khai.
+- Dev Preview/Refactor/Undo rename uses one pass of symbol analysis for Editor, Player and condition branch; runner uninitializes metadata on assemblies without source candidates, keeping snapshot checks before writing. The maintainer uses lowerCamelCase for internal fields, preserving the envelope format and public API.
 
-- Dev tích hợp cài `com.riseon.utils` tối thiểu 5.1.3 để rename trong settings (Preview/Refactor/Undo qua CodeRename) chạy tiến trình phân tích bằng GC workstation, không vượt giới hạn 60 giây ở lần chạy đầu.
+- The integrated dev installs `com.riseon.utils` at least 5.1.3 to rename in settings (Preview/Refactor/Undo via CodeRename) to run the analysis process with GC workstation, without exceeding the 60 second limit on the first run.
 
-- Dev tích hợp cài `com.riseon.bootstrapper` 3.0.1, `com.riseon.serializables` 3.0.0 theo bảng dependency trong README.
-- Dev cấu hình catalog bằng serialization Unity; dev lưu snapshot Data dùng model JSON concrete theo contract Data và không gắn converter SerRef/EnumMap.
+- The integrated dev installs `com.riseon.bootstrapper` 3.0.1, `com.riseon.serializables` 3.0.0 according to the dependency table in README.
+- Dev configures catalog using Unity serialization; dev saves snapshot Data using JSON concrete model according to Data contract and does not attach SerRef/EnumMap converter.
 
 ## [2.0.0] - 2026-12-06
 
-### Thay đổi
+### Change
 
-- Dev tích hợp dùng `DataSdk.Boot`; constructor `DataBootStep` chỉ còn internal. Dev bỏ mọi `new DataBootStep()` và dùng instance SDK; thu hẹp API public yêu cầu major.
-- Dev Apply hoặc Discard toàn bộ draft catalog trước khi Undo applied rename and usages; rename đang sửa cần Preview/Refactor trước. Tool từ chối trước mọi ghi nếu còn draft, giữ nguyên settings, usages và artifact.
+- Dev integration uses `DataSdk.Boot` ; constructor `DataBootStep` is only internal. Dev removes all `new DataBootStep()` and uses SDK instance; narrow public API requires major.
+- Dev Apply or Discard the entire draft catalog before Undo applying rename and usages; rename being edited needs to Preview/Refactor first. The tool rejects any recording in advance if there is still a draft, keeping the settings, usages and artifacts intact.
 
-- Dev tạo settings mới có mốc Discard ngay từ lúc tạo; dev mở asset chưa có mốc cần Apply một lần.
+- Dev creates new settings with a Discard mark right from the moment of creation; Dev opens an asset without a milestone and needs to Apply once.
 
-- Dev dùng nút Apply ghi catalog theo đúng phạm vi, Discard để bỏ authoring chưa Apply, và hộp Apply/Discard khi rời trang. Dev đảo rename đã Apply bằng nút riêng có xác nhận và kiểm source riêng với asset Undo.
-- Dev Apply catalog không rỗng rồi bỏ Odin chỉ nhận lỗi Requirements; generated key được bọc `ODIN_INSPECTOR`.
-- Dev mở Debug thấy caption bắt đầu bằng động từ; Debug cùng đợt nhóm theo displayName của package.
-- Dev cài các dependency đúng version trong package.json từ registry; dev cài Odin riêng trước khi dùng pack.
+- Dev uses the Apply button to write the catalog in the correct range, Discard to remove authoring that has not been applied, and the Apply/Discard box when leaving the page. The developer reverses the applied rename with a separate button that confirms and checks the source separately from the Undo asset.
+- Dev Apply catalog is not empty then quit Odin only get Requirements error; generated key is wrapped in `ODIN_INSPECTOR` .
+- Dev opens Debug and sees captions starting with verbs; Debug in batches grouped by package displayName.
+- Dev installs the correct version of dependencies in package.json from the registry; dev install Odin separately before using the pack.
 
 ## [1.0.0] - 2026-12-05
 
-### Thêm
+### Added
 
-- Lõi local `DataSdk`/DataBootStep, typed key/catalog và Newtonsoft JSON; không phụ thuộc Auth/native service SDK.
-- Envelope có digest, checkpoint và version; writer FIFO, temp verification, backup, promote, recovery giữ bytes lỗi và explicit reset.
-- Snapshot detached, CAS payload, import có version, observer replay và opaque metadata với CAS riêng.
-- Legacy importer của game; commit/readback trước marker và ngăn nhập lại sau khi store đã tồn tại.
-- Settings, typed factory/link.xml/fingerprint, CodeRename, Data Inspector và simulation fixture.
-- Consumer slot generator, analyzer RODA001 và bộ kiểm EditMode/PlayMode/Roslyn.
+- Local core `DataSdk` /DataBootStep, typed key/catalog and Newtonsoft JSON; does not depend on Auth/native service SDK.
+- Envelope has digest, checkpoint and version; writer FIFO, temp verification, backup, promotion, recovery keeping error bytes and explicit reset.
+- Snapshot detached, CAS payload, import has version, observer replay and opaque metadata with its own CAS.
+- Legacy importer of the game; commit/readback before the marker and prevent re-import after the store already exists.
+- Settings, typed factory/link.xml/fingerprint, CodeRename, Data Inspector and simulation fixture.
+- Consumer slot generator, analyzer RODA001 and EditMode/PlayMode/Roslyn checker.
 
-### Sửa
+### Fix
 
-- Người tích hợp nhận InvalidModel trước ghi nếu snapshot chứa subtype ở root/member/collection; không còn ACK rồi mất member riêng khi Load.
-- Người đổi tên key được kiểm cả nhánh Player/platform/define và script ngoài cấu hình hiện tại; Revert lấy tên đã Apply dù draft đã sửa tiếp. Delete dùng cùng kiểm usages.
-- Người cấu hình importer nhận SettingsIssue/build block cho cả hai legacy path sai; runtime giữ cùng guard.
-- Người bảo trì có DataStore/Stage internal, helper static local và so hằng theo quy ước pack.
+- The integrator receives InvalidModel first if the snapshot contains a subtype at root/member/collection; No more ACKs and loss of private members when Load.
+- Key renamers can check both Player/platform/define and script branches in addition to the current configuration; Revert takes the name already applied even though the draft has been further edited. Delete uses the same usages check.
+- The importer configurator gets the legacy settings issue API (renamed to IssueDescriptor)/build block for both legacy paths wrong; runtime keeps the same guard.
+- The maintainer has DataStore/Stage internal, static local helper and compares according to the pack convention.
 
-### Tích hợp
+### Integrated
 
-- Người dùng mới khai keys tại Project Settings > RiseOn > Data, Apply artifact, khai gameplay Requires(DataSdk.Boot), rồi dùng Load/SaveAsync/FlushAsync.
-- Người chuyển save cũ cần viết importer của game, giữ nguồn legacy và bỏ writer cũ trong lần tích hợp game; pack không tự sửa game.
+- New users declare keys at Project Settings > RiseOn > Data, Apply artifact, declare gameplay Requires(DataSdk.Boot), then use Load/SaveAsync/FlushAsync.
+- The person transferring the old save needs to write the game's importer, keeping the legacy source and removing the old writer during game integration; pack does not fix the game itself.
 
-Người dùng API DataStore/Stage bên ngoài pack cần chuyển sang DataSdk/contract/key/result công khai; thay đổi thu hẹp API cần major khi phát hành từ bản đã có consumer.
+DataStore/Stage API users outside the package need to switch to public DataSdk/contract/key/result; API narrowing changes need to be major when releasing from a consumer version.

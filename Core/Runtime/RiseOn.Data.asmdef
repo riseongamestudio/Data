@@ -2,9 +2,9 @@
   "name": "RiseOn.Data",
   "rootNamespace": "RiseOn.Data",
   "references": [
-    "RiseOn.Bootstrapper",
-    "RiseOn.Utils",
-    "RiseOn.Serializables"
+    "RiseOn.Bootstrap",
+    "RiseOn.Core",
+    "RiseOn.Serialization"
   ],
   "includePlatforms": [],
   "autoReferenced": true,

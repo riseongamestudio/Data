@@ -3,11 +3,18 @@
   "rootNamespace": "RiseOn.Data.Editor",
   "references": [
     "RiseOn.Data",
-    "RiseOn.Bootstrapper",
-    "RiseOn.Utils",
-    "RiseOn.Utils.Editor",
-    "RiseOn.Serializables",
-    "RiseOn.Serializables.Editor"
+    "RiseOn.Bootstrap",
+    "RiseOn.Core",
+    "RiseOn.Core.Editor",
+    "RiseOn.Serialization",
+    "RiseOn.Serialization.Editor"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.riseon.data.cloud",
+      "expression": "0.0.0",
+      "define": "RISEON_DATA_CLOUD"
+    }
   ],
   "includePlatforms": [
     "Editor"

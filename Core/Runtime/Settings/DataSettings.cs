@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using RiseOn.Bootstrapper;
-using RiseOn.Serializables;
+using RiseOn.Bootstrap;
+using RiseOn.Serialization;
 using UnityEngine;
 namespace RiseOn.Data {
     [Serializable]
@@ -20,7 +20,23 @@ namespace RiseOn.Data {
         internal const string AssetPath = "Assets/RiseOn/Data/Resources/RiseOnDataSettings.asset";
         internal const string GeneratedDirectory = "Assets/RiseOn/Data/Generated";
         [SerializeField] internal List<DataSlotSettings> keys = new();
-        [SerializeField, HideInInspector] internal string fingerprint;
+        [SerializeField] internal bool bindToDevice = true;
+        // Provisioned by the project authoring pipeline; never generated at runtime.
+        [SerializeField] internal string gameId;
+        [SerializeField] internal string keyId;
+        [SerializeField] internal string rootMaterialHex;
+        [SerializeField] internal int saveBudget;
+        internal bool TryReadSecurity(out Guid game, out Guid key, out byte[] root, out int budget) {
+            game = key = Guid.Empty; root = null; budget = 0;
+            if (!Guid.TryParse(gameId, out game) || game == Guid.Empty || !Guid.TryParse(keyId, out key) || key == Guid.Empty || string.IsNullOrWhiteSpace(rootMaterialHex)) return false;
+            if (rootMaterialHex.Length != 64 || saveBudget < 1) return false;
+            root = new byte[32];
+            for (var i = 0; i < root.Length; i++) {
+                if (!byte.TryParse(rootMaterialHex.Substring(i * 2, 2), System.Globalization.NumberStyles.HexNumber, null, out root[i])) { root = null; return false; }
+            }
+            budget = saveBudget; return true;
+        }
+    [SerializeField, HideInInspector] internal string fingerprint;
         [SerializeField, HideInInspector] internal string appliedAuthoring;
         internal static DataSettings Current => Resources.Load<DataSettings>(ResourceName);
 

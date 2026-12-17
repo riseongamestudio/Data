@@ -7,6 +7,9 @@ namespace RiseOn.Data.Cloud {
         internal static readonly Dictionary<Guid, CloudBinding> bindings = new();
         public static void RegisterGenerated<T>(DataKey<T> key, int byteBudget) where T : class {
             if (key == null || byteBudget < 1) throw new ArgumentException("Cloud bindings require a Data key and measured byte budget.");
+            // Announce account recovery before touching generated bindings. A late
+            // announcement must not mutate a running local Data session.
+            DataSdk.RequireCloudRecovery();
             if (bindings.TryGetValue(key.Id, out var previous)) {
                 if (ReferenceEquals(previous.Key, key) && previous.Budget == byteBudget) return;
                 throw new InvalidOperationException("Duplicate cloud binding.");

@@ -10,21 +10,11 @@ PluginImporter:
   defineConstraints: []
   isPreloaded: 0
   isOverridable: 0
-  isExplicitlyReferenced: 0
+  isExplicitlyReferenced: 1
   validateReferences: 1
   platformData:
   - first:
-      : Any
-    second:
-      enabled: 0
-      settings:
-        Exclude Editor: 1
-        Exclude Linux64: 1
-        Exclude OSXUniversal: 1
-        Exclude Win: 1
-        Exclude Win64: 1
-  - first:
-      Any:
+      Any: ''
     second:
       enabled: 0
       settings: {}
@@ -32,8 +22,27 @@ PluginImporter:
       Editor: Editor
     second:
       enabled: 0
-      settings:
-        DefaultValueInitialized: true
+      settings: {}
+  - first:
+      Standalone: Linux64
+    second:
+      enabled: 0
+      settings: {}
+  - first:
+      Standalone: OSXUniversal
+    second:
+      enabled: 0
+      settings: {}
+  - first:
+      Standalone: Win
+    second:
+      enabled: 0
+      settings: {}
+  - first:
+      Standalone: Win64
+    second:
+      enabled: 0
+      settings: {}
   userData:
   assetBundleName:
   assetBundleVariant:

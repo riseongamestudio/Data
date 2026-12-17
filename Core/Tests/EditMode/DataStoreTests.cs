@@ -225,8 +225,44 @@ namespace RiseOn.Data.Tests {
             } finally { JsonConvert.DefaultSettings = original; }
         }); }
         [UnityTest] public IEnumerator EditorBootUsesIsolatedSimulationRoot() { return Run(async () => {
-            var result = await DataSdk.OpenAsync(default); Assert.IsTrue(result.IsSuccess, result.ToString());
-            Assert.AreEqual(Path.GetFullPath("Library/RiseOn/DataSimulation/Store"), DataSdk.Store.DirectoryPath);
+            Assert.IsTrue((await DataSdk.CloseSetAsync()).IsSuccess);
+            DataTestFixture.ResetSession();
+            var settings = UnityEngine.ScriptableObject.CreateInstance<DataSettings>();
+            DataStorageLocation isolated = null;
+            try {
+                DataTestFixture.ConfigureSecurity(settings);
+                var location = PlatformStorage.Resolve(DataBindingMode.On);
+                Assert.AreEqual(Path.GetFullPath("Library/RiseOn/DataSimulation/Store"), location.Directory);
+                Assert.AreEqual(Path.GetFullPath("Library/RiseOn/DataSimulation/Legacy"), location.LegacyDirectory);
+                isolated = new DataStorageLocation(Path.Combine(location.Directory, "Test-" + Guid.NewGuid().ToString("N")),
+                    location.LegacyDirectory, location.BindingContext, location.BackupExcluded);
+                var sibling = new DataKey<Progress>(Guid.NewGuid(), "Sibling", 1);
+                for (var round = 0; round < 2; round++) {
+                    DataTestFixture.RegisterWholeSet(settings, isolated, key, sibling);
+                    var result = await DataSdk.OpenAsync(default); Assert.IsTrue(result.IsSuccess, result.ToString());
+                    Assert.IsNull(DataSdk.Store, "Whole-set boot must not publish the legacy per-key store.");
+                    Assert.AreEqual(2, DataSdk.Active.Current.Parts.Count);
+                    var loaded = DataSdk.Load(key); Assert.IsTrue(loaded.IsSuccess, loaded.ToString());
+                    Assert.AreEqual(round == 0 ? 0 : 7, loaded.Value.Level);
+                    Assert.AreEqual(0, DataSdk.Load(sibling).Value.Level);
+                    if (round == 0) {
+                        var before = DataSdk.Active.Current.Parts[sibling.Id].Capture();
+                        Assert.IsTrue((await DataSdk.SaveAsync(key, new Progress { Level = 7 }, loaded.Version)).IsSuccess);
+                        Assert.IsTrue((await DataSdk.FlushAsync()).IsSuccess);
+                        CollectionAssert.AreEqual(before, DataSdk.Active.Current.Parts[sibling.Id].Capture());
+                        Assert.IsTrue(File.Exists(Path.Combine(isolated.Directory, "save-set.data")));
+                    }
+                    Assert.IsTrue((await DataSdk.CloseSetAsync()).IsSuccess);
+                    DataTestFixture.ResetSession();
+                }
+            } finally {
+                try { Assert.IsTrue((await DataSdk.CloseSetAsync()).IsSuccess); }
+                finally {
+                    DataTestFixture.ResetSession();
+                    UnityEngine.Object.DestroyImmediate(settings);
+                    if (isolated != null && Directory.Exists(isolated.Directory)) Directory.Delete(isolated.Directory, true);
+                }
+            }
         }); }
         [UnityTest] public IEnumerator AuxiliaryOnlyLegacySourceIsImportedAndNeverReplayed() { return Run(async () => {
             store.Dispose(); key = new DataKey<Progress>(key.Id, "Progress", 1, new ProgressContract(), new AuxiliaryProgress()); store = null; AuxiliaryProgress.level = 18;

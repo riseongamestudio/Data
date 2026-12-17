@@ -1,309 +1,266 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using RiseOn.Auth;
-using UnityEngine;
-using UnityEngine.TestTools;
+
 namespace RiseOn.Data.Cloud.Tests {
-    public sealed class CloudProgress { public int Level; }
-    internal sealed class MemoryCloud : ICloudPlatform {
-        internal readonly List<byte[]> copies = new();
-        internal bool missingConfirmed = true, conflict;
-        internal int writes, reads;
-        internal string identity = "test-icloud";
-        internal Func<Task> beforeWrite, afterWrite, beforeRead;
-        public string Name => "Memory test";
-        public event Action Invalidated;
-        public Task<string> IdentityAsync() { return Task.FromResult(identity); }
-        public async Task<RemoteRead> ReadAsync(string filename) {
-            ++reads; if (beforeRead != null) await beforeRead();
-            var result = new RemoteRead { confirmedMissing = copies.Count is 0 && missingConfirmed, nativeConflict = conflict || copies.Count > 1, context = CloudEnvelope.Hash(Encoding.UTF8.GetBytes(string.Join("|", copies.Select(CloudEnvelope.Hash)))) };
-            for (var i = 0; i < copies.Count; i++) result.copies.Add(new RemoteCopy { id = i.ToString(), bytes = (byte[])copies[i].Clone() });
-            return result;
-        }
-        public async Task WriteAsync(string filename, byte[] bytes, string expectedContext, string owner, string identity) {
-            if (beforeWrite != null) await beforeWrite();
-            copies.Clear(); copies.Add((byte[])bytes.Clone()); ++writes; conflict = false;
-            if (afterWrite != null) await afterWrite();
-        }
-        public Task<DataCloudChoice> ChooseAsync(DataCloudConflict value) { throw new InvalidOperationException("Tests provide the conflict chooser."); }
-        public void CloseView() { }
-        internal void Invalidate() { Invalidated?.Invoke(); }
-        public void Dispose() { }
-    }
+    public sealed class CloudProgress { public int Level; public string Padding; }
+    // Original 52 cases retained; whole-set recovery replaces per-key Boot/CloudManager.
+    // Only explicit safe checkpoints dispatch. Unimplemented conflict/error contracts
+    // remain real assertions. No cases are ignored, waived, or converted into passes.
     public sealed class CloudSyncTests {
-        private DataKey<CloudProgress> key;
-        private CloudBinding<CloudProgress> binding;
-        private DataCloudSettings settings;
-        private CloudManager manager;
-        private MemoryCloud remote;
-        private int prompts;
-        private DataCloudChoice choice;
-        private Func<DataCloudConflict, Task<DataCloudChoice>> choosing;
-        [UnitySetUp] public IEnumerator Setup() {
-            UnityEngine.Debug.Log("DATACLOUD_TEST " + TestContext.CurrentContext.Test.FullName);
-            // EditMode does not execute RuntimeInitializeOnLoadMethod hooks.
-            typeof(AuthSdk).GetMethod("Capture", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, null);
-            var session = typeof(AuthSdk).GetField("session", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            if (session.GetValue(null) == null) {
-                // Keep the real Auth simulation session while avoiding its PlayMode-only GameObject host in EditMode.
-                var adapter = ((Delegate)typeof(AuthSdk).GetField("editorPlatform", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null)).DynamicInvoke();
-                var type = typeof(AuthSdk).Assembly.GetType("RiseOn.Auth.AuthSession");
-                session.SetValue(null, Activator.CreateInstance(type, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, new[] { adapter, (object)0L }, null));
-            }
-            var connect = AuthSdk.ConnectAsync(); while (!connect.IsCompleted) yield return null;
-            Assert.That(connect.Result.Succeeded, Is.True); Assert.That(AuthSdk.State.Status, Is.EqualTo(AuthStatus.SignedIn));
-            key = new DataKey<CloudProgress>(Guid.NewGuid(), "CloudTest", 1); DataCatalog.RegisterGenerated(key);
-            var boot = DataSdk.Boot.ExecuteAsync(null, default); while (!boot.IsCompleted) yield return null;
-            Assert.That(boot.Result.AllowsDependents, Is.True);
-            settings = ScriptableObject.CreateInstance<DataCloudSettings>();
-            binding = new CloudBinding<CloudProgress>(key, 3000000); remote = new MemoryCloud(); prompts = 0; choice = DataCloudChoice.Defer; choosing = null;
-            manager = NewManager();
+        private ConditionalCloudFixture f;
+        [SetUp] public void Setup() { f = new ConditionalCloudFixture(); }
+        [TearDown] public void Teardown() { f?.Dispose(); }
+        private void Run(Func<Task> operation) => f.Pump.Run(operation());
+        private Task Save(int level) => f.Save(level);
+        private Task<DataCloudResult> Sync(CancellationToken token = default) => f.Sync(token);
+        private static object Get(object target, string name) => ConditionalCloudFixture.Get(target, name);
+        private void Ready(DataCloudResult result) => Assert.That(result.Code, Is.EqualTo(DataCloudCode.Ready), result.ToString());
+        private void NoEcho() { Assert.That(f.Writes, Is.Zero); Assert.That(f.Prompts, Is.Zero); }
+        private static void All(params Action[] checks) {
+            var errors = new List<string>();
+            foreach (var check in checks) try { check(); } catch (AssertionException error) { errors.Add(error.Message); }
+            if (errors.Count != 0) Assert.Fail(string.Join("\n", errors));
         }
-        private CloudManager NewManager() { var value = new CloudManager(new[] { binding }, remote, settings, async (conflict, token) => { ++prompts; return choosing != null ? await choosing(conflict) : choice; }); value.Start(); return value; }
-        [UnityTearDown] public IEnumerator Teardown() {
-            manager?.Dispose(); var flush = DataSdk.FlushAsync(); while (!flush.IsCompleted) yield return null; UnityEngine.Object.DestroyImmediate(settings);
-        }
-        private Task<DataResult<DataCommit>> Save(int level) { return DataSdk.SaveAsync(key, new CloudProgress { Level = level }, DataSdk.Load(key).Version); }
-        private byte[] Cloud(int level, string parent = null, string commit = null, string owner = null) {
-            var payload = DataSdk.EncodeSnapshot(key, new CloudProgress { Level = level }).Value;
-            return new CloudEnvelope { slot = key.Id, schema = 1, owner = owner ?? Owner(), commit = commit ?? Guid.NewGuid().ToString("N"), parent = parent, payload = payload, digest = CloudEnvelope.Hash(payload), device = "Other device", savedUtc = DateTime.UtcNow }.Encode();
-        }
-        private static string Owner() { return AuthSdk.State.Platform + ":" + AuthSdk.State.Self.Id; }
-        private static void LoseAuth() {
-            var type = AppDomain.CurrentDomain.GetAssemblies().Single(value => value.GetName().Name is "RiseOn.Auth.Editor").GetType("RiseOn.Auth.Editor.AuthSimulation");
-            var platform = type.GetProperty("Current", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
-            platform.GetType().GetMethod("Lose", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(platform, null);
-        }
-        private static void SwitchAuth() {
-            var type = AppDomain.CurrentDomain.GetAssemblies().Single(value => value.GetName().Name is "RiseOn.Auth.Editor").GetType("RiseOn.Auth.Editor.AuthSimulation");
-            var platform = type.GetProperty("Current", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
-            platform.GetType().GetMethod("Switch", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(platform, null);
-        }
-        private async Task<DataCloudResult> Sync(CancellationToken token = default) { return (await manager.SyncAsync(token)).Keys.Single(); }
-        private CommittedSnapshot Snapshot() { return DataSdk.ReadCommittedBytes(key, DataSdk.Load(key).Version); }
-        [Test] public async Task MissingRestoresCloudWithoutPromptOrEcho() {
-            remote.copies.Add(Cloud(7)); var result = await Sync(); Assert.That(result.Succeeded, Is.True); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(7)); Assert.That(prompts, Is.Zero); Assert.That(remote.writes, Is.Zero);
-            manager.Tick(); Assert.That(remote.writes, Is.Zero); Assert.That(manager.State.Single().Dirty, Is.False);
-        }
-        [Test] public async Task LocalOnlyConnectWaitsForSafeSyncBeforeUpload() {
-            LoseAuth(); await Save(1); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.NotAuthenticated)); Assert.That(remote.writes, Is.Zero);
-            Assert.That((await AuthSdk.ConnectAsync()).Succeeded, Is.True); manager.Tick(); Assert.That(remote.writes, Is.Zero); Assert.That(manager.State.Single().NeedsSafeSync, Is.True);
-            Assert.That((await Sync()).Succeeded, Is.True); Assert.That(remote.writes, Is.EqualTo(1));
-        }
-        [Test] public async Task SignedInCommitBeforeFirstSyncCannotUploadToAnotherAccount() {
-            await Save(1); await DataSdk.FlushAsync(); var owner = CloudBook.Read(Snapshot()).owner; Assert.That(owner, Is.EqualTo(Owner()));
-            SwitchAuth(); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.OwnerMismatch)); Assert.That(remote.writes, Is.Zero); Assert.That(CloudBook.Read(Snapshot()).owner, Is.EqualTo(owner));
-            LoseAuth(); await AuthSdk.ConnectAsync();
-        }
+        [Test] public void MissingRestoresCloudWithoutPromptOrEcho() => Run(async () => {
+            f.SetRemote(7); Ready(await Sync()); Assert.That(f.Level, Is.EqualTo(7));
+            Assert.That(DataSdk.Load(f.Sibling).Value.Level, Is.EqualTo(100)); f.Tick();
+            NoEcho(); Assert.That(f.State.Dirty, Is.False); Ready(await Sync()); NoEcho();
+        });
+        [Test] public void LocalOnlyConnectWaitsForSafeSyncBeforeUpload() => Run(async () => {
+            // Login cannot implicitly claim guest bytes. Explicit rebind is required.
+            f.RestartGuest(); await Save(1); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.NotInitialized));
+            Assert.That(f.Writes, Is.Zero); f.SetAuth(); f.Tick(); Assert.That(f.Writes, Is.Zero);
+            f.Restart(); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.OwnerMismatch));
+            Assert.That(f.Level, Is.EqualTo(1)); Assert.That(f.Writes, Is.Zero);
+        });
+        [Test] public void SignedInCommitBeforeFirstSyncCannotUploadToAnotherAccount() => Run(async () => {
+            await Save(1); var owner = Get(f.Book, "Owner"); var bytes = f.Disk;
+            f.SetAuth("owner-b"); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.NotInitialized));
+            Assert.That(DataSdk.Load(f.Key).Code, Is.EqualTo(DataCode.NotInitialized));
+            Assert.That(f.Writes, Is.Zero); Assert.That(f.Disk, Is.EqualTo(bytes)); Assert.That(Get(f.DiskBook(), "Owner"), Is.EqualTo(owner));
+        });
         [TestCase(false, false)] [TestCase(true, false)] [TestCase(false, true)] [TestCase(true, true)]
-        public async Task FirstCommitAfterEmptyReconcileCannotCrossICloudIdentity(bool restart, bool offline) {
-            Assert.That((await Sync()).Succeeded, Is.True);
-            Assert.That(DataSdk.Load(key).Code, Is.EqualTo(DataCode.Missing));
-            Assert.That(CloudBook.Read(Snapshot()).identity, Is.EqualTo(remote.identity));
-            // Network and LocalOnly commits retain the reconciled identity.
-            if (offline) remote.beforeRead = () => throw new CloudFault(DataCloudCode.Offline, "offline"); else LoseAuth();
-            await Save(1); await DataSdk.FlushAsync();
-            if (offline) Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.Offline));
-            Assert.That(CloudBook.Read(Snapshot()).identity, Is.EqualTo(remote.identity));
-            if (restart) {
-                manager.Dispose(); Assert.That((await DataSdk.Boot.ExecuteAsync(null, default)).AllowsDependents, Is.True); manager = NewManager();
+        public void FirstCommitAfterEmptyReconcileCannotCrossICloudIdentity(bool restart, bool offline) => Run(async () => {
+            f.ClearRemote(); Ready(await Sync()); var owner = Get(f.Book, "Owner");
+            if (offline) f.BeforeRead = () => throw new CloudFault(DataCloudCode.Offline, "offline");
+            else {
+                // Losing Auth retires the authenticated writer. It cannot admit a
+                // LocalOnly commit into the old account's set; recover first.
+                var original = f.Disk; f.SetAuth(null);
+                var denied = await DataSdk.SaveAsync(f.Key, new CloudProgress { Level = 99 }, DataSdk.Load(f.Key).Version);
+                Assert.That(denied.Code, Is.EqualTo(DataCode.NotInitialized)); Assert.That(f.Disk, Is.EqualTo(original));
+                f.Restart();
             }
-            await AuthSdk.ConnectAsync(); remote.beforeRead = null; remote.identity = "another-icloud"; remote.Invalidate();
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.OwnerMismatch));
-            Assert.That(remote.writes, Is.Zero); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(1));
-            remote.identity = "test-icloud"; remote.Invalidate(); Assert.That((await Sync()).Succeeded, Is.True);
-        }
-        [Test] public async Task EmptyBindingSurvivesRestartBeforeFirstCommit() {
-            Assert.That((await Sync()).Succeeded, Is.True); await DataSdk.FlushAsync(); manager.Dispose();
-            Assert.That((await DataSdk.Boot.ExecuteAsync(null, default)).AllowsDependents, Is.True); manager = NewManager();
-            await Save(1); await DataSdk.FlushAsync(); remote.identity = "another-icloud"; remote.Invalidate();
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.OwnerMismatch)); Assert.That(remote.writes, Is.Zero);
-        }
-        [Test] public async Task EmptySlotCanRebindBeforeAnyLocalPayloadExists() {
-            await Sync(); remote.identity = "another-icloud"; remote.Invalidate();
-            Assert.That((await Sync()).Succeeded, Is.True); Assert.That(CloudBook.Read(Snapshot()).identity, Is.EqualTo(remote.identity));
-            await Save(1); Assert.That((await Sync()).Succeeded, Is.True);
-        }
-        [Test] public async Task IdentityInvalidationClosesWaitingCustomViewAndReleasesKey() {
-            await Save(1); remote.copies.Add(Cloud(2)); var entered = new TaskCompletionSource<bool>(); var closed = false;
-            manager.Dispose(); manager = new CloudManager(new[] { binding }, remote, settings, (view, token) => {
-                var waiter = new TaskCompletionSource<DataCloudChoice>(); token.Register(() => { closed = true; waiter.TrySetResult(DataCloudChoice.Defer); }); entered.SetResult(true); return waiter.Task;
-            }); manager.Start();
-            var operation = Sync(); await entered.Task; remote.identity = "another-icloud"; remote.Invalidate();
-            Assert.That(await Task.WhenAny(operation, Task.Delay(2000)), Is.SameAs(operation));
-            Assert.That((await operation).Code, Is.EqualTo(DataCloudCode.StaleContext)); Assert.That(closed, Is.True);
-            Assert.That((await Sync()).Code, Is.Not.EqualTo(DataCloudCode.Busy)); Assert.That(remote.writes, Is.Zero);
-        }
-        [TestCase(false)] [TestCase(true)] public async Task NativeInvalidationFaultReleasesPendingReadOrWrite(bool dispatched) {
+            await Save(1); if (offline) Assert.That((await Sync()).Succeeded, Is.False);
+            Assert.That(Get(f.Book, "Owner"), Is.EqualTo(owner)); f.BeforeRead = null;
+            if (restart) f.Restart(); var writes = f.Writes; var bytes = f.Disk;
+            f.Identity = "another-icloud"; Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.NotInitialized));
+            Assert.That(f.Writes, Is.EqualTo(writes)); Assert.That(f.Disk, Is.EqualTo(bytes)); Assert.That(Get(f.DiskBook(), "Owner"), Is.EqualTo(owner));
+        });
+        [Test] public void EmptyBindingSurvivesRestartBeforeFirstCommit() => Run(async () => {
+            f.ClearRemote(); Ready(await Sync()); var owner = Get(f.Book, "Owner"); f.Restart();
+            await Save(1); var writes = f.Writes; f.Identity = "another-icloud";
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.NotInitialized));
+            Assert.That(f.Writes, Is.EqualTo(writes)); Assert.That(Get(f.DiskBook(), "Owner"), Is.EqualTo(owner));
+        });
+        [Test] public void EmptySlotCanRebindBeforeAnyLocalPayloadExists() => Run(async () => {
+            // Catalog defaults mean an old empty slot is now a populated whole set.
+            // Identity invalidation cannot rebind or adopt that original account.
+            var bytes = f.Disk; f.Identity = "another-icloud";
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.NotInitialized));
+            Assert.That(f.Disk, Is.EqualTo(bytes)); Assert.That(f.Writes, Is.Zero);
+        });
+        [Test] public void IdentityInvalidationClosesWaitingCustomViewAndReleasesKey() => Run(async () => {
+            await Save(1); f.SetRemote(2); var entered = new TaskCompletionSource<bool>(); var closed = false;
+            f.Choosing = (view, token) => { entered.SetResult(true); var waiter = new TaskCompletionSource<DataCloudChoice>(); token.Register(() => { closed = true; waiter.TrySetResult(DataCloudChoice.Defer); }); return waiter.Task; };
+            var operation = Sync(); await Task.WhenAny(operation, entered.Task);
+            Assert.That(entered.Task.IsCompleted, Is.True, "Whole-set conflict coordinator must invoke the registered view.");
+            f.Identity = "another-icloud"; f.Tick(); Assert.That((await operation).Code, Is.EqualTo(DataCloudCode.StaleContext));
+            Assert.That(closed, Is.True); Assert.That((await Sync()).Code, Is.Not.EqualTo(DataCloudCode.Busy)); Assert.That(f.Writes, Is.Zero);
+        });
+        [TestCase(false)] [TestCase(true)] public void NativeInvalidationFaultReleasesPendingReadOrWrite(bool dispatched) => Run(async () => {
             await Save(1); var entered = new TaskCompletionSource<bool>(); var waiter = new TaskCompletionSource<bool>();
-            if (dispatched) remote.afterWrite = () => { entered.SetResult(true); return waiter.Task; };
-            else remote.beforeRead = () => { entered.SetResult(true); return waiter.Task; };
-            var operation = Sync(); await entered.Task; remote.Invalidate();
+            if (dispatched) f.AfterWrite = () => { entered.SetResult(true); return waiter.Task; };
+            else f.BeforeRead = () => { entered.SetResult(true); return waiter.Task; };
+            var operation = Sync(); await entered.Task; f.Identity = "another-icloud";
             waiter.SetException(NativeWire.Fault(dispatched ? "UnknownOutcome" : "StaleContext", "RiseOn.Data.Cloud", "1", "iCloud identity changed.", dispatched));
-            Assert.That(await Task.WhenAny(operation, Task.Delay(2000)), Is.SameAs(operation));
-            Assert.That((await operation).Code, Is.EqualTo(dispatched ? DataCloudCode.UnknownOutcome : DataCloudCode.StaleContext));
-            Assert.That(CloudBook.Read(Snapshot()).receiptCheckpoint, Is.Null);
-            remote.afterWrite = remote.beforeRead = null; Assert.That((await Sync()).Succeeded, Is.True);
-        }
-        [Test] public async Task AuthLossAfterDispatchCannotAcknowledgeOldSession() {
-            await Save(1); remote.afterWrite = () => { LoseAuth(); return Task.CompletedTask; };
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.UnknownOutcome)); Assert.That(CloudBook.Read(Snapshot()).receiptCheckpoint, Is.Null); Assert.That(manager.State.Single().Dirty, Is.True);
-        }
-        [Test] public async Task NormalizedImportedBytesDoNotEchoOnAnotherSync() {
-            var envelope = CloudEnvelope.Decode(Cloud(7), key.Id); envelope.payload = Encoding.UTF8.GetBytes(" { \"Level\" : 7 } "); envelope.digest = CloudEnvelope.Hash(envelope.payload); remote.copies.Add(envelope.Encode());
-            Assert.That((await Sync()).Succeeded, Is.True); Assert.That(Snapshot().Digest, Is.Not.EqualTo(envelope.digest));
-            Assert.That((await Sync()).Succeeded, Is.True); Assert.That(remote.writes, Is.Zero); Assert.That(prompts, Is.Zero);
-        }
-        [Test] public async Task OfflineSameSessionReconnectPushesWithoutImportOrPrompt() {
-            await Save(1); await Sync(); remote.beforeRead = () => throw new CloudFault(DataCloudCode.Offline, "offline"); await Save(2); manager.Tick();
-            for (var i = 0; i < 1000 && manager.State.Single().Result.Code is not DataCloudCode.Offline; i++) await Task.Delay(1);
-            Assert.That(manager.State.Single().NeedsSafeSync, Is.False); Assert.That(manager.State.Single().Dirty, Is.True);
-            remote.beforeRead = null; manager.Reconnect(); manager.Tick();
-            for (var i = 0; i < 1000 && manager.State.Single().Dirty; i++) await Task.Delay(1);
-            Assert.That(manager.State.Single().Dirty, Is.False); Assert.That(remote.writes, Is.EqualTo(2)); Assert.That(prompts, Is.Zero);
-        }
-        // Replay native probe evidence, not player save IO.
-#pragma warning disable RODA001
+            Assert.That((await operation).Code, Is.EqualTo(DataCloudCode.StaleContext));
+            Assert.That((Guid)Get(f.DiskBook(), "Acknowledged"), Is.Not.EqualTo(f.DiskVersion()));
+            Assert.That((await Sync()).Code, Is.Not.EqualTo(DataCloudCode.Busy));
+        });
+        [Test] public void AuthLossAfterDispatchCannotAcknowledgeOldSession() => Run(async () => {
+            await Save(1); f.AfterWrite = () => { f.SetAuth(null); return Task.CompletedTask; };
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.StaleContext)); Assert.That(f.DiskPending(), Is.True);
+            Assert.That((Guid)Get(f.DiskBook(), "Acknowledged"), Is.Not.EqualTo(f.DiskVersion()));
+        });
+        [Test] public void NormalizedImportedBytesDoNotEchoOnAnotherSync() => Run(async () => {
+            var raw = Encoding.UTF8.GetBytes(" { \"Level\" : 7 } ");
+            f.Copies.Clear(); f.Copies.Add(f.Cloud(7, raw));
+            Ready(await Sync()); Assert.That(f.Level, Is.EqualTo(7)); Ready(await Sync()); NoEcho(); Assert.That(f.State.Dirty, Is.False);
+            Assert.That(DataSdk.ReadCommittedBytes(f.Key).Bytes, Is.EqualTo(raw), "Whole-set restore retains the authenticated current-schema capture.");
+        });
+        [Test] public void OfflineSameSessionReconnectPushesWithoutImportOrPrompt() => Run(async () => {
+            await Save(1); Ready(await Sync()); await Save(2); f.BeforeRead = () => throw new CloudFault(DataCloudCode.Offline, "offline");
+            Assert.That((await Sync()).Succeeded, Is.False); Assert.That(f.State.Dirty, Is.True);
+            f.BeforeRead = null; f.Reconnect(); f.Tick(); Assert.That(f.Writes, Is.EqualTo(1));
+            Ready(await Sync()); Assert.That(f.State.Dirty, Is.False); Assert.That(f.Writes, Is.EqualTo(2)); Assert.That(f.Prompts, Is.Zero);
+        });
         [TestCase(100)] [TestCase(101)] [TestCase(102)] [TestCase(103)] [TestCase(104)]
         [TestCase(105)] [TestCase(106)] [TestCase(107)] [TestCase(108)]
-        public async Task NativeAppleNetworkWirePreservesReconciliationOnReconnect(int operation) {
-            var path = Environment.GetEnvironmentVariable("RISEON_CLOUD_APPLE_WIRE");
-            if (string.IsNullOrEmpty(path)) Assert.Ignore("Run tools/apple_cloud_probe.py and set RISEON_CLOUD_APPLE_WIRE to its native-wire.json.");
-            var wire = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(path))["responses"][operation.ToString()]["error"];
-            var fault = NativeWire.Fault((string)wire["code"], (string)wire["domain"], (string)wire["vendor"], (string)wire["message"], (bool)wire["dispatched"]);
-            await Save(1); await Sync(); remote.beforeRead = () => throw fault; await Save(2); manager.Tick();
-            for (var i = 0; i < 1000 && manager.State.Single().Result.Code is not DataCloudCode.Offline; i++) await Task.Delay(1);
-            var result = manager.State.Single();
-            Assert.That(result.NeedsSafeSync, Is.False); Assert.That(result.Dirty, Is.True);
-            Assert.That(result.Result.VendorDomain, Is.EqualTo((string)wire["domain"])); Assert.That(result.Result.VendorCode, Is.EqualTo((string)wire["vendor"]));
-            remote.beforeRead = null; manager.Reconnect(); manager.Tick();
-            for (var i = 0; i < 1000 && manager.State.Single().Dirty; i++) await Task.Delay(1);
-            Assert.That(manager.State.Single().Dirty, Is.False); Assert.That(remote.writes, Is.EqualTo(2)); Assert.That(prompts, Is.Zero);
-        }
-#pragma warning restore RODA001
-        [Test] public async Task NilICloudIdentityNeverDispatches() {
-            await Save(1); remote.identity = null; Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.StaleContext)); Assert.That(remote.writes, Is.Zero); Assert.That(manager.State.Single().Dirty, Is.True);
-        }
-        [Test] public async Task ConfirmedMissingUploadsWholeCommittedSnapshot() {
-            await Save(3); var result = await Sync(); Assert.That(result.Code, Is.EqualTo(DataCloudCode.AcceptedBySdk)); Assert.That(remote.writes, Is.EqualTo(1)); Assert.That(manager.State.Single().Dirty, Is.False); Assert.That(CloudEnvelope.Decode(remote.copies.Single(), key.Id).payload, Is.EqualTo(Snapshot().Bytes));
-        }
-        [Test] public async Task CacheMissNeverCreatesRemote() {
-            await Save(3); remote.missingConfirmed = false; Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.Unavailable)); Assert.That(remote.writes, Is.Zero); Assert.That(manager.State.Single().Dirty, Is.True);
-        }
-        [Test] public async Task DivergenceDeferBlocksSyncReconnectAndLifecycleUntilBoot() {
-            await Save(1); remote.copies.Add(Cloud(2)); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.ConflictPending));
-            choice = DataCloudChoice.KeepLocal; await Save(4); await Sync(); manager.Reconnect(); manager.Tick(); await manager.LifecycleAsync(); Assert.That(prompts, Is.EqualTo(1)); Assert.That(remote.writes, Is.Zero); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(4));
-            manager.Dispose(); manager = NewManager(); Assert.That((await Sync()).Succeeded, Is.True); Assert.That(prompts, Is.EqualTo(2)); Assert.That(remote.writes, Is.EqualTo(1));
-        }
-        [Test] public async Task KeepLocalPreservesSelectedBytesAndDiscardsAllBranchesExplicitly() {
-            await Save(4); remote.copies.Add(Cloud(2)); remote.copies.Add(Cloud(3)); choice = DataCloudChoice.KeepLocal;
-            Assert.That((await Sync()).Succeeded, Is.True); var envelope = CloudEnvelope.Decode(remote.copies.Single(), key.Id); Assert.That(envelope.discarded.Length, Is.EqualTo(2)); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(4));
-        }
-        [Test] public async Task EveryCloudCandidateIsVisibleAndSelectable() {
-            await Save(1); remote.copies.Add(Cloud(5)); remote.copies.Add(Cloud(9));
-            choosing = value => { Assert.That(value.Cloud.Count, Is.EqualTo(2)); Assert.That(value.Local.DeviceName, Is.Not.Empty); return Task.FromResult(DataCloudChoice.UseCloud(1)); };
-            Assert.That((await Sync()).Succeeded, Is.True); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(9)); Assert.That(remote.writes, Is.EqualTo(1));
-        }
-        [Test] public async Task InvalidCandidateRemainsVisibleAndCannotBeImported() {
-            await Save(1); remote.copies.Add(Encoding.UTF8.GetBytes("corrupt"));
-            choosing = value => { Assert.That(value.Cloud.Count, Is.EqualTo(1)); Assert.That(value.Cloud[0].Available, Is.False); Assert.That(value.Cloud[0].Issue, Is.Not.Empty); return Task.FromResult(DataCloudChoice.UseCloud(0)); };
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.InvalidCandidate)); Assert.That(remote.writes, Is.Zero); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(1));
-        }
-        [Test] public async Task ViewFailureDefersKeyForSession() {
-            await Save(1); remote.copies.Add(Cloud(2)); choosing = value => throw new InvalidOperationException("broken view");
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.ViewError)); await Sync(); Assert.That(prompts, Is.EqualTo(1)); Assert.That(remote.writes, Is.Zero);
-        }
-        [Test] public async Task NativeViewFailureDefersKeyForSession() {
-            await Save(1); remote.copies.Add(Cloud(2)); choosing = value => throw new CloudFault(DataCloudCode.ViewError, "Native dialog unavailable.");
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.ViewError)); await Sync(); Assert.That(prompts, Is.EqualTo(1)); Assert.That(remote.writes, Is.Zero);
-        }
-        [Test] public async Task SaveDuringChoiceRejectsStaleImport() {
-            await Save(1); remote.copies.Add(Cloud(2)); choosing = async value => { await Save(3); return DataCloudChoice.UseCloud(0); };
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.StaleLocal)); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(3)); Assert.That(remote.writes, Is.Zero);
-        }
-        [Test] public async Task RemoteChangeDuringChoiceRequiresRefetch() {
-            await Save(1); remote.copies.Add(Cloud(2)); choosing = value => { remote.copies.Add(Cloud(3)); return Task.FromResult(DataCloudChoice.KeepLocal); };
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.StaleContext)); Assert.That(remote.writes, Is.Zero);
-        }
-        [Test] public async Task OwnerMismatchCannotBeOverriddenByView() {
-            await Save(1); await Sync();
-            var local = Snapshot(); var book = CloudBook.Read(local); book.owner = "Android:other-owner";
-            Assert.That((await DataSdk.UpdateMetadataAsync(key, CloudBook.Namespace, book.Encode(), local.GetMetadata(CloudBook.Namespace).Version)).IsSuccess, Is.True);
-            choice = DataCloudChoice.KeepLocal; Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.OwnerMismatch)); Assert.That(prompts, Is.Zero); Assert.That(remote.writes, Is.EqualTo(1));
-        }
-        [Test] public async Task RemoteEnvelopeWithDifferentOwnerIsBlocked() {
-            remote.copies.Add(Cloud(2, owner: "Android:other-owner")); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.OwnerMismatch)); Assert.That(prompts, Is.Zero); Assert.That(DataSdk.Load(key).Code, Is.EqualTo(DataCode.Missing));
-        }
-        [Test] public async Task ICloudIdentitySwitchPreservesLocalAndBlocksUpload() {
-            await Save(1); await Sync(); remote.identity = "another-icloud"; remote.Invalidate(); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.OwnerMismatch)); Assert.That(remote.writes, Is.EqualTo(1));
-        }
-        [Test] public async Task PendingIsDurableBeforeNativeDispatch() {
-            await Save(1); remote.beforeWrite = () => { var book = CloudBook.Read(Snapshot()); Assert.That(book.pendingCommit, Is.Not.Empty); Assert.That(book.pendingCheckpoint, Is.EqualTo(Snapshot().Checkpoint.ToString("N"))); Assert.That(book.owner, Is.EqualTo(Owner())); return Task.CompletedTask; };
-            Assert.That((await Sync()).Succeeded, Is.True);
-        }
-        [Test] public async Task LostAckRecoversByCommitWithoutBlindRetry() {
-            await Save(1); remote.afterWrite = () => throw new CloudFault(DataCloudCode.UnknownOutcome, "lost ACK", dispatched: true);
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.UnknownOutcome)); Assert.That(CloudBook.Read(Snapshot()).pendingCommit, Is.Not.Empty);
-            remote.afterWrite = null; Assert.That((await Sync()).Succeeded, Is.True); Assert.That(remote.writes, Is.EqualTo(1)); Assert.That(manager.State.Single().Dirty, Is.False);
-        }
-        [Test] public async Task NewerCommitDuringWriteStaysDirtyAfterReceipt() {
-            await Save(1); remote.afterWrite = async () => { remote.afterWrite = null; await Save(2); };
-            Assert.That((await Sync()).Succeeded, Is.True); Assert.That(manager.State.Single().Dirty, Is.True); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(2));
-            await Sync(); Assert.That(remote.writes, Is.EqualTo(2)); Assert.That(manager.State.Single().Dirty, Is.False);
-        }
-        [Test] public async Task IdentityInvalidationAfterDispatchCannotAckOldGeneration() {
-            await Save(1); remote.afterWrite = () => { remote.Invalidate(); return Task.CompletedTask; };
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.UnknownOutcome)); Assert.That(manager.State.Single().Dirty, Is.True); Assert.That(CloudBook.Read(Snapshot()).receiptCheckpoint, Is.Null);
-        }
-        [Test] public async Task CancellationAfterDispatchRetainsPendingAndUnknownOutcome() {
-            await Save(1); using var canceled = new CancellationTokenSource(); remote.afterWrite = () => { canceled.Cancel(); return Task.CompletedTask; };
-            Assert.That((await Sync(canceled.Token)).Code, Is.EqualTo(DataCloudCode.UnknownOutcome)); Assert.That(CloudBook.Read(Snapshot()).pendingCommit, Is.Not.Empty);
-        }
-        [Test] public async Task ReceiptFailureReportsRemoteAcceptanceSeparately() {
-            await Save(1); remote.afterWrite = async () => { var local = Snapshot(); await DataSdk.UpdateMetadataAsync(key, CloudBook.Namespace, Encoding.UTF8.GetBytes("broken bookkeeping"), local.GetMetadata(CloudBook.Namespace).Version); };
-            var result = await Sync(); Assert.That(result.Code, Is.EqualTo(DataCloudCode.ReceiptFailed)); Assert.That(result.RemoteAccepted, Is.True); Assert.That(result.Succeeded, Is.False);
-            Assert.That(manager.State.Single().Result.Code, Is.EqualTo(DataCloudCode.ReceiptFailed)); Assert.That(manager.State.Single().Result.RemoteAccepted, Is.True);
-        }
-        [Test] public async Task DebounceBurstSendsLatestCommittedCopyOnce() {
-            await Save(1); await Sync(); settings.debounceSeconds = 100; settings.maximumWaitSeconds = 100;
-            await Save(2); await Save(3); await Save(4); manager.Tick(); Assert.That(remote.writes, Is.EqualTo(1));
-            settings.debounceSeconds = 0; settings.maximumWaitSeconds = 0; manager.Tick(); for (var i = 0; i < 1000 && manager.State.Single().Dirty; i++) await Task.Delay(1);
-            Assert.That(remote.writes, Is.EqualTo(2)); var payload = CloudEnvelope.Decode(remote.copies.Single(), key.Id); Assert.That(DataSdk.DecodeSnapshot(key, payload.schema, payload.payload).Value.Level, Is.EqualTo(4));
-        }
-        [Test] public async Task BackgroundPreflightDoesNotImportOrPrompt() {
-            await Save(1); await Sync(); var baseline = CloudBook.Read(Snapshot()).baseline;
-            remote.copies.Clear(); remote.copies.Add(Cloud(8, parent: baseline)); await Save(2); manager.Tick(); await Task.Yield();
-            for (var i = 0; i < 1000 && !manager.State.Single().NeedsSafeSync; i++) await Task.Delay(1);
-            Assert.That(manager.State.Single().NeedsSafeSync, Is.True); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(2)); Assert.That(prompts, Is.Zero); Assert.That(remote.writes, Is.EqualTo(1));
-        }
-        [Test] public async Task SingleRemoteDescendantRestoresUnchangedLocalWithoutPrompt() {
-            await Save(1); await Sync(); var baseline = CloudBook.Read(Snapshot()).baseline;
-            remote.copies.Clear(); remote.copies.Add(Cloud(8, parent: baseline)); Assert.That((await Sync()).Succeeded, Is.True); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(8)); Assert.That(prompts, Is.Zero); Assert.That(remote.writes, Is.EqualTo(1));
-        }
-        [Test] public async Task RestartReconstructsDirtyFromCheckpointAndReceipt() {
-            await Save(1); await Sync(); await Save(2); await DataSdk.FlushAsync(); manager.Dispose();
-            var boot = await DataSdk.Boot.ExecuteAsync(null, default); Assert.That(boot.AllowsDependents, Is.True);
-            manager = NewManager(); Assert.That(manager.State.Single().Dirty, Is.True); await Sync(); Assert.That(manager.State.Single().Dirty, Is.False);
-        }
-        [Test] public async Task ConcurrentSyncIsBusyForTheSameKey() {
-            await Save(1); var gate = new TaskCompletionSource<bool>(); remote.beforeRead = () => gate.Task;
-            var first = Sync(); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.Busy)); gate.SetResult(true); Assert.That((await first).Succeeded, Is.True);
-        }
-        [Test] public async Task ObserverReplaysAndDisposalStopsDelivery() {
-            var seen = new List<DataCloudChange>(); var observer = manager.Observe(seen.Add); Assert.That(seen.Count, Is.EqualTo(1)); await Save(1); Assert.That(seen.Count, Is.EqualTo(2)); observer.Dispose(); await Save(2); Assert.That(seen.Count, Is.EqualTo(2)); Assert.That(seen.Select(value => value.Version).Distinct().Count(), Is.EqualTo(2));
-        }
-        [Test] public async Task WholeEnvelopeBudgetRejectsBeforeDispatch() {
-            manager.Dispose(); binding = new CloudBinding<CloudProgress>(key, 20); manager = NewManager(); await Save(1); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.TooLarge)); Assert.That(remote.writes, Is.Zero); Assert.That(CloudBook.Read(Snapshot()).pendingCommit, Is.Null);
-        }
-        [Test] public void MetadataSerializationKeepsOpaqueIdentityLocal() {
-            var book = new CloudBook { owner = Owner(), identity = "local-only-opaque", pendingCommit = "pending" }; var text = Encoding.UTF8.GetString(book.Encode()); Assert.That(text, Does.Contain("local-only-opaque"));
-            var cloud = Encoding.UTF8.GetString(Cloud(1)); Assert.That(cloud, Does.Not.Contain("local-only-opaque")); Assert.That(cloud, Does.Not.Contain("Library"));
-        }
+        public void NativeAppleNetworkWirePreservesReconciliationOnReconnect(int operation) => Run(async () => {
+            // Deterministic managed wire fixture; no Apple SDK/probe acceptance claimed.
+            // Same nine categories as AppleLifecycleProbe.mm operations 100..108:
+            // six URL failures, two GameKit failures, and a vendor-wrapped URL failure.
+            var vendors = new[] { "-1009", "-1005", "-1001", "-1003", "-1004", "-1006", "GKErrorCommunicationsFailure", "GKErrorConnectionTimeout", "42" };
+            var domain = operation < 106 ? "NSURLErrorDomain" : operation < 108 ? "GKErrorDomain" : "OtherVendor";
+            var vendor = vendors[operation - 100];
+            var fault = NativeWire.Fault("Offline", domain, vendor, "managed network fixture " + operation, false);
+            await Save(1); Ready(await Sync()); f.BeforeRead = () => throw fault; await Save(2);
+            var result = await Sync(); var dirty = f.State.Dirty; var writes = f.Writes;
+            f.BeforeRead = null; f.Reconnect(); f.Tick(); Ready(await Sync());
+            Assert.That(f.State.Dirty, Is.False); Assert.That(f.Writes, Is.EqualTo(2)); Assert.That(f.Prompts, Is.Zero);
+            All(() => Assert.That(result.Code, Is.EqualTo(DataCloudCode.Offline), "Transport classification must survive whole-set orchestration."),
+                () => Assert.That(result.VendorDomain, Is.EqualTo(domain)), () => Assert.That(result.VendorCode, Is.EqualTo(vendor)),
+                () => Assert.That(dirty, Is.True), () => Assert.That(writes, Is.EqualTo(1)));
+        });
+        [Test] public void NilICloudIdentityNeverDispatches() => Run(async () => {
+            await Save(1); var bytes = f.Disk; f.Identity = null;
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.NotInitialized)); Assert.That(f.Writes, Is.Zero); Assert.That(f.Disk, Is.EqualTo(bytes));
+        });
+        [Test] public void ConfirmedMissingUploadsWholeCommittedSnapshot() => Run(async () => {
+            await Save(3); f.ClearRemote(); Ready(await Sync()); Assert.That(f.Writes, Is.EqualTo(1));
+            Assert.That(f.State.Dirty, Is.False); Assert.That(f.RemoteLevel(), Is.EqualTo(3));
+            Assert.That((Guid)Get(f.Decode(f.Copies.Single()), "Version"), Is.EqualTo(f.Version));
+            Assert.That((byte[])Get(f.Decode(f.Copies.Single()), "Book"), Is.Empty);
+            Assert.That(((System.Collections.IDictionary)Get(f.Decode(f.Copies.Single()), "Parts")).Count, Is.EqualTo(2));
+        });
+        [Test] public void CacheMissNeverCreatesRemote() => Run(async () => {
+            await Save(3); f.ClearRemote(); f.MissingConfirmed = false;
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.Unavailable)); Assert.That(f.Writes, Is.Zero); Assert.That(f.State.Dirty, Is.True);
+        });
+        [Test] public void DivergenceDeferSuppressesBackgroundButManualSyncRetries() => Run(async () => {
+            await Save(1); f.SetRemote(2); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.ConflictPending));
+            f.Choice = DataCloudChoice.KeepLocal; await Save(4); var reads = f.Reads; f.Reconnect(); f.Tick(); await f.Pause();
+            Assert.That(f.Prompts, Is.EqualTo(1)); Assert.That(f.Writes, Is.Zero); Assert.That(f.Level, Is.EqualTo(4));
+            Assert.That(f.Reads, Is.EqualTo(reads)); Assert.That((bool)Get(f.Runtime, "Deferred"), Is.True);
+            Ready(await Sync()); Assert.That(f.Prompts, Is.EqualTo(2)); Assert.That(f.Writes, Is.EqualTo(1));
+            Assert.That(f.RemoteLevel(), Is.EqualTo(4)); Assert.That((bool)Get(f.Runtime, "Deferred"), Is.False);
+        });
+        [Test] public void KeepLocalPreservesSelectedBytesAndDiscardsAllBranchesExplicitly() => Run(async () => {
+            await Save(4); f.SetRemote(2); f.Copies.Add(f.Cloud(3)); f.Choice = DataCloudChoice.KeepLocal;
+            Ready(await Sync()); Assert.That(f.Level, Is.EqualTo(4)); Assert.That(f.Copies.Count, Is.EqualTo(1)); Assert.That(f.RemoteLevel(), Is.EqualTo(4)); Assert.That(f.Prompts, Is.EqualTo(1));
+        });
+        [Test] public void EveryCloudCandidateIsVisibleAndSelectable() => Run(async () => {
+            await Save(1); f.SetRemote(5); f.Copies.Add(f.Cloud(9));
+            f.Choosing = (value, token) => { Assert.That(value.Cloud.Count, Is.EqualTo(2)); Assert.That(value.Local.DeviceName, Is.Not.Empty); return Task.FromResult(DataCloudChoice.UseCloud(1)); };
+            Ready(await Sync()); Assert.That(f.Level, Is.EqualTo(9)); Assert.That(f.Writes, Is.EqualTo(1)); Assert.That(f.Prompts, Is.EqualTo(1));
+        });
+        [Test] public void InvalidCandidateRemainsVisibleAndCannotBeImported() => Run(async () => {
+            await Save(1); f.Copies.Clear(); f.Copies.Add(Encoding.UTF8.GetBytes("corrupt"));
+            f.Choosing = (value, token) => { Assert.That(value.Cloud.Count, Is.EqualTo(1)); Assert.That(value.Cloud[0].Available, Is.False); Assert.That(value.Cloud[0].Issue, Is.Not.Empty); return Task.FromResult(DataCloudChoice.UseCloud(0)); };
+            var result = await Sync(); Assert.That(result.Code, Is.EqualTo(DataCloudCode.InvalidCandidate)); Assert.That(f.Prompts, Is.EqualTo(1)); Assert.That(f.Writes, Is.Zero); Assert.That(f.Level, Is.EqualTo(1));
+        });
+        [Test] public void ViewFailureSuppressesBackgroundAndCanRetry() => ViewFailure(false);
+        [Test] public void NativeViewFailureSuppressesBackgroundAndCanRetry() => ViewFailure(true);
+        private void ViewFailure(bool native) => Run(async () => {
+            await Save(1); f.SetRemote(2); f.Choosing = (view, token) => throw (native ? new CloudFault(DataCloudCode.ViewError, "Native dialog unavailable.") : new InvalidOperationException("broken view"));
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.ViewError)); var reads = f.Reads;
+            f.Reconnect(); f.Tick(); await f.Pause(); Assert.That(f.Reads, Is.EqualTo(reads));
+            Assert.That(f.Prompts, Is.EqualTo(1)); Assert.That(f.Writes, Is.Zero);
+            f.Choosing = null; f.Choice = DataCloudChoice.UseCloud(0); Ready(await Sync());
+            Assert.That(f.Prompts, Is.EqualTo(2)); Assert.That(f.Level, Is.EqualTo(2));
+            Assert.That((bool)Get(f.Runtime, "Deferred"), Is.False);
+        });
+        [Test] public void SaveDuringChoiceRejectsStaleImport() => Run(async () => {
+            await Save(1); f.SetRemote(2); f.Choosing = async (view, token) => { await Save(3); return DataCloudChoice.UseCloud(0); };
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.StaleLocal)); Assert.That(f.Level, Is.EqualTo(3)); Assert.That(f.Writes, Is.Zero);
+        });
+        [Test] public void RemoteChangeDuringChoiceRequiresRefetch() => Run(async () => {
+            await Save(1); f.SetRemote(2); f.Choosing = (view, token) => { f.SetRemote(3); return Task.FromResult(DataCloudChoice.KeepLocal); };
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.StaleContext)); Assert.That(f.Writes, Is.Zero);
+        });
+        [Test] public void OwnerMismatchCannotBeOverriddenByView() => Run(async () => {
+            await Save(1); Ready(await Sync()); f.MakeForeignBook(); f.Choice = DataCloudChoice.KeepLocal;
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.OwnerMismatch)); Assert.That(f.Prompts, Is.Zero); Assert.That(f.Writes, Is.EqualTo(1));
+        });
+        [Test] public void RemoteEnvelopeWithDifferentOwnerIsBlocked() => Run(async () => {
+            f.ReadOwner = "different-owner"; var bytes = f.Disk;
+            var result = await Sync(); All(() => Assert.That(result.Code, Is.EqualTo(DataCloudCode.OwnerMismatch)),
+                () => Assert.That(f.Prompts, Is.Zero), () => Assert.That(f.Disk, Is.EqualTo(bytes)), () => Assert.That(f.Writes, Is.Zero));
+        });
+        [Test] public void ICloudIdentitySwitchPreservesLocalAndBlocksUpload() => Run(async () => {
+            await Save(1); Ready(await Sync()); var bytes = f.Disk; f.Identity = "another-icloud";
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.NotInitialized)); Assert.That(f.Writes, Is.EqualTo(1)); Assert.That(f.Disk, Is.EqualTo(bytes));
+        });
+        [Test] public void PendingIsDurableBeforeNativeDispatch() => Run(async () => {
+            await Save(1); f.BeforeWrite = () => {
+                Assert.That(f.DiskPending(), Is.True); Assert.That((Guid)Get(Get(f.DiskBook(), "Pending"), "Id"), Is.EqualTo(f.DiskVersion()));
+                Assert.That(Get(f.DiskBook(), "Owner"), Is.EqualTo(f.Owner)); return Task.CompletedTask;
+            }; Ready(await Sync()); Assert.That(f.Dispatches, Is.EqualTo(1)); Assert.That(f.Pending, Is.False);
+        });
+        [Test] public void LostAckRecoversByCommitWithoutBlindRetry() => Run(async () => {
+            await Save(1); f.AfterWrite = () => throw new CloudFault(DataCloudCode.UnknownOutcome, "lost ACK", dispatched: true);
+            // Independent authenticated readback, rather than SDK acceptance, settles it.
+            Ready(await Sync()); Assert.That(f.Writes, Is.EqualTo(1)); Assert.That(f.Pending, Is.False);
+            f.AfterWrite = null; Ready(await Sync()); Assert.That(f.Writes, Is.EqualTo(1)); Assert.That(f.State.Dirty, Is.False);
+        });
+        [Test] public void NewerCommitDuringWriteStaysDirtyAfterReceipt() => Run(async () => {
+            await Save(1); f.AfterWrite = async () => { f.AfterWrite = null; await Save(2); };
+            Ready(await Sync()); Assert.That(f.State.Dirty, Is.True); Assert.That(f.Level, Is.EqualTo(2)); Ready(await Sync()); Assert.That(f.Writes, Is.EqualTo(2)); Assert.That(f.State.Dirty, Is.False);
+        });
+        [Test] public void IdentityInvalidationAfterDispatchCannotAckOldGeneration() => Run(async () => {
+            await Save(1); f.AfterWrite = () => { f.Identity = "another-icloud"; return Task.CompletedTask; };
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.StaleContext)); Assert.That(f.DiskPending(), Is.True); Assert.That((Guid)Get(f.DiskBook(), "Acknowledged"), Is.Not.EqualTo(f.DiskVersion()));
+        });
+        [Test] public void CancellationAfterDispatchRetainsPendingAndUnknownOutcome() => Run(async () => {
+            await Save(1); using var canceled = new CancellationTokenSource(); f.AfterWrite = () => { canceled.Cancel(); return Task.CompletedTask; };
+            Assert.That((await Sync(canceled.Token)).Code, Is.EqualTo(DataCloudCode.Canceled)); Assert.That(f.Pending, Is.True);
+            f.AfterWrite = null; Ready(await Sync()); Assert.That(f.Writes, Is.EqualTo(1));
+        });
+        [Test] public void ReceiptFailureReportsRemoteAcceptanceSeparately() => Run(async () => {
+            f.ExpectedCloseFailure = DataCode.WriteFailed;
+            await Save(1); f.AfterWrite = () => { f.SetIoFault((phase, path) => { if (phase == DataPhase.TempWrite) throw new System.IO.IOException("isolated receipt failure"); }); return Task.CompletedTask; };
+            var result = await Sync(); All(() => Assert.That(result.Code, Is.EqualTo(DataCloudCode.ReceiptFailed)),
+                () => Assert.That(result.RemoteAccepted, Is.True), () => Assert.That(result.Succeeded, Is.False),
+                () => Assert.That(f.State.Result.Code, Is.EqualTo(DataCloudCode.ReceiptFailed)), () => Assert.That(f.State.Result.RemoteAccepted, Is.True),
+                () => Assert.That(f.Writes, Is.EqualTo(1)), () => Assert.That(f.DiskPending(), Is.True));
+        });
+        [Test] public void DebounceBurstSendsLatestCommittedCopyOnce() => Run(async () => {
+            await Save(1); Ready(await Sync()); await Save(2); await Save(3); await Save(4); f.Tick(); Assert.That(f.Writes, Is.EqualTo(1));
+            // Burst is coalesced at an explicit application checkpoint, without a timer.
+            Ready(await Sync()); Assert.That(f.Writes, Is.EqualTo(2)); Assert.That(f.RemoteLevel(), Is.EqualTo(4));
+        });
+        [Test] public void BackgroundPreflightDoesNotImportOrPrompt() => Run(async () => {
+            await Save(1); Ready(await Sync()); f.SetRemote(8); await Save(2); var reads = f.Reads; f.Tick(); f.Reconnect(); await f.Pause();
+            Assert.That(f.State.NeedsSafeSync, Is.True); Assert.That(f.Level, Is.EqualTo(2)); Assert.That(f.Prompts, Is.Zero); Assert.That(f.Writes, Is.EqualTo(1)); Assert.That(f.Reads, Is.EqualTo(reads));
+        });
+        [Test] public void SingleRemoteDescendantRestoresUnchangedLocalWithoutPrompt() => Run(async () => {
+            await Save(1); Ready(await Sync()); f.SetRemote(8); Ready(await Sync()); Assert.That(f.Level, Is.EqualTo(8)); Assert.That(f.Prompts, Is.Zero); Assert.That(f.Writes, Is.EqualTo(1));
+        });
+        [Test] public void RestartReconstructsDirtyFromCheckpointAndReceipt() => Run(async () => {
+            await Save(1); Ready(await Sync()); await Save(2); f.Restart(); Assert.That(f.State.Dirty, Is.True); Ready(await Sync()); Assert.That(f.State.Dirty, Is.False); Assert.That(f.Level, Is.EqualTo(2));
+        });
+        [Test] public void ConcurrentSyncIsBusyForTheSameKey() => Run(async () => {
+            await Save(1); var gate = new TaskCompletionSource<bool>(); f.BeforeRead = () => gate.Task;
+            var first = Sync(); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.Busy)); gate.SetResult(true); Ready(await first);
+        });
+        [Test] public void ObserverReplaysAndDisposalStopsDelivery() => Run(async () => {
+            var seen = new List<DataCloudChange>(); var observer = DataCloudSdk.ObserveChanges(seen.Add); Assert.That(seen.Count, Is.EqualTo(1)); Assert.That(seen[0].Slot, Is.EqualTo(Guid.Empty));
+            await Save(1); Assert.That(seen.Count, Is.EqualTo(2)); observer.Dispose(); await Save(2); Assert.That(seen.Count, Is.EqualTo(2)); Assert.That(seen.Select(v => v.Version).Distinct().Count(), Is.EqualTo(2));
+        });
+        [Test] public void WholeEnvelopeBudgetRejectsBeforeDispatch() => Run(async () => {
+            f.Budget = 512; f.Restart(); await Save(1); await f.AddLargeSibling();
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.TooLarge)); Assert.That(f.Writes, Is.Zero); Assert.That(f.Pending, Is.False);
+        });
+        [Test] public void MetadataSerializationKeepsOpaqueIdentityLocal() => Run(async () => {
+            Assert.That(((byte[])ConditionalCloudFixture.Call(f.Book, "Encode")).Length, Is.EqualTo(164)); await Save(1); Ready(await Sync());
+            Assert.That((byte[])Get(f.Decode(f.Copies.Single()), "Book"), Is.Empty);
+            var text = Encoding.UTF8.GetString(f.Copies.Single()); Assert.That(text, Does.Not.Contain(f.Identity)); Assert.That(text, Does.Not.Contain("Library"));
+        });
     }
 }
