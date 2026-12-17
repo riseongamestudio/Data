@@ -1,9 +1,9 @@
-# Lịch sử CI và tooling
+# CI and tooling history
 
-Dành cho người bảo trì repo; lịch sử package nằm trong từng thư mục package.
+For repository maintainers; package history is kept in each package directory.
 
 ## [Unreleased]
 
-### Sửa
+### Fixed
 
-- Workflow kiểm generator tự checkout Utils tools tại revision cố định và truyền đường dẫn cho entrypoint cùng các tiến trình con, để parity DLL và test chạy được từ checkout Data sạch. Người phát hành đưa commit Utils đã pin lên remote trước workflow Data.
+- The generator parity workflow checks out the pinned Utils tooling revision and passes its path to the entry point and child processes, so DLL parity and generator tests run from a clean Data checkout. Release developers must push the pinned Utils commit before pushing the Data workflow.
