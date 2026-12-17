@@ -23,7 +23,7 @@ Dev cài các dependency theo bảng; UPM resolve version trong package.json. De
 |---|---|---|---|
 | Unity | 6000.3 | Unity Hub | Chạy Editor và Player |
 | Odin Inspector | Bản hỗ trợ Unity 6000.3 | Asset Store, cài tay | Mở Settings và bật gate assembly `ODIN_INSPECTOR` |
-| `com.riseon.data` | 3.0.0 | UPM, registry RiseOn | Lưu snapshot, backup, import và metadata local |
+| `com.riseon.data` | 3.0.2 | UPM, registry RiseOn | Lưu snapshot, backup, import và metadata local |
 | `com.riseon.auth` | 3.0.0 | UPM, registry RiseOn | Dùng phiên Play Games hoặc Game Center |
 | `com.riseon.bootstrapper` | 4.0.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
 | `com.riseon.utils` | 6.1.0 | UPM, registry RiseOn | Dùng Settings controls, DeferredSave và CodeRename |
@@ -58,7 +58,7 @@ Dev tích hợp thêm registry và dependency sau vào manifest của project:
     }
   ],
   "dependencies": {
-    "com.riseon.data.cloud": "3.0.1"
+    "com.riseon.data.cloud": "3.0.2"
   }
 }
 ```
@@ -69,7 +69,7 @@ Dev dùng phiên bản registry theo entry sau; khi phát triển local, thay ve
 
 <!-- riseon:self-install -->
 ```json
-{ "dependencies": { "com.riseon.data.cloud": "3.0.1" } }
+{ "dependencies": { "com.riseon.data.cloud": "3.0.2" } }
 ```
 <!-- /riseon:self-install -->
 
