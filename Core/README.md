@@ -44,12 +44,12 @@ Registry users add `com.riseon` at `https://upm.riseongamestudio.com`, `com.annu
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames", "com.cysharp"] }
   ],
-  "dependencies": { "com.riseon.data": "5.0.0" }
+  "dependencies": { "com.riseon.data": "5.0.1" }
 }
 ```
 <!-- /riseon:self-install -->
 
-Git user added `https://github.com/riseongamestudio/Data.git?path=/Core` in Package Manager; dependencies still take the version from the registry as an example. Local developers add `"com.riseon.data": "5.0.0"` to manifest dependencies.
+Git user added `https://github.com/riseongamestudio/Data.git?path=/Core` in Package Manager; dependencies still take the version from the registry as an example. Local developers add `"com.riseon.data": "5.0.1"` to manifest dependencies.
 
 ## Tổng quan
 
@@ -144,4 +144,5 @@ Developers view **Debug commands** on the package's own settings page. Missing D
 The maintainer runs `tools/test-debug-module.py` at the root repo with Unity/Odin/HiddenDesk, `--package Core --debug with` and `--package Core --debug without` to check the presence/absence of real Debug. Add `--no-odin` in the new project to check the Requirements; Script checks Editor, Android/iOS and EditMode/PlayMode.
 
 Optional Debug commands support `[5.0.0,6.0.0)` (Debug 5). Missing Debug offers Install; unsupported versions show a warning and Install supported Debug. Commands stay inactive until called.
+
 
