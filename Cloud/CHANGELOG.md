@@ -4,6 +4,10 @@ Integrators see this section for API and package usage. Changes according to Kee
 
 ## [Unreleased]
 
+## [5.0.1] - 2026-12-17
+
+- Fix release metadata and publish the Unity 6000.7 migration after the frozen 5.0.0 tag validation attempt.
+
 - **Breaking:** Unity 6000.7.0f1 is now the minimum supported Editor version.
 
 ### Changed
@@ -86,3 +90,5 @@ Integrators see this section for API and package usage. Changes according to Kee
 
 - Devs need to place gameplay/scene activation after Data.Cloud in the boot plan because Bootstrapper currently does not have a public API to manually insert this barrier into every gameplay step.
 - iOS Dev adds Apple GameKit/Core on Mac and selects container in Apple Build Settings itself; Windows uses Google dependency and Editor simulation.
+
+

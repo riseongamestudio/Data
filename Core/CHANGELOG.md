@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [5.0.1] - 2026-12-17
+
+- Fix release metadata and publish the Unity 6000.7 migration after the frozen 5.0.0 tag validation attempt.
+
 - **Breaking:** Unity 6000.7.0f1 is now the minimum supported Editor version.
 
 ### Changed
@@ -106,3 +110,5 @@ For integration programmers and package maintainers.
 - The person transferring the old save needs to write the game's importer, keeping the legacy source and removing the old writer during game integration; pack does not fix the game itself.
 
 DataStore/Stage API users outside the package need to switch to public DataSdk/contract/key/result; API narrowing changes need to be major when releasing from a consumer version.
+
+
