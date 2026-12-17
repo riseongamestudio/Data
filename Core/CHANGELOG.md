@@ -1,4 +1,8 @@
 # Change log
+## [5.0.4] - 2026-12-18
+
+- Use Bootstrap 6.0.2 for the Unity 6.7 dependency closure.
+
 
 ## [5.0.3] - 2026-12-18
 

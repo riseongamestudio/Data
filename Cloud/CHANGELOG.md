@@ -1,4 +1,8 @@
 # Change log
+## [5.0.4] - 2026-12-18
+
+- Use Data 5.0.4, Auth 5.0.4 and Bootstrap 6.0.2 for the Unity 6.7 dependency closure.
+
 
 Integrators see this section for API and package usage. Changes according to Keep a Changelog.
 

@@ -25,7 +25,7 @@ Dev installs dependencies according to the table; UPM resolve version in package
 |---|---|---|---|
 | Unity | 6000.7.0f1 | Unity Hub | Run Editor and Player |
 | Odin Inspector | Unity 6000.7.0f1 support release | Asset Store, install manually | Open Settings and enable gate assembly `ODIN_INSPECTOR`  |
-| `com.riseon.bootstrap` | 6.0.1 | UPM, registry RiseOn | Register the initialization step and boot results |
+| `com.riseon.bootstrap` | 6.0.2 | UPM, registry RiseOn | Register the initialization step and boot results |
 |  `com.riseon.debug` , optional | >=5.0.0 <6.0.0 | UPM, install separately | Command/panel in Editor or DEBUG_TOOLS; not needed for main API |
 | `com.riseon.core` | 8.0.0 | UPM, registry RiseOn | Settings controls and DeferredSave |
 | `com.riseon.serialization` | 5.0.0 | UPM, registry RiseOn | Select the type and configuration to be serialized |
@@ -44,12 +44,12 @@ Registry users add `com.riseon` at `https://upm.riseongamestudio.com`, `com.annu
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames", "com.cysharp"] }
   ],
-  "dependencies": { "com.riseon.data": "5.0.3" }
+  "dependencies": { "com.riseon.data": "5.0.4" }
 }
 ```
 <!-- /riseon:self-install -->
 
-Git user added `https://github.com/riseongamestudio/Data.git?path=/Core` in Package Manager; dependencies still take the version from the registry as an example. Local developers add `"com.riseon.data": "5.0.3"` to manifest dependencies.
+Git user added `https://github.com/riseongamestudio/Data.git?path=/Core` in Package Manager; dependencies still take the version from the registry as an example. Local developers add `"com.riseon.data": "5.0.4"` to manifest dependencies.
 
 ## Overview
 
