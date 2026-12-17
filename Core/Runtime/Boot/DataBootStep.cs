@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
-using RiseOn.Bootstrapper;
+using RiseOn.Bootstrap;
 using UnityEngine;
 namespace RiseOn.Data {
     public sealed class DataBootStep : BootStep {
@@ -14,7 +14,10 @@ namespace RiseOn.Data {
             var result = await DataSdk.OpenAsync(token);
             if (result.Code is DataCode.Canceled) return BootResult.Canceled("Local Data boot canceled.");
             if (!result.IsSuccess) return BootResult.Failed(new BootFailure("RiseOn.Data", result.Code.ToString(), result.Phase.ToString(), "Local data could not be opened", result.ToString(), Array.Empty<BootAction>(), result.Slot.ToString("N"), result.Error));
-            return result.Code is DataCode.Recovered ? BootResult.Degraded("Local data recovered from its backup.", true) : BootResult.Succeeded("Local Data");
+            if (DataSdk.WaitingForCloud) return BootResult.Succeeded("Local inspection complete. Waiting for Auth and Data.Cloud.");
+            if (DataSdk.Active == null) return BootResult.Failed(new BootFailure("RiseOn.Data", "NotInitialized", "Boot",
+                "Data is unavailable", "No released save set.", Array.Empty<BootAction>()));
+            return result.Code is DataCode.Recovered ? BootResult.Degraded(result.Detail ?? "Local data recovered.", true) : BootResult.Succeeded("Local Data");
         }
     }
 }

@@ -1,4 +1,5 @@
-﻿using NUnit.Framework;
+﻿using RiseOn.Core.TestSupport;
+using NUnit.Framework;
 using UnityEngine;
 using RiseOn.Data.Cloud.Editor;
 namespace RiseOn.Data.Cloud.Tests {
@@ -12,7 +13,7 @@ namespace RiseOn.Data.Cloud.Tests {
                 Assert.That(CloudArtifacts.HasPending(settings), Is.False);
                 settings.keys[0].budget = 2048; settings.keys.Clear();
                 Assert.That(CloudArtifacts.HasPending(settings), Is.True);
-                CloudArtifacts.Discard(settings);
+                ActionTestUtility.Run(() => CloudArtifacts.Discard(settings));
                 Assert.That(CloudArtifacts.Authoring(settings), Is.EqualTo(applied));
                 Assert.That(CloudArtifacts.HasPending(settings), Is.False);
                 Assert.That(settings.keys.Count, Is.EqualTo(1));

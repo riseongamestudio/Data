@@ -1,5 +1,5 @@
-# Catalog và codec
+# Catalog and codecs
 
-Dành cho người tích hợp game: key có GUID bền; symbol chỉ là tên code. Apply sinh typed factory và preservation; runtime không tra type bằng reflection để đăng ký. Newtonsoft thực thi JSON serialization theo contract của nó; settings codec riêng không kế thừa JsonConvert.DefaultSettings của game.
+For game integrators: key with durable GUID; symbol is just a code name. Apply typed factory and preservation; The runtime does not look up the type using reflection to register. Newtonsoft implements JSON serialization according to its contract; Private codec settings do not inherit the game's JsonConvert.DefaultSettings.
 
-Dành cho chủ model: schema/migration/validation/importer thuộc game. Load decode lại từ bytes committed để không chia sẻ model mutable với cache. Migration không ghi file và không phát thưởng. Consumer slot attribute là đầu vào generator; Data không tham chiếu consumer.
+For model owners: schema/migration/validation/importer belongs to the game. Load decodes again from committed bytes so as not to share the mutable model with the cache. Migration does not write files and does not give rewards. Consumer slot attribute is generator input; Data does not reference consumers.

@@ -1,7 +1,7 @@
 # Local store
 
-Dành cho người bảo trì writer: chỉ promote thành công mới thay committed cache và phát payload event. Temp/backup nằm cùng filesystem với primary. Backup chỉ nhận primary đã qua envelope/decode/validate; recovery giữ backup tới khi primary sửa thành công. Không delete primary rồi move để mô phỏng replace.
+For writer maintainers: only successful promotion will replace the committed cache and broadcast the event payload. Temp/backup is located in the same filesystem as primary. Backup only accepts primary that has passed envelope/decode/validate; recovery keeps the backup until the primary is successfully repaired. Do not delete primary and then move to simulate replace.
 
-Dành cho người viết consumer: payload version và metadata version là token opaque. Metadata-only envelope vẫn có thể biểu diễn Missing. Store yêu cầu Unity main thread/SynchronizationContext; chỉ IO chạy worker, codec/importer/validation và callback chạy main thread. Một store có writer riêng từng slot; không mở hai store cùng thư mục. Guard so sánh bytes trước ghi phát hiện một số thay đổi bên ngoài, không thay thế quyền sở hữu writer.
+For consumer writers: payload version and metadata version are opaque tokens. Metadata-only envelope can still represent Missing. Store requires Unity main thread/SynchronizationContext; Only IO runs the worker, codec/importer/validation and callback runs the main thread. A store has a separate writer for each slot; Do not open two stores in the same folder. Guard compares bytes before writing to detect some external changes, not altering writer ownership.
 
-Dành cho người viết test: StoreFiles.Fault là điểm inject nội bộ cho phase đọc/ghi/verify/backup/promote/repair/marker. Test tạo thư mục fixture riêng và giữ evidence dưới Library. Power loss, directory fsync và crash của hệ điều hành cần kiểm riêng trên target.
+For test writers: StoreFiles.Fault is the internal injection point for the read/write/verify/backup/promote/repair/marker phase. Test creates its own fixture folder and keeps evidence under Library. Power loss, directory fsync and operating system crashes need to be checked separately on the target.

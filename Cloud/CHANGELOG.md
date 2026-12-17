@@ -1,77 +1,88 @@
-# Lịch sử thay đổi
+# Change log
 
-Người tích hợp xem mục này để biết API và cách dùng package. Thay đổi theo Keep a Changelog.
+Integrators see this section for API and package usage. Changes according to Keep a Changelog.
 
 ## [Unreleased]
 
+- **Breaking:** Unity 6000.7.0f1 is now the minimum supported Editor version.
+
+### Changed
+
+- Whole-save-set explicit SyncAsync can reopen conflict choice after Later/closing or a view error without reboot. Lifecycle work remains suppressed until successful reconciliation; retries retain fresh reads and all owner/local/candidate fences.
+
+- Migration for `com.riseon.data.cloud@5.0.0`: the package ID remains `com.riseon.data.cloud`. Use namespace `RiseOn.Data.Cloud` and `DataCloudSdk`. Update assembly references and singular RiseOn settings/resource paths together. No compatibility aliases are provided.
+
+
+- Advertise and enforce the stable GUID remove input, with settings controls submitting the same typed action.
+
 ## [3.0.1] - 2026-12-09
 
-- Dev dùng theme control chung của Utils cho toàn bộ control con trong view giả lập, kể cả thanh cuộn khi nội dung tràn.
+- The developer uses the Utils general control theme for all child controls in the simulated view, including the scroll bar when the content overflows.
 
 ## [3.0.0] - 2026-12-08
 
 
-### Thay đổi
+### Change
 
-- Dev cấu hình lịch boot theo profile của Bootstrapper 4.0.0; pack khai mặc định qua `CreateDefaults()` và giữ cấu hình nghiệp vụ riêng.
-- Consumer nhận lỗi rõ khi chờ trước kích hoạt hoặc khi profile tắt step; dependency RiseOn khớp các version đã kiểm trong sandbox local.
+- Dev configures boot schedule according to Bootstrapper 4.0.0 profile; pack declares by default via `CreateDefaults()` and keeps its own business configuration.
+- The consumer receives a clear error when waiting before activating or when the profile turns off the step; RiseOn dependency matches the versions checked in the local sandbox.
 
 ## [2.0.2] - 2026-12-08
 
-### Thay đổi
+### Change
 
-- Debug là module tùy chọn, bỏ dependency trực tiếp và tham chiếu Debug khỏi assembly lõi. Cài Debug major 3 để dùng lệnh/panel; trang settings luôn có trạng thái và Install, cảnh báo khi sai major. API chính và dữ liệu lưu giữ nguyên. Dùng Bootstrapper 3.1.0 và Data 2.0.3 đã kiểm cùng bản này.
+- Debug is an optional module, removing direct dependencies and Debug references from the core assembly. Install Debug major 3 to use command/panel; The settings page always has status and Install, warning when the major is wrong. Main API and data retention intact. Using Bootstrapper 3.1.0 and Data 2.0.3 tested with this version.
 
-- Dev tích hợp dùng Utils 6.0.0; compiler/scanner rename theo dõi tiến triển và hỗ trợ hủy theo contract của Utils.
+- Integrated dev using Utils 6.0.0; compiler/scanner rename tracks progress and supports cancellation according to Utils contracts.
 
 ## [2.0.1] - 2026-12-07
 
-### Thay đổi
+### Change
 
-- Người bảo trì dùng lowerCamelCase cho field implementation và fixture; dev giữ nguyên API public, key JSON cloud/bookkeeping và định dạng metadata.
+- Maintainers use lowerCamelCase for field implementation and fixture; dev keeps the public API, JSON cloud/bookkeeping key, and metadata format intact.
 
-- Dev tích hợp cài `com.riseon.utils` tối thiểu 5.1.3 theo bản registry đã served.
+- The integrated dev installs `com.riseon.utils` at least 5.1.3 according to the served registry version.
 
-- Dev tích hợp dùng các bản cùng đợt: `com.riseon.data` 2.0.1, `com.riseon.auth` 2.0.1.
+- Integrated dev uses the same batch versions: `com.riseon.data` 2.0.1, `com.riseon.auth` 2.0.1.
 
-- Dev tích hợp cài `com.riseon.bootstrapper` 3.0.1 theo bảng dependency trong README.
+- The integrated dev installs `com.riseon.bootstrapper` 3.0.1 according to the dependency table in README.
 
 ## [2.0.0] - 2026-12-06
 
-### Thay đổi
+### Change
 
-- Dev tích hợp dùng `DataCloudSdk.Boot` thay `new DataCloudBootStep()` vì constructor chỉ còn internal; dev dùng Data 2.0.0.
-- Dev chọn desktop/WebGL trong Editor vẫn nhận lỗi cấu hình conflict view/ordering và bindings; build Player unsupported bỏ qua native/common cloud validation để local Data tiếp tục chạy.
+- Integrated developers use `DataCloudSdk.Boot` instead of `new DataCloudBootStep()` because the constructor is only internal; dev uses Data 2.0.0.
+- Dev selecting desktop/WebGL in Editor still receives conflict view/ordering and bindings configuration error; build Player unsupported bypasses native/common cloud validation so local Data continues to run.
 
-- Dev tạo settings mới có mốc Discard ngay từ lúc tạo; dev mở asset chưa có mốc cần Apply một lần.
+- Dev creates new settings with a Discard mark right from the moment of creation; Dev opens an asset without a milestone and needs to Apply once.
 
-- Dev nâng cấp chuyển settings từ `Assets/RiseOn/DataCloud/Resources/` sang `Assets/RiseOn/Data.Cloud/Resources/`, chuyển generated files sang `Assets/RiseOn/Data.Cloud/Generated/`, giữ `.meta`, rồi Apply bindings; không giữ bản sao generated ở đường dẫn cũ. Thay đổi đường dẫn artifact yêu cầu major.
-- Dev tìm trang con tại **Project Settings > RiseOn > Data > Cloud**, dùng Discard cho sửa bindings chưa Apply và chọn Apply/Discard khi rời trang.
-- Dev kiểm desktop/WebGL nhận Unsupported và Boot NotApplicable có lý do; local data/thành tựu tiếp tục dùng được.
-- Dev boot Auth cancel/LocalOnly cùng zero binding nhận Degraded có nguồn hợp lệ; Boot hoàn tất. Dev dùng custom conflict view mặc định 32760 trong dải decision 30000–32767; validator báo cấu hình tự che. Dev xóa binding bằng icon X chung của Utils.
-- Dev Apply bindings nhận generated source có Odin gate, kể cả khi catalog không rỗng.
-- Dev mở Debug thấy caption bắt đầu bằng động từ; Debug cùng đợt nhóm theo displayName của package.
-- Dev cài các dependency đúng version trong package.json từ registry; dev cài Odin riêng trước khi dùng pack.
+- Upgraded dev moves settings from `Assets/RiseOn/DataCloud/Resources/` to `Assets/RiseOn/Data.Cloud/Resources/` , moves generated files to `Assets/RiseOn/Data.Cloud/Generated/` , keeps `.meta` , then Apply bindings; Do not keep generated copies at the old path. Changing the artifact path requires major.
+- Dev finds the subpage at **Project Settings > RiseOn > Data > Cloud**, uses Discard to edit bindings that have not been applied and select Apply/Discard when leaving the page.
+- Dev checks desktop/WebGL for Unsupported and Boot NotApplicable for a reason; Local data/achievements continue to be available.
+- Dev boot Auth cancel/LocalOnly with zero binding accepts Degraded with valid source; Booting completed. Dev uses default custom conflict view 32760 in decision range 30000–32767; validator reports self-covering configuration. Dev removes binding using Utils' common X icon.
+- Dev Apply bindings accept generated source with Odin gate, even if the catalog is not empty.
+- Dev opens Debug and sees captions starting with verbs; Debug in batches grouped by package displayName.
+- Dev installs the correct version of dependencies in package.json from the registry; dev install Odin separately before using the pack.
 
 ## [1.0.0] - 2026-12-05
 
-### Thêm
+### Added
 
-- Dev chọn key từ catalog Data và Apply binding typed với GUID bền, budget toàn envelope, debounce/maximum wait.
-- Game dùng DataCloudSdk.Boot sau Data/Auth, SyncAsync ở checkpoint an toàn và ObserveChanges có replay; local save tiếp tục qua DataSdk.
-- Người chơi chọn nguyên bản local/cloud trong native dialog Android/iOS, UI Toolkit simulation hoặc prefab UIDocument; Defer chặn key trong cả phiên.
-- Dev có metadata pending/receipt qua writer Data, lineage/preflight, stale import, owner/iCloud guard và outcome riêng khi mất ACK/receipt lỗi.
-- Dev có fixture Editor theo Auth simulation, Debug decoded candidates, analyzer RODC001 và bộ kiểm EditMode/PlayMode.
+- Dev selects key from Data catalog and Apply binding typed with durable GUID, full envelope budget, debounce/maximum wait.
+- The game uses DataCloudSdk.Boot after Data/Auth, SyncAsync at secure checkpoints and ObserveChanges with replay; local save continues via DataSdk.
+- Player chooses native/cloud in native Android/iOS dialog, UI Toolkit simulation or prefab UIDocument; Defer suppresses background work for the session; explicit safe Sync can retry the whole-set choice.
+- Dev has pending/receipt metadata via Data writer, lineage/preflight, stale import, owner/iCloud guard and separate outcome when ACK/receipt error is lost.
+- Dev has fixture Editor according to Auth simulation, Debug decoded candidates, analyzer RODC001 and EditMode/PlayMode checker.
 
-### Sửa
+### Fix
 
-- Người chơi tạo save sau khi reconcile slot trống giữ binding owner/iCloud qua offline và restart; đổi iCloud không gửi save cũ sang tài khoản mới.
-- Dev import package nhận metadata Unity hợp lệ và analyzer Cloud được nạp vào compiler.
-- Người chơi đổi iCloud khi read/write/chọn bản nhận kết quả kết thúc request; write đã dispatch giữ UnknownOutcome và pending, callback muộn không ACK.
-- Người chơi mất mạng iOS sau reconcile giữ dirty và tự đẩy khi reconnect; lỗi giữ domain/code vendor.
-- Dev phân biệt các key trên settings 300–360 px; tên dài thu gọn cùng hàng với budget và nút xóa.
+- The player creates a save after reconciling the empty slot keeping the binding owner/iCloud offline and restarting; iCloud change does not send old saves to new account.
+- The dev import package receives valid Unity metadata and the Cloud analyzer is loaded into the compiler.
+- The player changes iCloud when reading/writing/selecting the version to receive the end result of the request; write dispatched keeps UnknownOutcome and pending, late callback does not ACK.
+- The player loses their iOS network after reconciling, keeping dirty and pushing themselves when reconnecting; error keeping domain/code vendor.
+- Dev distinguishes keys on settings 300–360 px; The long name collapses in the same row as the budget and delete button.
 
 ### Integration
 
-- Dev cần đặt gameplay/scene activation sau Data.Cloud trong boot plan vì Bootstrapper hiện không có public API để tự chèn hàng rào này vào mọi gameplay step.
-- Dev iOS thêm Apple GameKit/Core trên Mac và chọn container trong chính Apple Build Settings; Windows dùng dependency Google và Editor simulation.
+- Devs need to place gameplay/scene activation after Data.Cloud in the boot plan because Bootstrapper currently does not have a public API to manually insert this barrier into every gameplay step.
+- iOS Dev adds Apple GameKit/Core on Mac and selects container in Apple Build Settings itself; Windows uses Google dependency and Editor simulation.

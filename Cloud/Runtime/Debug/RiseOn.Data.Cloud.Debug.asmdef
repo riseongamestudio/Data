@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "RiseOn.Data.Cloud.Debug",
   "rootNamespace": "RiseOn.Data.Cloud.Debug",
   "references": [
@@ -14,7 +14,7 @@
   "versionDefines": [
     {
       "name": "com.riseon.debug",
-      "expression": "[3.0.0,4.0.0)",
+      "expression": "[5.0.0,6.0.0)",
       "define": "DATA_CLOUD_SUPPORT_DEBUG"
     }
   ]

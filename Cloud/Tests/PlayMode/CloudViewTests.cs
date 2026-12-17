@@ -16,28 +16,21 @@ namespace RiseOn.Data.Cloud.Tests {
         }
     }
     public sealed class CloudViewTests {
-        [UnityTest] public IEnumerator PublicBootUploadsCommittedLocalInEditorSimulation() {
-            if (!Application.isEditor) Assert.Ignore("The file-backed Editor service fixture is explicit.");
-            var key = DataCatalog.Keys.Single(value => value.Id == new Guid("75d23cb8cc9843059089f25bbf3831a1"));
-            var dataBoot = DataSdk.Boot.ExecuteAsync(null, default); while (!dataBoot.IsCompleted) yield return null; Assert.That(dataBoot.Result.AllowsDependents, Is.True);
-            var authBoot = RiseOn.Auth.AuthSdk.Boot.ExecuteAsync(null, default); while (!authBoot.IsCompleted) yield return null; Assert.That(authBoot.Result.AllowsDependents, Is.True);
-            var cloudBoot = DataCloudSdk.Boot.ExecuteAsync(null, default); while (!cloudBoot.IsCompleted) yield return null; Assert.That(cloudBoot.Result.AllowsDependents, Is.True);
-            LocalVersion version = default; using var local = DataSdk.ObserveChanges(new[] { key }, value => version = value.Version);
-            DataCloudChange state = null; using var cloud = DataCloudSdk.ObserveChanges(value => { if (value.Slot == key.Id) state = value; });
-            var committed = DataSdk.ReadCommittedBytes(key, version);
-            var level = committed.Bytes == null ? 1 : (int)Newtonsoft.Json.Linq.JObject.Parse(System.Text.Encoding.UTF8.GetString(committed.Bytes))["Level"] + 1;
-            var imported = DataSdk.ImportAsync(key, 1, System.Text.Encoding.UTF8.GetBytes("{\"Level\":" + level + "}"), version, "Cloud.PlayProbe");
-            while (!imported.IsCompleted) yield return null; Assert.That(imported.Result.IsSuccess, Is.True);
-            var deadline = Time.realtimeSinceStartupAsDouble + 10;
-            while ((state == null || state.Dirty) && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
-            Assert.That(state, Is.Not.Null, "The cloud change observer did not report the committed slot.");
-            Assert.That(state.Dirty, Is.False, $"The upload receipt was not recorded: {state.Result}");
-            Assert.That(state.Result.Code, Is.EqualTo(DataCloudCode.AcceptedBySdk));
-            var flushed = DataSdk.FlushAsync(); while (!flushed.IsCompleted) yield return null; Assert.That(flushed.Result.IsSuccess, Is.True, flushed.Result.ToString());
-            DataCloudSdk.Shutdown();
-            dataBoot = DataSdk.Boot.ExecuteAsync(null, default); while (!dataBoot.IsCompleted) yield return null; Assert.That(dataBoot.Result.AllowsDependents, Is.True, dataBoot.Result.Failure?.Message ?? dataBoot.Result.Reason);
-            cloudBoot = DataCloudSdk.Boot.ExecuteAsync(null, default); while (!cloudBoot.IsCompleted) yield return null; Assert.That(cloudBoot.Result.AllowsDependents, Is.True);
-            Assert.That(DataCloudSdk.manager.State.Single(value => value.Slot == key.Id).Dirty, Is.False); DataCloudSdk.Shutdown();
+        private CloudViewDataFixture data;
+        [UnityTest] public IEnumerator PublicObservationAndSyncReportOneWholeSet() {
+            // Managed production-boot/recovery fixtures live in the isolated successor harness.
+            // This Unity fixture checks the public observation contract in the current session.
+            var values = new System.Collections.Generic.List<DataCloudChange>();
+            using var subscription = DataCloudSdk.ObserveChanges(values.Add);
+            Assert.That(values.Count, Is.EqualTo(1));
+            Assert.That(values[0].Slot, Is.EqualTo(Guid.Empty));
+            Assert.That(DataCloudSdk.State.Slot, Is.EqualTo(Guid.Empty));
+            var operation = DataCloudSdk.SyncAsync();
+            while (!operation.IsCompleted) yield return null;
+            Assert.That(operation.Result.Keys.Count, Is.EqualTo(1));
+            Assert.That(operation.Result.Keys[0].Slot, Is.EqualTo(Guid.Empty));
+            if (values[0].Result.Code == DataCloudCode.NotInitialized)
+                Assert.That(operation.Result.Keys[0].Code, Is.EqualTo(DataCloudCode.NotInitialized));
         }
         [UnityTest] public IEnumerator AuthCanceledWithZeroBindingsDegradesAndAllowsDependents() {
             if (!Application.isEditor) Assert.Ignore("Editor Auth cancellation fixture.");
@@ -51,15 +44,19 @@ namespace RiseOn.Data.Cloud.Tests {
                 scenario.SetValue(fixture, Enum.Parse(scenario.FieldType, "Canceled"));
                 typeof(RiseOn.Auth.AuthSdk).GetMethod("Shutdown", flags).Invoke(null, null);
                 settings.keys.Clear(); DataCloudCatalog.bindings.Clear();
+                this.data = new CloudViewDataFixture(new DataKey<CloudViewSnapshot>(new Guid("aadc0000-0000-0000-0000-0000000000a1"), "CloudView", 1));
+                var opening = this.data.OpenAsync(); while (!opening.IsCompleted) yield return null;
+                if (opening.IsFaulted) throw opening.Exception.GetBaseException();
                 var data = DataSdk.Boot.ExecuteAsync(null, default); while (!data.IsCompleted) yield return null;
                 Assert.That(data.Result.AllowsDependents, Is.True);
                 var auth = RiseOn.Auth.AuthSdk.Boot.ExecuteAsync(null, default); while (!auth.IsCompleted) yield return null;
-                Assert.That(auth.Result.Outcome, Is.EqualTo(RiseOn.Bootstrapper.BootOutcome.Degraded));
+                Assert.That(auth.Result.Outcome, Is.EqualTo(RiseOn.Bootstrap.BootOutcome.Degraded));
                 Assert.That(RiseOn.Auth.AuthSdk.State.Status, Is.EqualTo(RiseOn.Auth.AuthStatus.LocalOnly));
                 var cloud = DataCloudSdk.Boot.ExecuteAsync(null, default); while (!cloud.IsCompleted) yield return null;
-                Assert.That(cloud.Result.Outcome, Is.EqualTo(RiseOn.Bootstrapper.BootOutcome.Degraded));
+                Assert.That(cloud.Result.Outcome, Is.EqualTo(RiseOn.Bootstrap.BootOutcome.Degraded));
                 Assert.That(cloud.Result.AllowsDependents, Is.True);
-                Assert.That(cloud.Result.Source, Does.Contain("LocalOnly").And.Contain("No cloud bindings"));
+                Assert.That(cloud.Result.Source, Does.Contain("local-only"));
+                Assert.That(cloud.Result.Reason, Is.Null);
                 Assert.That(cloud.Result.Failure, Is.Null);
             } finally {
                 DataCloudSdk.Shutdown(); settings.keys.Clear(); settings.keys.AddRange(previousKeys);
@@ -70,6 +67,11 @@ namespace RiseOn.Data.Cloud.Tests {
         }
         [UnityTearDown] public IEnumerator Cleanup() {
             DataCloudSdk.Shutdown();
+            if (data != null) {
+                var closing = data.CloseAsync(); while (!closing.IsCompleted) yield return null;
+                if (closing.IsFaulted) throw closing.Exception.GetBaseException();
+                Assert.That(closing.IsCanceled, Is.False); data = null;
+            }
             if (Application.isEditor) {
                 // The dependency owns its overlay; stop its Editor fixture before Unity tears down panels.
                 var type = AppDomain.CurrentDomain.GetAssemblies().Single(value => value.GetName().Name is "RiseOn.Auth.Editor").GetType("RiseOn.Auth.Editor.AuthSimulation");
@@ -88,7 +90,7 @@ namespace RiseOn.Data.Cloud.Tests {
             using var cancellation = new CancellationTokenSource();
             try {
                 var pending = ConflictPresenter.ChooseAsync(settings, null, conflict, cancellation.Token); yield return null;
-                var view = UnityEngine.Object.FindObjectsByType<CloudDecisionTestView>(FindObjectsSortMode.None).Single(value => value.gameObject != template);
+                var view = UnityEngine.Object.FindObjectsByType<CloudDecisionTestView>().Single(value => value.gameObject != template);
                 Assert.That(view.Document.panelSettings.sortingOrder, Is.GreaterThan(cover.GetComponent<Canvas>().sortingOrder));
                 var button = view.Document.rootVisualElement.Q<Button>(); button.Focus(); yield return null;
                 using (var submit = NavigationSubmitEvent.GetPooled()) button.SendEvent(submit);

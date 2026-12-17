@@ -1,4 +1,5 @@
-﻿using NUnit.Framework;
+﻿using RiseOn.Core.TestSupport;
+using NUnit.Framework;
 using UnityEngine;
 using RiseOn.Data.Editor;
 namespace RiseOn.Data.Tests {
@@ -12,7 +13,7 @@ namespace RiseOn.Data.Tests {
                 Assert.That(DataArtifacts.HasPending(settings), Is.False);
                 settings.keys[0].symbol = "Edited"; settings.keys.Add(new DataSlotSettings());
                 Assert.That(DataArtifacts.HasPending(settings), Is.True);
-                DataArtifacts.Discard(settings);
+                ActionTestUtility.Run(() => DataArtifacts.Discard(settings));
                 Assert.That(DataArtifacts.Authoring(settings), Is.EqualTo(applied));
                 Assert.That(DataArtifacts.HasPending(settings), Is.False);
                 Assert.That(settings.keys.Count, Is.EqualTo(1));

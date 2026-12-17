@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Text.RegularExpressions;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using UnityEditor;
 using UnityEngine;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
@@ -9,30 +8,28 @@ using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 namespace RiseOn.Data.Editor {
     internal static class DebugModule {
         private const string Package = "com.riseon.debug";
-        private const string Version = "3.0.1";
+        private const string Version = "5.0.0";
         private static readonly PackAdapter debug = new("Debug", Package, "../Debug");
         private static readonly PackAdapters adapters = new(typeof(DataSettings), debug);
-        internal static bool Supports(string version) {
-            var match = Regex.Match(version ?? "", @"^(3)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$");
-            return match.Success && !(match.Groups[2].Value is "0" && match.Groups[3].Value is "0" && match.Groups[4].Success);
-        }
+        internal static bool Supports(string version) => PackageVersionRange.SupportsMajor(version, 5, 6);
         internal static void DrawIssues() {
             var info = PackageInfo.FindForPackageName(Package);
             if (info == null || Supports(info.version)) return;
-            EditorGUILayout.HelpBox("Data debug commands require com.riseon.debug >=3.0.0 <4.0.0; installed " + info.version + ".", MessageType.Warning);
+            EditorGUILayout.HelpBox("Data debug commands require com.riseon.debug >=5.0.0 <6.0.0; installed " + info.version + ".", MessageType.Warning);
             if (GUILayout.Button("Install supported Debug")) Install();
         }
         internal static void Draw() {
-            adapters.Load();
-            using var section = Section.Foldout("Data.Debug", "Debug commands", "Optional development commands; requires Debug major 3.", open: true);
-            if (!section.Open) return;
             var info = PackageInfo.FindForPackageName(Package);
-            if (info != null) {
+            if (info != null && !Supports(info.version)) return;
+            adapters.Load();
+            using var section = Section.Foldout("Data.Debug", "Debug commands", "Optional development commands; requires Debug major 5.", open: true);
+            if (!section.Open) return;
+            if (info != null && Supports(info.version)) {
                 EditorGUILayout.LabelField("Debug " + info.version + "; open its Data command group.", EditorStyles.wordWrappedLabel);
                 if (GUILayout.Button("Open Debug settings")) SettingsService.OpenProjectSettings("Project/RiseOn/Debug");
                 return;
             }
-            EditorGUILayout.HelpBox("Requires com.riseon.debug >=3.0.0 <4.0.0. Commands stay inactive until called. The module has no separate settings.", MessageType.Info);
+            EditorGUILayout.HelpBox("Requires com.riseon.debug >=5.0.0 <6.0.0. Commands stay inactive until called. The module has no separate settings.", MessageType.Info);
             var row = adapters.Missing(debug);
             bool local = PackageInfo.FindForAssembly(typeof(DataSettings).Assembly)?.source is UnityEditor.PackageManager.PackageSource.Local;
             var versions = row.Versions?.Where(value => Supports(value)).ToArray();
@@ -40,6 +37,6 @@ namespace RiseOn.Data.Editor {
             PackageRow.Draw(EditorGUILayout.GetControlRect(), local && row.Install != null ? row : new PackageRow("Debug", null, latest, () => Install(latest), null, versions: versions, installVersion: Install));
         }
         private static void Install() { Install(Version); }
-        private static void Install(string version) { PackageJobs.Change("Installing Debug", new[] { Package + "@" + version }, null); }
+        private static void Install(string version) { _ = IssueService.RunFromEditorAsync("core.pack.change", ActionInput.Serialize(new PackageChangeInput { add = new[] { Package + "@" + version } })); }
     }
 }

@@ -3,4 +3,6 @@
 [assembly: InternalsVisibleTo("RiseOn.Data.Editor")]
 [assembly: InternalsVisibleTo("RiseOn.Data.Tests")]
 [assembly: InternalsVisibleTo("RiseOn.Data.PlayTests")]
+[assembly: InternalsVisibleTo("RiseOn.Data.Cloud")]
+[assembly: InternalsVisibleTo("RiseOn.Data.Cloud.Tests")]
 [assembly: UnityEngine.Scripting.AlwaysLinkAssembly]

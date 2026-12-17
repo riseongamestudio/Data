@@ -1,10 +1,10 @@
-{
+﻿{
   "name": "RiseOn.Data.Cloud.GameKit.Editor",
   "references": [
     "RiseOn.Data.Cloud.Editor",
     "Apple.Core.Editor",
     "Apple.GameKit.Editor",
-    "RiseOn.Utils.Editor"
+    "RiseOn.Core.Editor"
   ],
   "includePlatforms": [
     "Editor"

@@ -1,9 +1,10 @@
 ﻿using System;
 using System.Linq;
+using System.IO;
 using System.Text;
 using NUnit.Framework;
 using RiseOn.Data.Editor;
-using RiseOn.Serializables;
+using RiseOn.Serialization;
 using UnityEngine;
 namespace RiseOn.Data.Tests {
     public sealed class NestedProgress { public Progress Child = new(); public System.Collections.Generic.Dictionary<string, Progress> Other = new(); public NestedProgress() { } }
@@ -20,7 +21,7 @@ namespace RiseOn.Data.Tests {
     public sealed class DataArtifactTests {
         [Test] public void BootHasNoPublicConstructor() { Assert.IsEmpty(typeof(DataBootStep).GetConstructors()); Assert.AreSame(DataSdk.Boot, DataSdk.Boot); }
         private DataSettings settings;
-        [SetUp] public void Setup() { settings = ScriptableObject.CreateInstance<DataSettings>(); settings.keys.Add(new DataSlotSettings { guid = "e15bb6fb8fda41bdb3cb375723491181", symbol = "Progress", model = new SerType(typeof(NestedProgress)) }); }
+        [SetUp] public void Setup() { settings = ScriptableObject.CreateInstance<DataSettings>(); DataTestFixture.ConfigureSecurity(settings); settings.keys.Add(new DataSlotSettings { guid = "e15bb6fb8fda41bdb3cb375723491181", symbol = "Progress", model = new SerType(typeof(NestedProgress)) }); }
         [TearDown] public void Teardown() { UnityEngine.Object.DestroyImmediate(settings); }
         [Test] public void GeneratorIsDeterministicAndPreservesNestedMembers() {
             var first = DataArtifacts.Generate(settings); var second = DataArtifacts.Generate(settings);
@@ -45,25 +46,52 @@ namespace RiseOn.Data.Tests {
         [TestCase("RiseOn\\Data\\old.json")]
         public void CatalogRejectsInvalidPrimaryAndBackupPaths(string path) {
             settings.keys[0].model = new SerType(typeof(Progress)); settings.keys[0].legacyImporter = new SerType(typeof(PathImporter));
+            var legacyRoot = Path.GetFullPath("Library/RiseOn/DataArtifactTests");
+            var storeRoot = Path.Combine(legacyRoot, "RiseOn", "Data");
+            var legacyKey = new DataKey<Progress>(Guid.ParseExact(settings.keys[0].guid, "N"), "Progress", 1, importer: new PathImporter());
             try {
                 PathImporter.primary = path; PathImporter.backup = "old.bak";
-                Assert.Throws<ArgumentException>(() => DataArtifacts.Generate(settings));
-                Assert.IsTrue(DataArtifacts.Issues(settings).Any(issue => issue.Blocking));
+                Assert.Throws<ArgumentException>(() => new DataStore(storeRoot, new[] { legacyKey }, legacyRoot));
+                RejectLegacyCatalog();
+                Assert.IsTrue(DataArtifacts.Issues(settings).Any(issue => issue.blocking));
                 Assert.Throws<UnityEditor.Build.BuildFailedException>(() => DataBuildGuard.Validate(settings));
                 PathImporter.primary = "old.json"; PathImporter.backup = path;
-                Assert.Throws<ArgumentException>(() => DataArtifacts.Generate(settings));
-                Assert.IsTrue(DataArtifacts.Issues(settings).Any(issue => issue.Blocking));
+                Assert.Throws<ArgumentException>(() => new DataStore(storeRoot, new[] { legacyKey }, legacyRoot));
+                RejectLegacyCatalog();
+                Assert.IsTrue(DataArtifacts.Issues(settings).Any(issue => issue.blocking));
                 Assert.Throws<UnityEditor.Build.BuildFailedException>(() => DataBuildGuard.Validate(settings));
             } finally { PathImporter.primary = "old.json"; PathImporter.backup = "old.bak"; }
         }
-        [Test] public void CatalogAllowsConcreteBaseGraphAndSafeLegacyPaths() {
+        [Test] public void CatalogAllowsConcreteBaseGraphAndRejectsSafeLegacyPaths() {
             settings.keys[0].model = new SerType(typeof(ConcreteGraph)); DataArtifacts.Generate(settings);
             settings.keys[0].model = new SerType(typeof(Progress)); settings.keys[0].legacyImporter = new SerType(typeof(PathImporter));
-            try { PathImporter.primary = "RiseOn/Database/old.json"; PathImporter.backup = "folder/old.bak"; DataArtifacts.Generate(settings); }
+            try {
+                PathImporter.primary = "RiseOn/Database/old.json"; PathImporter.backup = "folder/old.bak";
+                var legacyRoot = Path.GetFullPath("Library/RiseOn/DataArtifactTests");
+                var storeRoot = Path.Combine(legacyRoot, "RiseOn", "Data");
+                var legacyKey = new DataKey<Progress>(Guid.ParseExact(settings.keys[0].guid, "N"), "Progress", 1, importer: new PathImporter());
+                using var legacy = new DataStore(storeRoot, new[] { legacyKey }, legacyRoot);
+                RejectLegacyCatalog();
+                Assert.IsTrue(DataArtifacts.Issues(settings).Any(issue => issue.blocking));
+                Assert.Throws<UnityEditor.Build.BuildFailedException>(() => DataBuildGuard.Validate(settings));
+            }
             finally { PathImporter.primary = "old.json"; PathImporter.backup = "old.bak"; }
+        }
+        private void RejectLegacyCatalog() {
+            var error = Assert.Throws<InvalidOperationException>(() => DataArtifacts.Generate(settings));
+            StringAssert.Contains("Whole-save-set catalogs do not support legacy importers", error.Message);
         }
         [Test] public void CatalogRejectsObjectDictionaryKeys() {
             settings.keys[0].model = new SerType(typeof(UnsupportedDictionary));
+            Assert.Throws<InvalidOperationException>(() => DataArtifacts.Generate(settings));
+        }
+        [TestCase("__arglist")]
+        [TestCase("__makeref")]
+        [TestCase("__reftype")]
+        [TestCase("__refvalue")]
+        public void CompilerTokensBlockGeneration(string symbol) {
+            settings.keys[0].symbol = symbol;
+            Assert.IsFalse(DataArtifacts.ValidSymbol(symbol));
             Assert.Throws<InvalidOperationException>(() => DataArtifacts.Generate(settings));
         }
         [Test] public void InvalidSymbolsAreBlocked() { Assert.IsFalse(DataArtifacts.ValidSymbol("class")); Assert.IsFalse(DataArtifacts.ValidSymbol("12Progress")); Assert.IsTrue(DataArtifacts.ValidSymbol("Progress")); }

@@ -178,16 +178,30 @@ extern "C" void ROCCloudRun(int operation, const char *name, const char *argumen
                 [presenter presentViewController:dialog animated:YES completion:nil];
             }; show(); return;
         }
+        if ([method isEqualToString:@"identitySet"]) {
+            // ROCIdentity is a device-local UUID recognizing an opaque ubiquity token.
+            // It is useful for local switch fencing but is NOT a cross-device cloud principal.
+            // Do not put it in whole-save-set codec ownership or silently replace it by a player ID.
+            ROCFinish(request, nil, ROCError(@"A stable cross-device iCloud principal binding is not installed. Whole-save recovery is unsupported on this GameKit bridge."), @"Unsupported"); return;
+        }
         NSError *identityError; NSString *identity = ROCIdentity(&identityError);
         if (identity == nil) { ROCFinish(request, nil, identityError, @"Unavailable"); return; }
         if ([method isEqualToString:@"identity"]) { ROCFinish(request, identity, nil, nil); return; }
+        NSString *player = GKLocalPlayer.localPlayer.gamePlayerID;
+        BOOL wholeSet = [method isEqualToString:@"readSet"];
+        if (wholeSet && (!GKLocalPlayer.localPlayer.isAuthenticated || ![player isEqualToString:input[@"player"]] || ![identity isEqualToString:input[@"principal"]])) {
+            ROCFinish(request, nil, ROCError(@"Native player or iCloud identity changed before read."), @"OwnerMismatch"); return;
+        }
         NSUInteger generation = rocGeneration;
         ROCRead(input[@"filename"], ^(NSDictionary *remote, NSArray<GKSavedGame *> *games, NSError *error) { dispatch_async(dispatch_get_main_queue(), ^{
             if (rocRequests[@(operation)] != request) return;
             if (error) { ROCFinish(request, nil, error, ROCReadCode(error)); return; }
             NSError *checkError; NSString *after = ROCIdentity(&checkError);
             if (generation != rocGeneration || ![identity isEqualToString:after]) { ROCFinish(request, nil, checkError ?: ROCError(@"iCloud identity changed."), @"StaleContext"); return; }
-            if ([method isEqualToString:@"read"]) {
+            if (wholeSet && (!GKLocalPlayer.localPlayer.isAuthenticated || ![player isEqualToString:GKLocalPlayer.localPlayer.gamePlayerID])) {
+                ROCFinish(request, nil, ROCError(@"Native player changed during read."), @"OwnerMismatch"); return;
+            }
+            if ([method isEqualToString:@"read"] || wholeSet) {
                 NSString *json = [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:remote options:0 error:nil] encoding:NSUTF8StringEncoding]; ROCFinish(request, json, nil, nil); return;
             }
             if (![method isEqualToString:@"write"]) { ROCFinish(request, nil, ROCError(@"Unknown operation."), @"Configuration"); return; }

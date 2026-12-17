@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using AOT;
 using Newtonsoft.Json.Linq;
 namespace RiseOn.Data.Cloud {
-    internal sealed class AppleCloud : ICloudPlatform {
+    internal sealed class AppleCloud : ICloudPlatform, INativeSetPlatform {
         private delegate void NativeCallback(int operation, IntPtr result);
         private static readonly NativeCallback callback = Completed;
         private static readonly Dictionary<int, TaskCompletionSource<string>> pending = new();
@@ -20,6 +20,11 @@ namespace RiseOn.Data.Cloud {
         [DllImport("__Internal")] private static extern void ROCCloudCloseView();
         internal AppleCloud() { current = this; ROCCloudRun(0, "listen", "{}", callback); }
         public Task<string> IdentityAsync() { return Call("identity", new JObject()); }
+        // GameKit enumeration has no exposed network-freshness proof; empty is Unknown.
+        public bool CanConfirmAbsence => false;
+        public async Task<NativeSetIdentity> VerifyIdentityAsync() => NativeSetIdentity.Parse(await Call("identitySet", new JObject()));
+        public async Task<RemoteRead> ReadSetAsync(string filename, NativeSetIdentity expected) =>
+            NativeWire.Read(await Call("readSet", new JObject { ["filename"] = filename, ["player"] = expected.Player, ["principal"] = expected.Principal }));
         public async Task<RemoteRead> ReadAsync(string filename) { return NativeWire.Read(await Call("read", new JObject { ["filename"] = filename })); }
         public async Task WriteAsync(string filename, byte[] bytes, string expectedContext, string owner, string identity) { await Call("write", new JObject { ["filename"] = filename, ["data"] = Convert.ToBase64String(bytes), ["context"] = expectedContext, ["owner"] = owner, ["identity"] = identity }); }
         public async Task<DataCloudChoice> ChooseAsync(DataCloudConflict conflict) { return NativeWire.Choice(await Call("choose", JObject.Parse(NativeWire.Conflict(conflict)))); }

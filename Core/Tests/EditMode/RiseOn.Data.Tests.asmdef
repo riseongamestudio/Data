@@ -3,10 +3,10 @@
   "references": [
     "RiseOn.Data",
     "RiseOn.Data.Editor",
-    "RiseOn.Utils.Editor",
-    "RiseOn.Serializables",
-    "RiseOn.Bootstrapper",
-    "RiseOn.Utils.TestSupport"
+    "RiseOn.Core.Editor",
+    "RiseOn.Serialization",
+    "RiseOn.Bootstrap",
+    "RiseOn.Core.TestSupport"
   ],
   "includePlatforms": [
     "Editor"

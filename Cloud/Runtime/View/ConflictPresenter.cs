@@ -8,7 +8,7 @@ namespace RiseOn.Data.Cloud {
         internal static async Task<DataCloudChoice> ChooseAsync(DataCloudSettings settings, ICloudPlatform platform, DataCloudConflict conflict, CancellationToken token) {
             GameObject instance = null;
             try {
-                if (settings.conflictViewPrefab != null) {
+                if (settings != null && settings.conflictViewPrefab != null) {
                     instance = UnityEngine.Object.Instantiate(settings.conflictViewPrefab); UnityEngine.Object.DontDestroyOnLoad(instance);
                     IDataCloudConflictView view = null;
                     foreach (var component in instance.GetComponentsInChildren<MonoBehaviour>(true)) if (component is IDataCloudConflictView match) {
@@ -23,6 +23,7 @@ namespace RiseOn.Data.Cloud {
                     finally { UnityEngine.Object.Destroy(panel); }
                 }
                 if (Application.isEditor) return await (DataCloudSdk.editorView?.Invoke(conflict, token) ?? throw new InvalidOperationException("Editor conflict simulation is unavailable."));
+                if (platform == null) throw new InvalidOperationException("The conditional recovery binding has no conflict presentation provider or custom view.");
                 try { return await Wait(platform.ChooseAsync(conflict), null, token); }
                 finally { platform.CloseView(); }
             } finally { if (instance != null) UnityEngine.Object.Destroy(instance); }

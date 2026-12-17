@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using RiseOn.Bootstrapper;
+using RiseOn.Bootstrap;
 using UnityEngine;
 namespace RiseOn.Data.Cloud {
     [Serializable]
