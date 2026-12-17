@@ -2,22 +2,22 @@
 
 This package coordinates whole-save-set recovery and explicit conditional synchronization for `com.riseon.data`. The stock Android bridge provides read-only whole-set recovery; the stock iOS GameKit bridge reports `Unsupported` because it cannot supply a stable cross-device iCloud principal. Neither stock bridge provides atomic conditional writes, so production upload, first cloud creation and conflict resolution remain `Unsupported`. Gameplay continues to call `DataSdk.Load` , `SaveAsync` , `FlushAsync` to save locally.
 
-## Contents
+## Mục lục
 
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Overview](#overview)
+- [Requirements](#yêu-cầu)
+- [Installation](#cài-đặt)
+- [Overview](#tổng-quan)
 - [Conditional provider requirement](#conditional-provider-requirement)
-- [Quick start](#quick-start)
+- [Quick start](#hướng-dẫn-nhanh)
 - [Select save](#select-save)
 - [Results and limitations](#results-and-limitations)
 - [Testing and simulation](#testing-and-simulation)
-- [Components](#components)
-- [Change log](#change-log)
+- [Components](#thành-phần)
+- [Change log](#lịch-sử-thay-đổi)
 - [Startup profile](#startup-profile)
-- [License](#license)
+- [License](#giấy-phép)
 
-## Requirements
+## Yêu cầu
 
 Dev installs dependencies according to the table; UPM resolve version in package.json. Dev installs Odin separately before using the pack.
 
@@ -37,11 +37,11 @@ Dev installs dependencies according to the table; UPM resolve version in package
 | `com.apple.unityplugin.gamekit` | 4.1.0 | RiseOn Apple registry, opt-in on macOS for iOS | Call Game Center or saved-game container |
 | `com.apple.unityplugin.core` | 3.3.0 | Transitive dependency of GameKit 4.1.0 | Apple Build Settings and native libraries |
 
-Windows supports Editor simulation and Android without the Apple SDK. For iOS on macOS only, follow the [hosted Apple installation in Auth](https://github.com/riseongamestudio/Auth#installation), then configure entitlements and the container in Apple Build Settings. Add only the `com.apple.unityplugin` scope at `https://upm.riseongamestudio.com`; GameKit 4.1.0 resolves Core 3.3.0 transitively.
+Windows supports Editor simulation and Android without the Apple SDK. For iOS on macOS only, follow the [hosted Apple installation in Auth](https://github.com/riseongamestudio/Auth#cài-đặt), then configure entitlements and the container in Apple Build Settings. Add only the `com.apple.unityplugin` scope at `https://upm.riseongamestudio.com`; GameKit 4.1.0 resolves Core 3.3.0 transitively.
 
 Dev installs the dependencies in the table from the registry. Local checkout developers can override with `file:` in a separate test project.
 
-## Installation
+## Cài đặt
 
 Dev integrates the following registry and dependencies into the project manifest:
 
@@ -75,7 +75,7 @@ Dev uses the registry version according to the following entry; When developing 
 ```
 <!-- /riseon:self-install -->
 
-## Overview
+## Tổng quan
 
 The integration treats every Data catalog key as one whole save set. Conditional synchronization requires the provider capability described below. Core owns local commits and cloud receipts. Boot recovers before gameplay; a local Save commits on this device and never schedules an upload. Use an explicit safe Sync checkpoint for remote reconciliation.
 
@@ -85,7 +85,7 @@ The trusted package composition must supply an audited `IConditionalSetProvider`
 
 An attempt ID must remain bound to its account and exact payload. Replaying an applied attempt must not apply it again or manufacture a rejection proof. `PermanentlyRejectedAsync` may return true only for that exact tuple when it can never commit. SDK acceptance is not an acknowledgement: Core retains the pending receipt until independent authenticated readback or a valid permanent rejection. The in-memory Editor endpoint implements this protocol only within its process lifetime; it supplies no backend or cross-device evidence.
 
-## Quick start
+## Hướng dẫn nhanh
 
 1. Dev completes Data and Auth, opens **Project Settings > RiseOn > Data > Cloud**, creates settings.
 2. Configure the whole-save-set security and envelope budget in Data settings. **Keys** retains legacy generated bindings and per-key budgets; these do not filter the whole set. **Sync timing** explains explicit checkpoints. Legacy debounce/maximum-wait values remain editable for compatibility and existing validation, and do not schedule whole-set uploads. Apply bindings when legacy authoring validation requests it.
@@ -149,7 +149,7 @@ Dev allows Auth LocalOnly to still receive Data.Cloud `Degraded` with a source/r
 
 Dev opening an existing asset but without a Discard mark needs to Apply bindings once; The dev creates new settings with a Discard mark right from the moment of creation.
 
-## Components
+## Thành phần
 
 | Directory | Used by the maintainer |
 |---|---|
@@ -160,7 +160,7 @@ Dev opening an existing asset but without a Discard mark needs to Apply bindings
 | `Generator~`, `Analyzer` | Source, check semantics and DLL `RODC001` |
 | `Tests` | Race/dirty/receipt/owner, codec envelope, PlayMode UIDocument |
 
-## Change log
+## Lịch sử thay đổi
 
 Dev upgrade reads [CHANGELOG ](CHANGELOG.md) .
 
@@ -170,7 +170,7 @@ Dev configures on/off, blocking/background, predecessor, weight, text, error act
 
 Auto defaults to triggering a one-time boot from the first scene (unassigned scene uses Default). Dev wants to proactively turn off Auto and call `BootstrapSdk.Start(BootProfiles.Gameplay)` after Apply profile keys; The function returns the same `BootRun` when called back with the profile. Dev `await BootstrapSdk.Completed` to wait for the blocking step or call `WhenReady()` on the pack's corresponding BootStep to read the step results. Wait before activation or disabled step gives clear error; Other profiles after activation are rejected. Dev reads Snapshot/Report to see background steps.
 
-## License
+## Giấy phép
 
 Distributed Dev reads [MIT ](LICENSE.md) .
 

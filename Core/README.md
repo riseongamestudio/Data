@@ -2,22 +2,22 @@
 
 For Unity programmers: `com.riseon.data` saves local snapshots by typed key. The game has checkpoint times and data models.
 
-## Contents
+## Mục lục
 
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Overview](#overview)
-- [Quick start](#quick-start)
+- [Requirements](#yêu-cầu)
+- [Installation](#cài-đặt)
+- [Overview](#tổng-quan)
+- [Quick start](#hướng-dẫn-nhanh)
 - [Migration and legacy](#migration-and-legacy)
 - [Consumer](#consumer)
 - [Tools](#tools)
-- [Components](#components)
+- [Components](#thành-phần)
 - [Test](#test)
-- [Change log](#change-log)
+- [Change log](#lịch-sử-thay-đổi)
 - [Startup profile](#startup-profile)
-- [License](#license)
+- [License](#giấy-phép)
 
-## Requirements
+## Yêu cầu
 
 Dev installs dependencies according to the table; UPM resolve version in package.json. Dev installs Odin separately before using the pack.
 
@@ -33,7 +33,7 @@ Dev installs dependencies according to the table; UPM resolve version in package
 
 Dev installs the dependencies in the table from the registry. Local checkout developers can override with `file:` in a separate test project.
 
-## Installation
+## Cài đặt
 
 Registry users add `com.riseon` at `https://upm.riseongamestudio.com`, `com.annulusgames` and `com.cysharp` at `https://package.openupm.com`. Dev uses the versions served in the registry according to the manifest.
 
@@ -51,13 +51,13 @@ Registry users add `com.riseon` at `https://upm.riseongamestudio.com`, `com.annu
 
 Git user added `https://github.com/riseongamestudio/Data.git?path=/Core` in Package Manager; dependencies still take the version from the registry as an example. Local developers add `"com.riseon.data": "5.0.0"` to manifest dependencies.
 
-## Overview
+## Tổng quan
 
 Gameplay users only read/write locally via DataSdk. The game owns model, validation/migration, legacy importer and checkpoint schedule. Data owns envelope/backup/recovery, FIFO writer and committed snapshot. Consumer observes/imports/metadata using public API; Data does not know the sync service or owner.
 
 Integrators use DataSdk and public contracts/keys/results. Dev uses instance `DataSdk.Boot` ; constructor `DataBootStep` is for internal package only. DataBootStep's DataStore and Stage are internal; The pack's editor/tests are accessed using friend assembly. Tools outside the package need to be moved from constructor store to Boot/API DataSdk.
 
-## Quick start
+## Hướng dẫn nhanh
 
 The integrator opens **Project Settings > RiseOn > Data**, creates settings, adds a key with the name C#, a public concrete model with a parameterless public constructor, schema from 1 and contract/importer if necessary. Model uses regular JSON fields/properties; no need for attributes or partials. Validators block graphs that contain UnityEngine.Object, object/interface, or converters that are not yet supported. Dictionary uses key string. Snapshot must use the exact concrete type declared at root, member and collection element; codec rejects subtype with InvalidModel before enqueue, does not change file/version/checkpoint.
 
@@ -115,7 +115,7 @@ Game writers get RODA001 semantics when File/Stream/PlayerPrefs can bypass the s
 
 Dev uses **Discard unapplied catalog and preserve edits** to restore authoring to the time Apply or when creating settings; This operation keeps the source and Boot configuration. Devs use Preview/Refactor on the page before leaving if they want to edit the usages of the rename; The Apply/Discard box only applies the pack's catalog and artifacts. The developer who reopens the asset created before the snapshot needs to be applied once to get the Discard mark.
 
-## Components
+## Thành phần
 
 Source readers see [catalog/codec ](Runtime/Catalog/README.md) , [store ](Runtime/Store/README.md) , DataSdk, DataBootStep, Editor and Generator~.
 
@@ -123,7 +123,7 @@ Source readers see [catalog/codec ](Runtime/Catalog/README.md) , [store ](Runtim
 
 Developer runs EditMode `RiseOn.Data.Tests` , PlayMode `RiseOn.Data.PlayTests` ; Roslyn harness via `tools/test_generator.py --workdir <test-directory>` ; rename semantic/conditional branch via `tools/test_rename.py --workdir <test-directory>` . `tools/build_generator.py` regenerates the deterministic DLL using compiler Unity 6000.7.0f1, Roslyn 4.3.1, netstandard.library 2.0.3 in NuGet cache. `tools/acceptance~` is specifically for mobile/stripping testing projects, does not run in the game itself. The maintainer copies `ProgressSnapshot.cs` into Assets and `DataAcceptance.cs` into Assets/Editor of the test project, runs batchmode `-executeMethod DataAcceptance.SetupData -quit` , then opens scene `Assets/DataProbe.unity` to test the probe. Setup creates Bootstrap profile `DataAcceptance` , only turns on Data step and assigns scene probe; Do not set a schedule in settings Data. Probe waits for readiness from `MonoBehaviour.Start` , after Auto activation. In the Editor, the maintainer adds component `PlayerProbe` via the harness to run with nested JSON/save checks; The self-generated callback probe only runs in the Player. Log `DATA_PROBE_PASS` records platform, but stripping/constructor on IL2CPP must be checked with real IL2CPP Player.
 
-## Change log
+## Lịch sử thay đổi
 
 Upgraders see [CHANGELOG](CHANGELOG.md) for API and integration.
 
@@ -133,7 +133,7 @@ Dev configures on/off, blocking/background, predecessor, weight, text, error act
 
 Auto defaults to triggering a one-time boot from the first scene (unassigned scene uses Default). Dev wants to proactively turn off Auto and call `BootstrapSdk.Start(BootProfiles.Gameplay)` after Apply profile keys; The function returns the same `BootRun` when called back with the profile. Dev `await BootstrapSdk.Completed` to wait for the blocking step or call `WhenReady()` on the pack's corresponding BootStep to read the step results. Wait before activation or disabled step gives clear error; Other profiles after activation are rejected. Dev reads Snapshot/Report to see background steps.
 
-## License
+## Giấy phép
 
 Distributor see [MIT ](LICENSE.md) .
 
@@ -144,3 +144,4 @@ Developers view **Debug commands** on the package's own settings page. Missing D
 The maintainer runs `tools/test-debug-module.py` at the root repo with Unity/Odin/HiddenDesk, `--package Core --debug with` and `--package Core --debug without` to check the presence/absence of real Debug. Add `--no-odin` in the new project to check the Requirements; Script checks Editor, Android/iOS and EditMode/PlayMode.
 
 Optional Debug commands support `[5.0.0,6.0.0)` (Debug 5). Missing Debug offers Install; unsupported versions show a warning and Install supported Debug. Commands stay inactive until called.
+
