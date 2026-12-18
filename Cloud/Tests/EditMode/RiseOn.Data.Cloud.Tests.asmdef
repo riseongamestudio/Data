@@ -6,14 +6,14 @@
     "RiseOn.Data.Cloud.Editor",
     "RiseOn.Data",
     "RiseOn.Auth",
-    "RiseOn.Bootstrapper",
-    "RiseOn.Utils.Editor"
+    "RiseOn.Bootstrap",
+    "RiseOn.Core.Editor"
   ],
   "includePlatforms": [
     "Editor"
   ],
   "defineConstraints": [
-    "ODIN_INSPECTOR"
+    "ODIN_INSPECTOR_4"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"

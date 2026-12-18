@@ -3,18 +3,18 @@
   "rootNamespace": "RiseOn.Data.Editor",
   "references": [
     "RiseOn.Data",
-    "RiseOn.Bootstrapper",
-    "RiseOn.Utils",
-    "RiseOn.Utils.Editor",
-    "RiseOn.Serializables",
-    "RiseOn.Serializables.Editor"
+    "RiseOn.Bootstrap",
+    "RiseOn.Core",
+    "RiseOn.Core.Editor",
+    "RiseOn.Serialization",
+    "RiseOn.Serialization.Editor"
   ],
   "includePlatforms": [
     "Editor"
   ],
   "autoReferenced": true,
   "defineConstraints": [
-    "ODIN_INSPECTOR"
+    "ODIN_INSPECTOR_4"
   ],
   "noEngineReferences": false
 }

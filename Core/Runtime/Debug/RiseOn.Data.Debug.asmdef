@@ -8,6 +8,8 @@
   ],
   "defineConstraints": [
     "ODIN_INSPECTOR",
+    "ODIN_INSPECTOR_4",
+    "ODIN_INSPECTOR_4_0"
     "DATA_SUPPORT_DEBUG",
     "UNITY_EDITOR || DEBUG_TOOLS"
   ],

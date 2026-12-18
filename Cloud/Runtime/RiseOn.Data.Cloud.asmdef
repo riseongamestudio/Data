@@ -4,10 +4,10 @@
   "references": [
     "RiseOn.Data",
     "RiseOn.Auth",
-    "RiseOn.Bootstrapper"
+    "RiseOn.Bootstrap"
   ],
   "includePlatforms": [],
   "defineConstraints": [
-    "ODIN_INSPECTOR"
+    "ODIN_INSPECTOR_4"
   ]
 }

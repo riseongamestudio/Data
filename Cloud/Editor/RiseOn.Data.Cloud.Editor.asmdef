@@ -5,9 +5,9 @@
     "RiseOn.Data.Cloud",
     "RiseOn.Data",
     "RiseOn.Auth",
-    "RiseOn.Bootstrapper",
-    "RiseOn.Utils",
-    "RiseOn.Utils.Editor",
+    "RiseOn.Bootstrap",
+    "RiseOn.Core",
+    "RiseOn.Core.Editor",
     "Google.Play.Games",
     "Google.Play.Games.Editor"
   ],
@@ -15,6 +15,6 @@
     "Editor"
   ],
   "defineConstraints": [
-    "ODIN_INSPECTOR"
+    "ODIN_INSPECTOR_4"
   ]
 }
