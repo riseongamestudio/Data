@@ -71,7 +71,7 @@ Dev uses the registry version according to the following entry; When developing 
 
 <!-- riseon:self-install -->
 ```json
-{ "dependencies": { "com.riseon.data.cloud": "5.0.3" } }
+{ "dependencies": { "com.riseon.data.cloud": "5.0.10" } }
 ```
 <!-- /riseon:self-install -->
 
@@ -192,5 +192,3 @@ An admitted authoritative reader can reconcile an already account-owned local se
 Defaults newly created after verified authoritative absence retain that verified account in the local receipt. Native enumeration without an account-bound absence proof remains Unknown and cannot authorize this path. Existing guest data is never adopted on login. The internal initial `Bind` operation is not a public guest adoption or cross-account transfer API; no such policy is supplied here. The recovery/provider interfaces and registration are internal trusted composition seams, not a public custom-provider extension API.
 
 The managed regression harness proves client planning, real public Sync, codec and file-writer behavior using synthetic identities and a read-only in-memory transport. It does not prove native callbacks, vendor freshness, physical accounts, durable remote CAS or cross-device operation. The Editor WholeSetSimulation remains process-local and provides no production persistence guarantee.
-
-

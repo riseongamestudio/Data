@@ -1,5 +1,9 @@
 # Change log
 
+## [5.0.10] - 2026-12-18
+
+- Require Odin Inspector 4.1 and the corrected Unity 6.7 dependency closure.
+
 ## [5.0.5] - 2026-12-18
 
 - Publish the Odin Inspector 4 and Unity 6.7 dependency closure.
@@ -96,5 +100,3 @@ Integrators see this section for API and package usage. Changes according to Kee
 
 - Devs need to place gameplay/scene activation after Data.Cloud in the boot plan because Bootstrapper currently does not have a public API to manually insert this barrier into every gameplay step.
 - iOS Dev adds Apple GameKit/Core on Mac and selects container in Apple Build Settings itself; Windows uses Google dependency and Editor simulation.
-
-
