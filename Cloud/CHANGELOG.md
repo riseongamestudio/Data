@@ -1,8 +1,8 @@
-# Lịch sử thay đổi
+﻿# Lịch sử thay đổi
 
 Người tích hợp xem mục này để biết API và cách dùng package. Thay đổi theo Keep a Changelog.
 
-## [Unreleased]
+## [5.0.5] - 2026-12-19
 
 - Người chơi có thể đồng bộ thủ công lại sau khi chọn Để sau. Các lần đồng bộ nền vẫn chờ đến khi giải quyết xong xung đột.
 

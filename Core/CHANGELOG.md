@@ -1,8 +1,8 @@
-# Lịch sử thay đổi
+﻿# Lịch sử thay đổi
 
 Dành cho lập trình viên tích hợp và người bảo trì gói.
 
-## [Unreleased]
+## [5.0.5] - 2026-12-19
 
 ## [3.0.1] - 2026-12-09
 
