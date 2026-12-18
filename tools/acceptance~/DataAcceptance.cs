@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -85,7 +85,7 @@ public static class DataAcceptance {
             {
                 var variant = tools ? "Tester" : "Final";
                 var output = "Library/DataPlayerCompile/" + target + "/" + variant; Directory.CreateDirectory(output);
-                var defines = tools ? new[] { "ODIN_INSPECTOR", "DEBUG_TOOLS", "DEBUG_BUILD_TESTER", "DEBUG_REQUEST_ADAPTER" } : new[] { "ODIN_INSPECTOR" };
+                var defines = tools ? new[] { "ODIN_INSPECTOR_4", "DEBUG_TOOLS", "DEBUG_BUILD_TESTER", "DEBUG_REQUEST_ADAPTER" } : new[] { "ODIN_INSPECTOR_4" };
                 var result = PlayerBuildInterface.CompilePlayerScripts(new ScriptCompilationSettings { target = target, group = BuildPipeline.GetBuildTargetGroup(target), extraScriptingDefines = defines }, output);
                 if (result.assemblies == null || !result.assemblies.Any(x => Path.GetFileNameWithoutExtension(x) is "RiseOn.Data")) throw new Exception("Missing Data assembly for " + target);
                 File.WriteAllLines(Path.Combine(evidence, "compile-" + target + "-" + variant + ".txt"), result.assemblies);
@@ -109,7 +109,7 @@ public static class DataAcceptance {
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.iOS, ManagedStrippingLevel.High);
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "com.riseon.dataprobe");
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Where(x => x.enabled).Select(x => x.path).ToArray(), target = BuildTarget.iOS, locationPathName = Path.Combine(evidence, "IOS"), options = BuildOptions.None, extraScriptingDefines = new[] { "ODIN_INSPECTOR" } });
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Where(x => x.enabled).Select(x => x.path).ToArray(), target = BuildTarget.iOS, locationPathName = Path.Combine(evidence, "IOS"), options = BuildOptions.None, extraScriptingDefines = new[] { "ODIN_INSPECTOR_4" } });
             File.WriteAllText(Path.Combine(evidence, "ios-build.txt"), report.summary.result + " / " + report.summary.totalSize);
             EditorApplication.Exit(report.summary.result is BuildResult.Succeeded ? 0 : 1);
         } catch (Exception error) { UnityEngine.Debug.LogException(error); EditorApplication.Exit(1); }
