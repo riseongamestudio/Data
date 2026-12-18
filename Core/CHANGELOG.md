@@ -1,10 +1,5 @@
 # Changelog
 
-## [5.0.9] - 2026-12-19
-
-- Publish the corrected Unity 6.7 package with Odin Inspector 4.1.
-
-
 ## [5.0.8] - 2026-12-18
 
 - Publish the corrected Unity 6.7 package artifact.
@@ -102,7 +97,7 @@ For integration programmers and package maintainers.
 - Dev creates new settings with a Discard mark right from the moment of creation; Dev opens an asset without a milestone and needs to Apply once.
 
 - Dev uses the Apply button to write the catalog in the correct range, Discard to remove authoring that has not been applied, and the Apply/Discard box when leaving the page. The developer reverses the applied rename with a separate button that confirms and checks the source separately from the Undo asset.
-- Dev Apply catalog is not empty then quit Odin only get Requirements error; generated key is wrapped in `ODIN_INSPECTOR` .
+- Dev Apply catalog is not empty then quit Odin only get Requirements error; generated key is wrapped in `ODIN_INSPECTOR_4_1` .
 - Dev opens Debug and sees captions starting with verbs; Debug in batches grouped by package displayName.
 - Dev installs the correct version of dependencies in package.json from the registry; dev install Odin separately before using the pack.
 
