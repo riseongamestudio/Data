@@ -22,7 +22,7 @@ Dev cài các dependency theo bảng; UPM resolve version trong package.json. De
 | Package hoặc công cụ | Version tối thiểu | Cách có | Dev dùng cho |
 |---|---|---|---|
 | Unity | 6000.3 | Unity Hub | Chạy Editor và Player |
-| Odin Inspector | Bản hỗ trợ Unity 6000.3 | Asset Store, cài tay | Mở Settings và bật gate assembly `ODIN_INSPECTOR_4` |
+| Odin Inspector | Bản hỗ trợ Unity 6000.3 | Asset Store, cài tay | Mở Settings và bật gate assembly `ODIN_INSPECTOR_4_1` |
 | `com.riseon.data` | 3.0.0 | UPM, registry RiseOn | Lưu snapshot, backup, import và metadata local |
 | `com.riseon.auth` | 3.0.0 | UPM, registry RiseOn | Dùng phiên Play Games hoặc Game Center |
 | `com.riseon.bootstrap` | 4.0.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |

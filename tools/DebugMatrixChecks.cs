@@ -29,7 +29,7 @@ internal static class DebugMatrixChecks {
                 string output = "Library/DebugMatrix/" + target;
                 Directory.CreateDirectory(output);
                 // Compile the Tester symbol contract injected by DebugBuild.BuildPlayer, without a native build.
-                var compiled = PlayerBuildInterface.CompilePlayerScripts(new ScriptCompilationSettings { target = target, group = group, extraScriptingDefines = tools ? new[] { "ODIN_INSPECTOR_4", "DEBUG_BUILD_TESTER", "DEBUG_TOOLS", "DEBUG_REQUEST_ADAPTER" } : new[] { "ODIN_INSPECTOR_4" } }, output);
+                var compiled = PlayerBuildInterface.CompilePlayerScripts(new ScriptCompilationSettings { target = target, group = group, extraScriptingDefines = tools ? new[] { "ODIN_INSPECTOR_4_1", "DEBUG_BUILD_TESTER", "DEBUG_TOOLS", "DEBUG_REQUEST_ADAPTER" } : new[] { "ODIN_INSPECTOR_4_1" } }, output);
                 var files = compiled.assemblies?.ToArray() ?? Array.Empty<string>();
                 foreach (string file in files) if (!File.Exists(Path.Combine(output, Path.GetFileName(file)))) throw new IOException("Missing compiled assembly: " + file);
                 result.assemblies = files.Select(Path.GetFileNameWithoutExtension).ToArray();

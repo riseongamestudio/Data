@@ -61,7 +61,7 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 - Dev tạo settings mới có mốc Discard ngay từ lúc tạo; dev mở asset chưa có mốc cần Apply một lần.
 
 - Dev dùng nút Apply ghi catalog theo đúng phạm vi, Discard để bỏ authoring chưa Apply, và hộp Apply/Discard khi rời trang. Dev đảo rename đã Apply bằng nút riêng có xác nhận và kiểm source riêng với asset Undo.
-- Dev Apply catalog không rỗng rồi bỏ Odin chỉ nhận lỗi Requirements; generated key được bọc `ODIN_INSPECTOR_4`.
+- Dev Apply catalog không rỗng rồi bỏ Odin chỉ nhận lỗi Requirements; generated key được bọc `ODIN_INSPECTOR_4_1`.
 - Dev mở Debug thấy caption bắt đầu bằng động từ; Debug cùng đợt nhóm theo displayName của package.
 - Dev cài các dependency đúng version trong package.json từ registry; dev cài Odin riêng trước khi dùng pack.
 

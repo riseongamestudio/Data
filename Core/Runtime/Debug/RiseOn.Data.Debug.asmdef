@@ -7,9 +7,7 @@
     "RiseOn.Debug.Tools"
   ],
   "defineConstraints": [
-    "ODIN_INSPECTOR_4",
-    "ODIN_INSPECTOR_4",
-    "ODIN_INSPECTOR_4"
+    "ODIN_INSPECTOR_4_1",
     "DATA_SUPPORT_DEBUG",
     "UNITY_EDITOR || DEBUG_TOOLS"
   ],
