@@ -1,11 +1,11 @@
 # Changelog
 
-## [5.0.9] - 2026-12-19
+## [5.0.11] - 2026-12-19
 
 - Publish the corrected Unity 6.7 package with Odin Inspector 4.1.
 
 
-## [5.0.9] - 2026-12-19
+## [5.0.11] - 2026-12-19
 
 - Publish the corrected Unity 6.7 package artifact.
 
