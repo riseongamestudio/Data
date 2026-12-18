@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+﻿﻿using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("RiseOn.Data.Cloud.Debug")]
 [assembly: InternalsVisibleTo("RiseOn.Data.Cloud.Editor")]
 [assembly: UnityEngine.Scripting.AlwaysLinkAssembly]

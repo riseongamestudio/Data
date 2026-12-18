@@ -1,4 +1,4 @@
-﻿using System;
+﻿﻿using System;
 using System.Collections.Generic;
 namespace RiseOn.Data {
     public enum DataCode { Loaded, Missing, Recovered, Imported, CommittedLocal, Success, NotInitialized, InvalidKey, InvalidModel, UnsupportedSchema, MigrationFailed, Corrupt, RecoveryRequired, ReadFailed, WriteFailed, StaleLocal, StaleMetadata, ExternalChange, Canceled, Unsupported, UpgradeRequired }

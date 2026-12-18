@@ -1,4 +1,4 @@
-﻿using System;
+﻿﻿using System;
 namespace RiseOn.Data {
     /// <summary>Declares a consumer-owned slot for the Data generator without a game settings row.</summary>
     [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]

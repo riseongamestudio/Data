@@ -1,4 +1,4 @@
-﻿#if RISEON_DATA_FIRESTORE_OFFLINE_TESTS
+﻿﻿#if RISEON_DATA_FIRESTORE_OFFLINE_TESTS
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;

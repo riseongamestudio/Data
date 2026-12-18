@@ -1,4 +1,4 @@
-﻿using System;
+﻿﻿using System;
 using UnityEngine;
 namespace RiseOn.Data.Cloud {
     internal sealed class CloudHost : MonoBehaviour, IDisposable {

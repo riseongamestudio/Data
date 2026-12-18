@@ -1,4 +1,4 @@
-﻿using System;using System.IO;using System.Linq;using System.Text;using System.Reflection;using System.Collections.Concurrent;using System.Threading;using System.Threading.Tasks;using NUnit.Framework;using RiseOn.Auth;
+﻿﻿using System;using System.IO;using System.Linq;using System.Text;using System.Reflection;using System.Collections.Concurrent;using System.Threading;using System.Threading.Tasks;using NUnit.Framework;using RiseOn.Auth;
 namespace RiseOn.Data.Cloud.Tests {
  public partial class NativeAdmissionBootTests {
   public sealed class Progress { public int Level=1; }
