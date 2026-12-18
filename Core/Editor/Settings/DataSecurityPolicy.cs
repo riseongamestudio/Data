@@ -1,4 +1,4 @@
-﻿using System;
+﻿﻿using System;
 
 namespace RiseOn.Data.Editor {
     // Matches codec1513's minimum envelope budget. Never include material in errors.

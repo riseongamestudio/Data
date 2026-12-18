@@ -9,7 +9,7 @@
   "includePlatforms": [],
   "autoReferenced": true,
   "defineConstraints": [
-    "ODIN_INSPECTOR_4"
+    "ODIN_INSPECTOR_4_1"
   ],
   "noEngineReferences": false
 }
