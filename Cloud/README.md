@@ -71,7 +71,7 @@ Dev uses the registry version according to the following entry; When developing 
 
 <!-- riseon:self-install -->
 ```json
-{ "dependencies": { "com.riseon.data.cloud": "5.0.8" } }
+{ "dependencies": { "com.riseon.data.cloud": "5.0.9" } }
 ```
 <!-- /riseon:self-install -->
 
@@ -137,7 +137,7 @@ Dev opens Debug group **Data.Cloud**, section **Inspect cloud saves** to read di
 
 Dev uses `RODC001` to detect direct semantic calls to PGS Saved Games/GameKit Saved Games from the Data.Cloud reference assembly. Assembly of package/adapters/vendor is exempted by identity, game namespace is not exempted. Dev has his own reason for using local pragma `#pragma warning disable RODC001` with explanation; Self-written JNI/PInvoke still needs review because the C# analyzer does not know the native content.
 
-The maintenance developer uses [runner acceptance ](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/5.0.3/tools/cloud_acceptance.py) with [fixture ](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/5.0.3/tools/cloud-acceptance~/README.md) in a separate project to run EditMode/PlayMode, compile Player Android/iOS, and use a project lacking Odin to check Requirements. [Script analyzer ](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/5.0.3/tools/cloud_analyzer.py) uses compiler path explicit, Roslyn 4.3.1 and netstandard 2.0.3; `--check` compares DLL with source. Release developers still have to check IL2CPP, cloud accounts, two devices, quota and account/iCloud switch on the test environment; Editor does not verify delivery.
+The maintenance developer uses [runner acceptance ](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/5.0.9/tools/cloud_acceptance.py) with [fixture ](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/5.0.9/tools/cloud-acceptance~/README.md) in a separate project to run EditMode/PlayMode, compile Player Android/iOS, and use a project lacking Odin to check Requirements. [Script analyzer ](https://github.com/riseongamestudio/Data/blob/com.riseon.data.cloud/5.0.9/tools/cloud_analyzer.py) uses compiler path explicit, Roslyn 4.3.1 and netstandard 2.0.3; `--check` compares DLL with source. Release developers still have to check IL2CPP, cloud accounts, two devices, quota and account/iCloud switch on the test environment; Editor does not verify delivery.
 
 Source for native integration dev: [SnapshotsClient ](https://developers.google.com/android/reference/com/google/android/gms/games/SnapshotsClient) , [Google Saved Games ](https://developer.android.com/games/pgs/android/saved-games) , [Apple fetch Saved Games ](https://developer.apple.com/documentation/gamekit/gklocalplayer/fetchsavedgames(completionhandler:) ).
 
