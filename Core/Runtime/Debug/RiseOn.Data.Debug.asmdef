@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "RiseOn.Data.Debug",
   "rootNamespace": "RiseOn.Data.Debug",
   "references": [
@@ -7,7 +7,7 @@
     "RiseOn.Debug.Tools"
   ],
   "defineConstraints": [
-    "ODIN_INSPECTOR",
+    "ODIN_INSPECTOR_4",
     "DATA_SUPPORT_DEBUG",
     "UNITY_EDITOR || DEBUG_TOOLS"
   ],
