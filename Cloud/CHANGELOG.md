@@ -1,5 +1,9 @@
 # Change log
 
+## [5.0.5] - 2026-12-18
+
+- Publish the Odin Inspector 4 and Unity 6.7 dependency closure.
+
 Integrators see this section for API and package usage. Changes according to Keep a Changelog.
 
 ## [5.0.3] - 2026-12-18
