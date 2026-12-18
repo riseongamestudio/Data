@@ -3,7 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using RiseOn.Auth;
-using RiseOn.Bootstrapper;
+using RiseOn.Bootstrap;
 namespace RiseOn.Data.Cloud {
     public sealed class DataCloudBootStep : BootStep {
         internal DataCloudBootStep() { }

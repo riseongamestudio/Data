@@ -196,10 +196,43 @@ namespace RiseOn.Data.Cloud.Tests {
         [Test] public async Task CacheMissNeverCreatesRemote() {
             await Save(3); remote.missingConfirmed = false; Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.Unavailable)); Assert.That(remote.writes, Is.Zero); Assert.That(manager.State.Single().Dirty, Is.True);
         }
-        [Test] public async Task DivergenceDeferBlocksSyncReconnectAndLifecycleUntilBoot() {
+        [Test] public async Task DeferSuppressesAutomaticWorkButExplicitSyncRetriesWithoutRestart() {
             await Save(1); remote.copies.Add(Cloud(2)); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.ConflictPending));
-            choice = DataCloudChoice.KeepLocal; await Save(4); await Sync(); manager.Reconnect(); manager.Tick(); await manager.LifecycleAsync(); Assert.That(prompts, Is.EqualTo(1)); Assert.That(remote.writes, Is.Zero); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(4));
-            manager.Dispose(); manager = NewManager(); Assert.That((await Sync()).Succeeded, Is.True); Assert.That(prompts, Is.EqualTo(2)); Assert.That(remote.writes, Is.EqualTo(1));
+            choice = DataCloudChoice.KeepLocal; await Save(4); manager.Reconnect(); manager.Tick(); await manager.LifecycleAsync();
+            Assert.That(prompts, Is.EqualTo(1)); Assert.That(remote.writes, Is.Zero); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(4));
+            Assert.That((await Sync()).Succeeded, Is.True); Assert.That(prompts, Is.EqualTo(2)); Assert.That(remote.writes, Is.EqualTo(1));
+            Assert.That(manager.State.Single().ConflictPending, Is.False);
+        }
+        [Test] public async Task ExplicitRetryAfterDeferRefetchesNewCloudCopy() {
+            await Save(1); remote.copies.Add(Cloud(2)); Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.ConflictPending));
+            remote.copies.Clear(); remote.copies.Add(Cloud(9)); choice = DataCloudChoice.UseCloud(0);
+            Assert.That((await Sync()).Succeeded, Is.True); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(9));
+            Assert.That(prompts, Is.EqualTo(2)); Assert.That(remote.writes, Is.Zero);
+        }
+        [Test] public async Task ConcurrentExplicitRetryAfterDeferIsBusyAndHasOnlyOneChooser() {
+            await Save(1); remote.copies.Add(Cloud(2)); await Sync();
+            var entered = new TaskCompletionSource<bool>(); var waiter = new TaskCompletionSource<DataCloudChoice>();
+            choosing = value => { entered.SetResult(true); return waiter.Task; };
+            var retry = Sync(); await entered.Task;
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.Busy));
+            manager.Reconnect(); manager.Tick(); await manager.LifecycleAsync();
+            Assert.That(prompts, Is.EqualTo(2)); Assert.That(remote.writes, Is.Zero);
+            waiter.SetResult(DataCloudChoice.KeepLocal); Assert.That((await retry).Succeeded, Is.True); Assert.That(remote.writes, Is.EqualTo(1));
+        }
+        [Test] public async Task CanceledExplicitRetryRetainsDeferredAutomaticSuppression() {
+            await Save(1); remote.copies.Add(Cloud(2)); await Sync();
+            using var canceled = new CancellationTokenSource(); canceled.Cancel();
+            Assert.That((await Sync(canceled.Token)).Succeeded, Is.False);
+            manager.Reconnect(); manager.Tick(); await manager.LifecycleAsync();
+            Assert.That(prompts, Is.EqualTo(1)); Assert.That(remote.writes, Is.Zero); Assert.That(manager.State.Single().ConflictPending, Is.True);
+            choice = DataCloudChoice.KeepLocal; Assert.That((await Sync()).Succeeded, Is.True);
+        }
+        [Test] public async Task StaleRemoteOnExplicitRetryKeepsDeferredDataIsolated() {
+            await Save(1); remote.copies.Add(Cloud(2)); await Sync();
+            choosing = value => { remote.copies.Add(Cloud(3)); return Task.FromResult(DataCloudChoice.KeepLocal); };
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.StaleContext));
+            Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(1)); Assert.That(remote.writes, Is.Zero);
+            Assert.That(manager.State.Single().ConflictPending, Is.True);
         }
         [Test] public async Task KeepLocalPreservesSelectedBytesAndDiscardsAllBranchesExplicitly() {
             await Save(4); remote.copies.Add(Cloud(2)); remote.copies.Add(Cloud(3)); choice = DataCloudChoice.KeepLocal;
@@ -215,13 +248,17 @@ namespace RiseOn.Data.Cloud.Tests {
             choosing = value => { Assert.That(value.Cloud.Count, Is.EqualTo(1)); Assert.That(value.Cloud[0].Available, Is.False); Assert.That(value.Cloud[0].Issue, Is.Not.Empty); return Task.FromResult(DataCloudChoice.UseCloud(0)); };
             Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.InvalidCandidate)); Assert.That(remote.writes, Is.Zero); Assert.That(DataSdk.Load(key).Value.Level, Is.EqualTo(1));
         }
-        [Test] public async Task ViewFailureDefersKeyForSession() {
+        [Test] public async Task ViewFailureSuppressesAutomaticWorkAndExplicitRetryCanRecover() {
             await Save(1); remote.copies.Add(Cloud(2)); choosing = value => throw new InvalidOperationException("broken view");
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.ViewError)); await Sync(); Assert.That(prompts, Is.EqualTo(1)); Assert.That(remote.writes, Is.Zero);
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.ViewError));
+            manager.Reconnect(); manager.Tick(); await manager.LifecycleAsync(); Assert.That(prompts, Is.EqualTo(1)); Assert.That(remote.writes, Is.Zero);
+            choosing = null; choice = DataCloudChoice.KeepLocal; Assert.That((await Sync()).Succeeded, Is.True); Assert.That(prompts, Is.EqualTo(2));
         }
-        [Test] public async Task NativeViewFailureDefersKeyForSession() {
+        [Test] public async Task NativeViewFailureSuppressesAutomaticWorkAndExplicitRetryCanRecover() {
             await Save(1); remote.copies.Add(Cloud(2)); choosing = value => throw new CloudFault(DataCloudCode.ViewError, "Native dialog unavailable.");
-            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.ViewError)); await Sync(); Assert.That(prompts, Is.EqualTo(1)); Assert.That(remote.writes, Is.Zero);
+            Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.ViewError));
+            manager.Reconnect(); manager.Tick(); await manager.LifecycleAsync(); Assert.That(prompts, Is.EqualTo(1)); Assert.That(remote.writes, Is.Zero);
+            choosing = null; choice = DataCloudChoice.KeepLocal; Assert.That((await Sync()).Succeeded, Is.True); Assert.That(prompts, Is.EqualTo(2));
         }
         [Test] public async Task SaveDuringChoiceRejectsStaleImport() {
             await Save(1); remote.copies.Add(Cloud(2)); choosing = async value => { await Save(3); return DataCloudChoice.UseCloud(0); };

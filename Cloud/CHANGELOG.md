@@ -4,6 +4,8 @@ Người tích hợp xem mục này để biết API và cách dùng package. Th
 
 ## [Unreleased]
 
+- Người chơi có thể đồng bộ thủ công lại sau khi chọn Để sau. Các lần đồng bộ nền vẫn chờ đến khi giải quyết xong xung đột.
+
 ## [3.0.1] - 2026-12-09
 
 - Dev dùng theme control chung của Utils cho toàn bộ control con trong view giả lập, kể cả thanh cuộn khi nội dung tràn.
@@ -30,11 +32,11 @@ Người tích hợp xem mục này để biết API và cách dùng package. Th
 
 - Người bảo trì dùng lowerCamelCase cho field implementation và fixture; dev giữ nguyên API public, key JSON cloud/bookkeeping và định dạng metadata.
 
-- Dev tích hợp cài `com.riseon.utils` tối thiểu 5.1.3 theo bản registry đã served.
+- Dev tích hợp cài `com.riseon.core` tối thiểu 5.1.3 theo bản registry đã served.
 
 - Dev tích hợp dùng các bản cùng đợt: `com.riseon.data` 2.0.1, `com.riseon.auth` 2.0.1.
 
-- Dev tích hợp cài `com.riseon.bootstrapper` 3.0.1 theo bảng dependency trong README.
+- Dev tích hợp cài `com.riseon.bootstrap` 3.0.1 theo bảng dependency trong README.
 
 ## [2.0.0] - 2026-12-06
 

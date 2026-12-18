@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Reflection;
-using RiseOn.Bootstrapper;
+using RiseOn.Bootstrap;
 using UnityEditor;
 [InitializeOnLoad]
 internal static class CloudTestMarker {

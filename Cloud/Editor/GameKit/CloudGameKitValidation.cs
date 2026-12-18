@@ -1,6 +1,6 @@
 ﻿using System.Linq;
 using UnityEditor;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 namespace RiseOn.Data.Cloud.Editor {
     [InitializeOnLoad]
     internal static class CloudGameKitValidation {

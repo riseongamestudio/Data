@@ -93,8 +93,10 @@ namespace RiseOn.Data.Cloud {
             }
         }
         private async Task<DataCloudResult> Run(Slot slot, bool safeSync, CancellationToken token) {
-            if (slot.deferred) return Finish(slot, Result(slot, DataCloudCode.ConflictPending, DataCloudPhase.Choose));
             if (slot.busy) return Result(slot, DataCloudCode.Busy, DataCloudPhase.Read);
+            // Defer suppresses automatic work, not a new player-requested safe sync.
+            // Keep the latch until a fresh, guarded reconciliation succeeds.
+            if (slot.deferred && !safeSync) return Finish(slot, Result(slot, DataCloudCode.ConflictPending, DataCloudPhase.Choose));
             if (!safeSync && slot.safe) return Finish(slot, Result(slot, DataCloudCode.NeedsSafeSync, DataCloudPhase.Preflight));
             slot.busy = true; slot.dispatched = false; slot.scheduled = false;
             using var operation = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
@@ -315,7 +317,7 @@ namespace RiseOn.Data.Cloud {
             return Result(slot, slot.dispatched ? DataCloudCode.UnknownOutcome : error is OperationCanceledException ? DataCloudCode.Canceled : DataCloudCode.Configuration, phase, error.Message);
         }
         private void PublishFailure(Slot slot, Exception error, DataCloudPhase phase) { slot.safe = true; Publish(slot, Failure(slot, error, phase)); }
-        private DataCloudResult Finish(Slot slot, DataCloudResult result) { Publish(slot, result); return result; }
+        private DataCloudResult Finish(Slot slot, DataCloudResult result) { if (result.Succeeded) slot.deferred = false; Publish(slot, result); return result; }
         private void Publish(Slot slot, DataCloudResult result) {
             var dirty = slot.change?.Dirty ?? false;
             try { var local = Read(slot); dirty = CloudBook.Read(local).Dirty(local); }

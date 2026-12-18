@@ -54,10 +54,10 @@ namespace RiseOn.Data.Cloud.Tests {
                 var data = DataSdk.Boot.ExecuteAsync(null, default); while (!data.IsCompleted) yield return null;
                 Assert.That(data.Result.AllowsDependents, Is.True);
                 var auth = RiseOn.Auth.AuthSdk.Boot.ExecuteAsync(null, default); while (!auth.IsCompleted) yield return null;
-                Assert.That(auth.Result.Outcome, Is.EqualTo(RiseOn.Bootstrapper.BootOutcome.Degraded));
+                Assert.That(auth.Result.Outcome, Is.EqualTo(RiseOn.Bootstrap.BootOutcome.Degraded));
                 Assert.That(RiseOn.Auth.AuthSdk.State.Status, Is.EqualTo(RiseOn.Auth.AuthStatus.LocalOnly));
                 var cloud = DataCloudSdk.Boot.ExecuteAsync(null, default); while (!cloud.IsCompleted) yield return null;
-                Assert.That(cloud.Result.Outcome, Is.EqualTo(RiseOn.Bootstrapper.BootOutcome.Degraded));
+                Assert.That(cloud.Result.Outcome, Is.EqualTo(RiseOn.Bootstrap.BootOutcome.Degraded));
                 Assert.That(cloud.Result.AllowsDependents, Is.True);
                 Assert.That(cloud.Result.Source, Does.Contain("LocalOnly").And.Contain("No cloud bindings"));
                 Assert.That(cloud.Result.Failure, Is.Null);
