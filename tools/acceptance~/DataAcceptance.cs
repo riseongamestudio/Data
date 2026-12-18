@@ -30,25 +30,25 @@ public static class DataAcceptance {
             rowType.GetField("guid", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(row, "e15bb6fb8fda41bdb3cb375723491181");
             rowType.GetField("symbol", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(row, "Progress");
             var model = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("RiseOn.Data.Acceptance.ProgressSnapshot")).FirstOrDefault(x => x != null) ?? throw new Exception("Fixture model missing.");
-            rowType.GetField("model", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(row, new RiseOn.Serializables.SerType(model)); keys.Add(row);
+            rowType.GetField("model", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(row, new RiseOn.Serialization.SerType(model)); keys.Add(row);
             editor.GetType("RiseOn.Data.Editor.DataArtifacts").GetMethod("Apply", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new[] { settings });
-            var bootEditor = AppDomain.CurrentDomain.GetAssemblies().Single(x => x.GetName().Name is "RiseOn.Bootstrapper.Editor");
-            bootEditor.GetType("RiseOn.Bootstrapper.Editor.BootSettingsProvider").GetMethod("CreateAsset", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+            var bootEditor = AppDomain.CurrentDomain.GetAssemblies().Single(x => x.GetName().Name is "RiseOn.Bootstrap.Editor");
+            bootEditor.GetType("RiseOn.Bootstrap.Editor.BootSettingsProvider").GetMethod("CreateAsset", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
             var boot = AssetDatabase.LoadMainAssetAtPath("Assets/RiseOn/Bootstrapper/Resources/RiseOnBootstrapperSettings.asset");
-            var runtime = AppDomain.CurrentDomain.GetAssemblies().Single(x => x.GetName().Name is "RiseOn.Bootstrapper");
+            var runtime = AppDomain.CurrentDomain.GetAssemblies().Single(x => x.GetName().Name is "RiseOn.Bootstrap");
             const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
             const string profileId = "59ed03b736eb46c0bbc8c90260d20614";
-            var profileType = runtime.GetType("RiseOn.Bootstrapper.BootProfileSettings");
+            var profileType = runtime.GetType("RiseOn.Bootstrap.BootProfileSettings");
             var profiles = (System.Collections.IList)boot.GetType().GetField("profiles", fields).GetValue(boot);
             var profile = profiles.Cast<object>().SingleOrDefault(x => (string)profileType.GetField("id", fields).GetValue(x) == profileId);
             if (profile == null) { profile = Activator.CreateInstance(profileType, true); profiles.Add(profile); }
             profileType.GetField("id", fields).SetValue(profile, profileId); profileType.GetField("name", fields).SetValue(profile, "DataAcceptance");
             var steps = (System.Collections.IList)profileType.GetField("steps", fields).GetValue(profile); steps.Clear();
-            var stepType = runtime.GetType("RiseOn.Bootstrapper.BootProfileStep");
-            var registrations = (System.Collections.IDictionary)runtime.GetType("RiseOn.Bootstrapper.BootCatalog").GetField("editor", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            var stepType = runtime.GetType("RiseOn.Bootstrap.BootProfileStep");
+            var registrations = (System.Collections.IDictionary)runtime.GetType("RiseOn.Bootstrap.BootCatalog").GetField("editor", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             var dataRegistered = false;
             foreach (System.Collections.DictionaryEntry entry in registrations) {
-                var factory = (Func<RiseOn.Bootstrapper.BootStep>)entry.Value.GetType().GetField("factory", fields).GetValue(entry.Value);
+                var factory = (Func<RiseOn.Bootstrap.BootStep>)entry.Value.GetType().GetField("factory", fields).GetValue(entry.Value);
                 var step = factory(); var schedule = step.CreateDefaults();
                 schedule.Enabled = ReferenceEquals(step, DataSdk.Boot); schedule.Background = false; dataRegistered |= schedule.Enabled;
                 var item = Activator.CreateInstance(stepType, true);
@@ -58,12 +58,12 @@ public static class DataAcceptance {
             boot.GetType().GetField("autoStart", fields).SetValue(boot, true);
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); EditorSceneManager.SaveScene(scene, "Assets/DataProbe.unity");
             var bindings = (System.Collections.IList)boot.GetType().GetField("scenes", fields).GetValue(boot);
-            var sceneType = runtime.GetType("RiseOn.Bootstrapper.BootSceneProfile"); var sceneGuid = AssetDatabase.AssetPathToGUID("Assets/DataProbe.unity");
+            var sceneType = runtime.GetType("RiseOn.Bootstrap.BootSceneProfile"); var sceneGuid = AssetDatabase.AssetPathToGUID("Assets/DataProbe.unity");
             var binding = bindings.Cast<object>().SingleOrDefault(x => (string)sceneType.GetField("sceneGuid", fields).GetValue(x) == sceneGuid);
             if (binding == null) { binding = Activator.CreateInstance(sceneType, true); bindings.Add(binding); }
             sceneType.GetField("sceneGuid", fields).SetValue(binding, sceneGuid); sceneType.GetField("profile", fields).SetValue(binding, profileId);
             EditorUtility.SetDirty(boot);
-            bootEditor.GetType("RiseOn.Bootstrapper.Editor.BootProfilesFile").GetMethod("Apply", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { null });
+            bootEditor.GetType("RiseOn.Bootstrap.Editor.BootProfilesFile").GetMethod("Apply", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { null });
             AssetDatabase.SaveAssets();
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/DataProbe.unity", true) }.Concat(EditorBuildSettings.scenes.Where(x => x.path is not "Assets/DataProbe.unity")).ToArray();
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.riseon.dataprobe");
@@ -85,7 +85,7 @@ public static class DataAcceptance {
             {
                 var variant = tools ? "Tester" : "Final";
                 var output = "Library/DataPlayerCompile/" + target + "/" + variant; Directory.CreateDirectory(output);
-                var defines = tools ? new[] { "ODIN_INSPECTOR", "DEBUG_TOOLS", "DEBUG_BUILD_TESTER", "DEBUG_REQUEST_ADAPTER" } : new[] { "ODIN_INSPECTOR" };
+                var defines = tools ? new[] { "ODIN_INSPECTOR_4", "DEBUG_TOOLS", "DEBUG_BUILD_TESTER", "DEBUG_REQUEST_ADAPTER" } : new[] { "ODIN_INSPECTOR_4" };
                 var result = PlayerBuildInterface.CompilePlayerScripts(new ScriptCompilationSettings { target = target, group = BuildPipeline.GetBuildTargetGroup(target), extraScriptingDefines = defines }, output);
                 if (result.assemblies == null || !result.assemblies.Any(x => Path.GetFileNameWithoutExtension(x) is "RiseOn.Data")) throw new Exception("Missing Data assembly for " + target);
                 File.WriteAllLines(Path.Combine(evidence, "compile-" + target + "-" + variant + ".txt"), result.assemblies);
@@ -109,7 +109,7 @@ public static class DataAcceptance {
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.iOS, ManagedStrippingLevel.High);
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "com.riseon.dataprobe");
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Where(x => x.enabled).Select(x => x.path).ToArray(), target = BuildTarget.iOS, locationPathName = Path.Combine(evidence, "IOS"), options = BuildOptions.None, extraScriptingDefines = new[] { "ODIN_INSPECTOR" } });
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Where(x => x.enabled).Select(x => x.path).ToArray(), target = BuildTarget.iOS, locationPathName = Path.Combine(evidence, "IOS"), options = BuildOptions.None, extraScriptingDefines = new[] { "ODIN_INSPECTOR_4" } });
             File.WriteAllText(Path.Combine(evidence, "ios-build.txt"), report.summary.result + " / " + report.summary.totalSize);
             EditorApplication.Exit(report.summary.result is BuildResult.Succeeded ? 0 : 1);
         } catch (Exception error) { UnityEngine.Debug.LogException(error); EditorApplication.Exit(1); }
@@ -140,7 +140,7 @@ public static class DataAcceptance {
             var from = reverse ? "RenamedProgress" : "Progress"; var to = reverse ? "Progress" : "RenamedProgress";
             if (!reverse) { File.WriteAllBytes(Path.Combine(evidence, "rename-original.bin"), File.ReadAllBytes("Assets/ProgressSnapshot.cs")); rowType.GetField("symbol", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(row, to); }
             if (reverse) rowType.GetField("symbol", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(row, "UnappliedDraft");
-            var rename = AppDomain.CurrentDomain.GetAssemblies().Single(x => x.GetName().Name is "RiseOn.Utils.Editor").GetType("RiseOn.Utils.Editor.CodeRename");
+            var rename = AppDomain.CurrentDomain.GetAssemblies().Single(x => x.GetName().Name is "RiseOn.Core.Editor").GetType("RiseOn.Core.Editor.CodeRename");
             var plan = rename.GetMethod("Preview", BindingFlags.Static | BindingFlags.Public).Invoke(null, new object[] { keyType, new[] { (from, to) } });
             var paths = (System.Collections.Generic.IReadOnlyList<string>)plan.GetType().GetProperty("Paths", BindingFlags.Instance | BindingFlags.Public).GetValue(plan);
             if (!paths.Any(path => path.EndsWith("ProgressSnapshot.cs"))) throw new Exception("Typed usage was absent from rename preview.");

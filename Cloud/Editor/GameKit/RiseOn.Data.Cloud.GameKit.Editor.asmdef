@@ -10,9 +10,9 @@
     "Editor"
   ],
   "defineConstraints": [
-    "ODIN_INSPECTOR",
     "ODIN_INSPECTOR_4",
-    "ODIN_INSPECTOR_4_0"
+    "ODIN_INSPECTOR_4",
+    "ODIN_INSPECTOR_4"
     "DATACLOUD_SUPPORT_GAMEKIT",
     "DATACLOUD_SUPPORT_APPLE_CORE",
     "UNITY_EDITOR_OSX",

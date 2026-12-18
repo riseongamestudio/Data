@@ -29,7 +29,7 @@ internal static class DebugMatrixChecks {
                 string output = "Library/DebugMatrix/" + target;
                 Directory.CreateDirectory(output);
                 // Compile the Tester symbol contract injected by DebugBuild.BuildPlayer, without a native build.
-                var compiled = PlayerBuildInterface.CompilePlayerScripts(new ScriptCompilationSettings { target = target, group = group, extraScriptingDefines = tools ? new[] { "ODIN_INSPECTOR", "DEBUG_BUILD_TESTER", "DEBUG_TOOLS", "DEBUG_REQUEST_ADAPTER" } : new[] { "ODIN_INSPECTOR" } }, output);
+                var compiled = PlayerBuildInterface.CompilePlayerScripts(new ScriptCompilationSettings { target = target, group = group, extraScriptingDefines = tools ? new[] { "ODIN_INSPECTOR_4", "DEBUG_BUILD_TESTER", "DEBUG_TOOLS", "DEBUG_REQUEST_ADAPTER" } : new[] { "ODIN_INSPECTOR_4" } }, output);
                 var files = compiled.assemblies?.ToArray() ?? Array.Empty<string>();
                 foreach (string file in files) if (!File.Exists(Path.Combine(output, Path.GetFileName(file)))) throw new IOException("Missing compiled assembly: " + file);
                 result.assemblies = files.Select(Path.GetFileNameWithoutExtension).ToArray();
@@ -73,13 +73,13 @@ internal static class DebugMatrixChecks {
     public static void PrepareFixture() {
         try {
             // Auth 3 has no authoring settings asset; its provider only displays setup and simulation controls.
-            foreach (string provider in new[] { "RiseOn.Data.Editor.DataSettingsProvider", "RiseOn.Achievement.Editor.AchievementSettingsProvider", "RiseOn.Bootstrapper.Editor.BootSettingsProvider", "RiseOn.Data.Cloud.Editor.CloudSettingsProvider", "RiseOn.Achievement.Cloud.Editor.CloudSettingsProvider" }) {
+            foreach (string provider in new[] { "RiseOn.Data.Editor.DataSettingsProvider", "RiseOn.Achievement.Editor.AchievementSettingsProvider", "RiseOn.Bootstrap.Editor.BootSettingsProvider", "RiseOn.Data.Cloud.Editor.CloudSettingsProvider", "RiseOn.Achievement.Cloud.Editor.CloudSettingsProvider" }) {
                 if (Find(provider) != null) Call(provider, "CreateAsset");
             }
             var data = (UnityEngine.Object)Current("RiseOn.Data.DataSettings");
             JsonUtility.FromJsonOverwrite("{\"keys\":[{\"guid\":\"75d23cb8cc9843059089f25bbf3831a1\",\"symbol\":\"MatrixProgress\",\"schema\":1}]}", data);
             var row = ((System.Collections.IList)data.GetType().GetField("keys", All).GetValue(data))[0];
-            row.GetType().GetField("model", All).SetValue(row, Activator.CreateInstance(Find("RiseOn.Serializables.SerType"), typeof(DebugMatrixProgress)));
+            row.GetType().GetField("model", All).SetValue(row, Activator.CreateInstance(Find("RiseOn.Serialization.SerType"), typeof(DebugMatrixProgress)));
             Call("RiseOn.Data.Editor.DataArtifacts", "Apply", data);
             if (Find("RiseOn.Achievement.AchievementSettings") != null) {
                 var achievement = (UnityEngine.Object)Current("RiseOn.Achievement.AchievementSettings");

@@ -46,9 +46,9 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 
 - Dev Preview/Refactor/Undo rename dùng một lượt phân tích symbol cho Editor, Player và nhánh điều kiện; runner bỏ khởi tạo metadata ở assembly không có source ứng viên, giữ kiểm snapshot trước khi ghi. Người bảo trì dùng lowerCamelCase cho field nội bộ, giữ nguyên định dạng envelope và API công khai.
 
-- Dev tích hợp cài `com.riseon.utils` tối thiểu 5.1.3 để rename trong settings (Preview/Refactor/Undo qua CodeRename) chạy tiến trình phân tích bằng GC workstation, không vượt giới hạn 60 giây ở lần chạy đầu.
+- Dev tích hợp cài `com.riseon.core` tối thiểu 5.1.3 để rename trong settings (Preview/Refactor/Undo qua CodeRename) chạy tiến trình phân tích bằng GC workstation, không vượt giới hạn 60 giây ở lần chạy đầu.
 
-- Dev tích hợp cài `com.riseon.bootstrapper` 3.0.1, `com.riseon.serializables` 3.0.0 theo bảng dependency trong README.
+- Dev tích hợp cài `com.riseon.bootstrap` 3.0.1, `com.riseon.serialization` 3.0.0 theo bảng dependency trong README.
 - Dev cấu hình catalog bằng serialization Unity; dev lưu snapshot Data dùng model JSON concrete theo contract Data và không gắn converter SerRef/EnumMap.
 
 ## [2.0.0] - 2026-12-06
@@ -61,7 +61,7 @@ Dành cho lập trình viên tích hợp và người bảo trì gói.
 - Dev tạo settings mới có mốc Discard ngay từ lúc tạo; dev mở asset chưa có mốc cần Apply một lần.
 
 - Dev dùng nút Apply ghi catalog theo đúng phạm vi, Discard để bỏ authoring chưa Apply, và hộp Apply/Discard khi rời trang. Dev đảo rename đã Apply bằng nút riêng có xác nhận và kiểm source riêng với asset Undo.
-- Dev Apply catalog không rỗng rồi bỏ Odin chỉ nhận lỗi Requirements; generated key được bọc `ODIN_INSPECTOR`.
+- Dev Apply catalog không rỗng rồi bỏ Odin chỉ nhận lỗi Requirements; generated key được bọc `ODIN_INSPECTOR_4`.
 - Dev mở Debug thấy caption bắt đầu bằng động từ; Debug cùng đợt nhóm theo displayName của package.
 - Dev cài các dependency đúng version trong package.json từ registry; dev cài Odin riêng trước khi dùng pack.
 

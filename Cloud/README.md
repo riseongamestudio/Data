@@ -22,11 +22,11 @@ Dev cài các dependency theo bảng; UPM resolve version trong package.json. De
 | Package hoặc công cụ | Version tối thiểu | Cách có | Dev dùng cho |
 |---|---|---|---|
 | Unity | 6000.3 | Unity Hub | Chạy Editor và Player |
-| Odin Inspector | Bản hỗ trợ Unity 6000.3 | Asset Store, cài tay | Mở Settings và bật gate assembly `ODIN_INSPECTOR` |
+| Odin Inspector | Bản hỗ trợ Unity 6000.3 | Asset Store, cài tay | Mở Settings và bật gate assembly `ODIN_INSPECTOR_4` |
 | `com.riseon.data` | 3.0.0 | UPM, registry RiseOn | Lưu snapshot, backup, import và metadata local |
 | `com.riseon.auth` | 3.0.0 | UPM, registry RiseOn | Dùng phiên Play Games hoặc Game Center |
-| `com.riseon.bootstrapper` | 4.0.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
-| `com.riseon.utils` | 6.1.0 | UPM, registry RiseOn | Dùng Settings controls, DeferredSave và CodeRename |
+| `com.riseon.bootstrap` | 4.0.0 | UPM, registry RiseOn | Đăng ký bước khởi tạo và kết quả boot |
+| `com.riseon.core` | 6.1.0 | UPM, registry RiseOn | Dùng Settings controls, DeferredSave và CodeRename |
 | `com.riseon.debug`, tùy chọn | >=3.0.0 <4.0.0 | UPM, cài riêng | Lệnh/panel trong Editor hoặc DEBUG_TOOLS; không cần cho API chính |
 | `com.google.play.games` | 2.3.0 | UPM, registry RiseOn | Gọi Play Games Android; bridge dùng games-v2 22.1.0 |
 | `com.unity.nuget.newtonsoft-json` | 3.2.2 | UPM, Unity Registry | Đọc và ghi snapshot JSON |
@@ -91,7 +91,7 @@ Dev đổi tên key tại Data và dùng quy trình refactor của Data; binding
 
 Người chơi thấy native `AlertDialog` / `UIAlertController` theo giao diện và light/dark của hệ điều hành; Editor hiển thị `UIDocument` theo skin ở sorting order mặc định 31000. Mỗi bản có thời gian lưu và tên thiết bị; thiếu metadata hiển thị “Không rõ”. View hiển thị mọi candidate, kể cả bản lỗi; bản lỗi không chọn được để import.
 
-Người chơi chọn **Máy này**, **Đám mây** hoặc **Để sau**. Để sau/đóng view giữ local và chặn mọi upload của key đến boot sau, gồm Sync, reconnect và pause trong cùng phiên. Lần boot sau đọc lại candidates và hỏi lại. Lỗi view cũng giữ local và chặn key.
+Người chơi chọn **Máy này**, **Đám mây** hoặc **Để sau**. Để sau, đóng view hoặc lỗi view giữ local và chặn upload nền, reconnect và pause của key. Khi người chơi chủ động gọi lại `DataCloudSdk.SyncAsync` trong cùng phiên, package đọc lại bản local và cloud hiện tại, kiểm tra lại Auth/identity và hỏi lựa chọn mới nếu còn xung đột. Chỉ reconciliation thành công qua đầy đủ guard mới bỏ trạng thái trì hoãn. Retry bị hủy, lỗi hoặc stale vẫn chặn tác vụ nền; package không dùng lại lựa chọn hay preview cũ.
 
 Dev viết view theo contract nhỏ dưới đây; package instantiate/đóng prefab và quản lý PanelSettings riêng. View chỉ trả lựa chọn, không lưu hoặc gọi remote. View tự animate vào/ra; EventSystem không cần cho UI Toolkit. Dev giữ sorting order custom view trong dải decision 30000–32767; mặc định 32760 theo Bootstrapper. Dev chọn desktop/WebGL trong Editor vẫn nhận lỗi cấu hình view để kiểm simulation; prebuild Player unsupported bỏ qua cloud validation. Validator báo view dưới dải này vì có thể bị lớp che boot 10000–19999 hoặc Debug 20000–29999 che.
 

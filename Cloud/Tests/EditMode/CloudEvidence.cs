@@ -24,7 +24,7 @@ namespace RiseOn.Data.Cloud.Tests {
             try {
                 foreach (var target in new[] { BuildTarget.Android, BuildTarget.iOS }) {
                     var path = Path.Combine(Output, "Compile", target + "-Final"); Directory.CreateDirectory(path);
-                    var result = PlayerBuildInterface.CompilePlayerScripts(new ScriptCompilationSettings { target = target, group = BuildPipeline.GetBuildTargetGroup(target), extraScriptingDefines = new[] { "ODIN_INSPECTOR" } }, path);
+                    var result = PlayerBuildInterface.CompilePlayerScripts(new ScriptCompilationSettings { target = target, group = BuildPipeline.GetBuildTargetGroup(target), extraScriptingDefines = new[] { "ODIN_INSPECTOR_4" } }, path);
                     var assemblies = result.assemblies?.ToArray() ?? Array.Empty<string>(); File.WriteAllLines(Path.Combine(path, "assemblies.txt"), assemblies);
                     if (!assemblies.Any(value => Path.GetFileName(value) is "RiseOn.Data.Cloud.dll")) throw new InvalidOperationException("Missing cloud assembly for " + target);
                     UnityEngine.Debug.Log("DATACLOUD_COMPILE_OK " + target);

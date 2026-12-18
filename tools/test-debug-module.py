@@ -114,7 +114,7 @@ def main():
             raise RuntimeError('The Auth fixture changed source outside its Debug commands')
         (reports / 'auth-fixture.json').write_text(json.dumps({'fixtureOnly': True, 'source': str(sources['com.riseon.auth']), 'excluded': removed, 'manifestDependencyRemoved': 'com.riseon.debug', 'coreSourceUnchanged': unchanged}, indent=2), encoding='utf8')
     manifest = {'dependencies': dependencies,
-                'testables': ['com.riseon.bootstrapper'] + [name for name in sources if name.startswith(('com.riseon.data', 'com.riseon.achievement'))],
+                'testables': ['com.riseon.bootstrap'] + [name for name in sources if name.startswith(('com.riseon.data', 'com.riseon.achievement'))],
                 'scopedRegistries': [
                     {'name': 'RiseOn', 'url': 'https://upm.riseongamestudio.com', 'scopes': ['com.riseon']},
                     {'name': 'OpenUPM', 'url': 'https://package.openupm.com', 'scopes': ['com.cysharp', 'com.annulusgames', 'com.google']}]}
@@ -125,10 +125,10 @@ def main():
         shutil.copytree(args.odin_source, project / 'Assets/Plugins/Sirenix')
     settings_path = project / 'ProjectSettings/ProjectSettings.asset'
     settings = settings_path.read_text('utf8')
-    if args.no_odin and ((project / 'Assets/Plugins/Sirenix').exists() or 'ODIN_INSPECTOR' in settings):
+    if args.no_odin and ((project / 'Assets/Plugins/Sirenix').exists() or 'ODIN_INSPECTOR_4' in settings):
         raise ValueError('The no-Odin project must contain neither Odin nor its define')
     if not args.no_odin:
-        settings = re.sub(r'(?m)^  scriptingDefineSymbols: \{\}$', '  scriptingDefineSymbols:\n    Standalone: ODIN_INSPECTOR\n    Android: ODIN_INSPECTOR\n    iPhone: ODIN_INSPECTOR', settings)
+        settings = re.sub(r'(?m)^  scriptingDefineSymbols: \{\}$', '  scriptingDefineSymbols:\n    Standalone: ODIN_INSPECTOR_4\n    Android: ODIN_INSPECTOR_4\n    iPhone: ODIN_INSPECTOR_4', settings)
     settings_path.write_text(settings, encoding='utf8')
     editor = project / 'Assets/Editor'
     editor.mkdir(parents=True, exist_ok=True)
