@@ -1,3 +1,3 @@
-# Đóng góp
+# RiseOn Data Documentation
 
-Tác giả và reviewer đọc [luật RiseOn](https://github.com/riseongamestudio/upm/blob/565cba7f0a274dcb5ffc368789ee53ddcad8a47b/CONTRIBUTING.md), kiểm sandbox và ghi thay đổi trong CHANGELOG trước khi phát hành.
+This document describes the current Unity 6000.7 package contract. See the package README and CHANGELOG for the active API and release details.

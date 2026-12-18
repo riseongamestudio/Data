@@ -1,43 +1,47 @@
-# RiseOn Data
+# RiseOn Data Core
 
-`com.riseon.data` lưu snapshot local theo typed key trên Unity 6000.7.0f1. Pack chỉ đọc và ghi schema hiện tại của từng key. Dữ liệu có schema khác sẽ được báo `UnsupportedSchema` và không bị thay thế.
+## Contents
 
-## API
+- Requirements
+- Installation
+- Overview
+- Quick start
+- Components
+- Change log
+- License
 
-Game tạo catalog trong **Project Settings > RiseOn > Data**, khai model concrete public, GUID ổn định, symbol C#, schema hiện tại và validator `IDataContract<T>`. Apply sinh `Assets/RiseOn/Data/Generated/DataKeys.g.cs` cùng `link.xml`.
+## Requirements
 
-```csharp
-var read = DataSdk.Load(DataKeys.Progress);
-if (read.Code == DataCode.Missing) {
-    var result = await DataSdk.SaveAsync(DataKeys.Progress, new PlayerProgress(), read.Version);
-}
-```
+Unity 6000.7.0f1, Odin Inspector 4.1, Bootstrap 6.0.2, Core 8.0.0, Serialization 5.0.0 and Newtonsoft JSON 3.2.2.
 
-`DataSdk` cung cấp `Load`, `SaveAsync`, `FlushAsync`, `ObserveChanges`, `ReadCommittedBytes`, `EncodeSnapshot`, `DecodeSnapshot`, `ImportAsync`, `UpdateMetadataAsync` và `ResetAsync`. Mọi API chạy trên Unity main thread. Snapshot được kiểm tra concrete type, validator và expected version trước khi đưa vào FIFO writer.
+## Installation
 
-## Lưu trữ
+Configure the RiseOn registry and install `com.riseon.data` 5.0.5. Local development may use `file:../Data/Core`.
 
-File nằm tại `persistentDataPath/RiseOn/Data/<guid>.data`, cùng backup `.bak`. Writer dùng temporary file, kiểm tra bytes, promote và checkpoint. Primary hỏng được phục hồi từ backup; nếu cả hai không hợp lệ thì trả `Corrupt` hoặc `RecoveryRequired`. `ResetAsync` là thao tác chủ động để tạo trạng thái Missing.
-
-## Cài đặt
-
+<!-- riseon:self-install -->
 ```json
-{
-  "scopedRegistries": [
-    { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] }
-  ],
-  "dependencies": { "com.riseon.data": "5.0.4" }
-}
+{"dependencies":{"com.riseon.data":"5.0.5"}}
 ```
+<!-- /riseon:self-install -->
 
-Unity tối thiểu là 6000.7.0f1. Odin, Bootstrap, Core, Serialization và Newtonsoft JSON dùng các phiên bản trong `package.json`.
+Git: `https://github.com/riseongamestudio/Data.git?path=/Core`; local: `file:../Data/Core`.
 
-## Công cụ
+## Overview
 
-Mở **RiseOn > Data > Inspector** để kiểm simulation store hoặc store đang chạy. Build guard chặn catalog chưa Apply, model không hợp lệ và artifact stale. Không tự động sửa source hay asset.
+Data stores typed snapshots, validates schemas and recovers a primary file from its backup. User data migration is provided by the Data API.
 
-## Kiểm thử
+## Quick start
 
-Chạy EditMode `RiseOn.Data.Tests` và PlayMode `RiseOn.Data.PlayTests`. Build Android/IL2CPP phải được kiểm trên Unity 6000.7.0f1 trước khi phát hành.
+Use `DataSdk.Load`, `SaveAsync`, `FlushAsync`, `ObserveChanges`, `ImportAsync` and `ResetAsync` on the Unity main thread.
 
-Xem [LICENSE](LICENSE.md).
+## Components
+
+The package contains catalog authoring, a transactional writer, validation and recovery.
+
+## Change log
+
+Read `CHANGELOG.md`.
+
+## License
+
+See `LICENSE.md`.

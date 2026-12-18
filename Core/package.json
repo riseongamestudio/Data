@@ -18,6 +18,7 @@
     "url": "https://github.com/riseongamestudio/Data.git",
     "directory": "Core"
   },
+  "keywords":["data","storage","snapshots"],
   "documentationUrl": "https://github.com/riseongamestudio/Data/blob/com.riseon.data/5.0.5/Core/README.md",
   "unityRelease": "0f1"
 }
