@@ -1,4 +1,4 @@
-# Change log
+# Changelog
 
 ## [5.0.8] - 2026-12-18
 
