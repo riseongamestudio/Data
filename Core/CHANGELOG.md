@@ -1,5 +1,9 @@
 # Change log
 
+## [5.0.10] - 2026-12-18
+
+- Require Odin Inspector 4.1 and the corrected Unity 6.7 dependency closure.
+
 ## [5.0.5] - 2026-12-18
 
 - Publish the Odin Inspector 4 and Unity 6.7 dependency closure.
@@ -121,5 +125,3 @@ For integration programmers and package maintainers.
 - The person transferring the old save needs to write the game's importer, keeping the legacy source and removing the old writer during game integration; pack does not fix the game itself.
 
 DataStore/Stage API users outside the package need to switch to public DataSdk/contract/key/result; API narrowing changes need to be major when releasing from a consumer version.
-
-
