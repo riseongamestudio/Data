@@ -1,5 +1,9 @@
 # Change log
 
+## [5.0.8] - 2026-12-18
+
+- Publish the corrected Unity 6.7 package artifact.
+
 ## [5.0.5] - 2026-12-18
 
 - Publish the Odin Inspector 4 and Unity 6.7 dependency closure.

@@ -44,7 +44,7 @@ Registry users add `com.riseon` at `https://upm.riseongamestudio.com`, `com.annu
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames", "com.cysharp"] }
   ],
-  "dependencies": { "com.riseon.data": "5.0.3" }
+  "dependencies": { "com.riseon.data": "5.0.8" }
 }
 ```
 <!-- /riseon:self-install -->
