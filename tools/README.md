@@ -25,4 +25,4 @@ The `--debug-tools` profile is a CompilePlayerScripts fixture with exactly the T
 Add `--graphics` if Unity crashes headlessly while quitting: check phases run D3D11 on HiddenDesk and do not bring a window to the user's desktop. CI with Odin uses this mode; without Odin, Requirements are checked in graphics-free batchmode. An exit crash still fails the job and is not converted to a pass because a report exists.
 ### Optional module checks
 
-GitHub checks assembly contracts on every pull request. Run the Unity matrix on a licensed Windows runner with the `riseon-unity` label using Actions → Run workflow. Set the repository variable `RISEON_UNITY_RUNNER` to `enabled` for automatic runs on pushes to main. The hosted contract checks do not compile Unity players.
+GitHub checks assembly contracts on every pull request. Run the Unity matrix on a licensed Windows runner with the `riseon-unity` label using Actions â†’ Run workflow. Select the Data Unity Debug matrix workflow. The hosted contract checks do not compile Unity players.
