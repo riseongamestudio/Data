@@ -1,5 +1,9 @@
 # Change log
 
+## [5.0.11] - 2026-12-19
+
+- Publish the corrected Unity 6.7 package with Odin Inspector 4.1.
+
 ## [5.0.10] - 2026-12-18
 
 - Require Odin Inspector 4.1 and the corrected Unity 6.7 dependency closure.
