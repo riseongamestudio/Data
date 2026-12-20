@@ -23,6 +23,7 @@ Keep explicit Achievement fault skips separate (run in a separate process) and k
 The `--debug-tools` profile is a CompilePlayerScripts fixture with exactly the Tester symbols supplied by DebugBuild.BuildPlayer(Tester): DEBUG_BUILD_TESTER, DEBUG_TOOLS, DEBUG_REQUEST_ADAPTER. It does not set DEBUG_TOOLS alone because that is an invalid Debug combination. The fixture does not call a native build or bypass the build-adapter validator; it is not native BuildPlayer/IL2CPP evidence.
 
 Add `--graphics` if Unity crashes headlessly while quitting: check phases run D3D11 on HiddenDesk and do not bring a window to the user's desktop. CI with Odin uses this mode; without Odin, Requirements are checked in graphics-free batchmode. An exit crash still fails the job and is not converted to a pass because a report exists.
+
 ### Optional module checks
 
-GitHub checks assembly contracts on every pull request. Run the Unity matrix on a licensed Windows runner with the `riseon-unity` label using Actions â†’ Run workflow. Select the Data Unity Debug matrix workflow. The hosted contract checks do not compile Unity players.
+GitHub checks assembly contracts on every pull request. To compile in Unity, open Actions, select the Data Unity Debug matrix and choose Run workflow. The matrix needs a licensed Windows runner with the `riseon-unity` label.
