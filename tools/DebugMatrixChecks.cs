@@ -73,13 +73,13 @@ internal static class DebugMatrixChecks {
     public static void PrepareFixture() {
         try {
             // Auth 3 has no authoring settings asset; its provider only displays setup and simulation controls.
-            foreach (string provider in new[] { "RiseOn.Data.Editor.DataSettingsProvider", "RiseOn.Achievement.Editor.AchievementSettingsProvider", "RiseOn.Bootstrapper.Editor.BootSettingsProvider", "RiseOn.Data.Cloud.Editor.CloudSettingsProvider", "RiseOn.Achievement.Cloud.Editor.CloudSettingsProvider" }) {
+            foreach (string provider in new[] { "RiseOn.Data.Editor.DataSettingsProvider", "RiseOn.Achievement.Editor.AchievementSettingsProvider", "RiseOn.Bootstrap.Editor.BootSettingsProvider", "RiseOn.Data.Cloud.Editor.CloudSettingsProvider", "RiseOn.Achievement.Cloud.Editor.CloudSettingsProvider" }) {
                 if (Find(provider) != null) Call(provider, "CreateAsset");
             }
             var data = (UnityEngine.Object)Current("RiseOn.Data.DataSettings");
             JsonUtility.FromJsonOverwrite("{\"keys\":[{\"guid\":\"75d23cb8cc9843059089f25bbf3831a1\",\"symbol\":\"MatrixProgress\",\"schema\":1}]}", data);
             var row = ((System.Collections.IList)data.GetType().GetField("keys", All).GetValue(data))[0];
-            row.GetType().GetField("model", All).SetValue(row, Activator.CreateInstance(Find("RiseOn.Serializables.SerType"), typeof(DebugMatrixProgress)));
+            row.GetType().GetField("model", All).SetValue(row, Activator.CreateInstance(Find("RiseOn.Serialization.SerType"), typeof(DebugMatrixProgress)));
             Call("RiseOn.Data.Editor.DataArtifacts", "Apply", data);
             if (Find("RiseOn.Achievement.AchievementSettings") != null) {
                 var achievement = (UnityEngine.Object)Current("RiseOn.Achievement.AchievementSettings");
