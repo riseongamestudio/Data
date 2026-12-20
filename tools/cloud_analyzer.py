@@ -1,7 +1,7 @@
 from pathlib import Path
 import argparse, json, shutil, subprocess, sys
 
-# Share process supervision with the Utils maintenance tools, including under Python -I.
+# Share process supervision with the Core maintenance tools, including under Python -I.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from process_support import run_process
 
@@ -9,7 +9,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--workdir',type=Path,required=True)
     parser.add_argument('--compiler',type=Path,required=True)
-    parser.add_argument('--unity-data',type=Path,default=Path('C:/Program Files/Unity/Hub/Editor/6000.3.19f1/Editor/Data'))
+    parser.add_argument('--unity-data',type=Path,default=Path('C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Data'))
     parser.add_argument('--check',action='store_true')
     args=parser.parse_args(); root=Path(__file__).resolve().parent.parent/'Cloud'; work=args.workdir; work.mkdir(parents=True,exist_ok=True)
     nuget=Path.home()/'.nuget/packages'; refs=list((nuget/'netstandard.library/2.0.3/build/netstandard2.0/ref').glob('*.dll'))

@@ -11,9 +11,9 @@ jobs:
       - name: Check out shared process supervision
         uses: actions/checkout@v4
         with:
-          repository: riseongamestudio/Utils
-          ref: 3070f8bab312090f45632fb0fdf00380252ef610
-          path: .ci-utils
+          repository: riseongamestudio/Core
+          ref: 6656ce9aa195c1f890c4919b0264340690e6719d
+          path: .ci-core
           sparse-checkout: tools
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -24,7 +24,7 @@ jobs:
           dotnet-version: '6.0.413'
       - shell: pwsh
         env:
-          RISEON_UTILS_TOOLS: ${{ github.workspace }}/.ci-utils/tools
+          RISEON_CORE_TOOLS: ${{ github.workspace }}/.ci-core/tools
         run: python -I tools/check_generator.py --workdir "$env:RUNNER_TEMP/data-generator" --dotnet (Get-Command dotnet).Source
       - uses: actions/setup-dotnet@v4
         with:

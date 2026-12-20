@@ -5,14 +5,14 @@ import shutil
 import json
 import sys
 
-# Share process supervision with the Utils maintenance tools, including under Python -I.
+# Share process supervision with the Core maintenance tools, including under Python -I.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from process_support import run_process
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--workdir', required=True)
-    parser.add_argument('--unity-data', default='C:/Program Files/Unity/Hub/Editor/6000.3.19f1/Editor/Data')
+    parser.add_argument('--unity-data', default='C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Data')
     parser.add_argument('--nuget-root', type=Path, default=Path.home()/'.nuget/packages')
     parser.add_argument('--dotnet', type=Path)
     parser.add_argument('--compiler', type=Path)

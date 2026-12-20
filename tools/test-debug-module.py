@@ -85,9 +85,9 @@ def main():
     for name, source in sources.items():
         destination = project / 'LocalPackages' / name
         copy_source(source, destination)
-        dependencies[name] = 'file:' + destination.as_posix()
+        dependencies[name] = 'file:../LocalPackages/' + name
     if args.debug != 'without' and 'com.riseon.debug' not in dependencies:
-        dependencies['com.riseon.debug'] = '3.0.1'
+        dependencies['com.riseon.debug'] = '5.0.8'
     if args.debug == 'unsupported':
         source = sources.get('com.riseon.debug')
         if source is None:
@@ -114,7 +114,7 @@ def main():
             raise RuntimeError('The Auth fixture changed source outside its Debug commands')
         (reports / 'auth-fixture.json').write_text(json.dumps({'fixtureOnly': True, 'source': str(sources['com.riseon.auth']), 'excluded': removed, 'manifestDependencyRemoved': 'com.riseon.debug', 'coreSourceUnchanged': unchanged}, indent=2), encoding='utf8')
     manifest = {'dependencies': dependencies,
-                'testables': ['com.riseon.bootstrapper'] + [name for name in sources if name.startswith(('com.riseon.data', 'com.riseon.achievement'))],
+                'testables': ['com.riseon.bootstrap'] + [name for name in sources if name.startswith(('com.riseon.data', 'com.riseon.achievement'))],
                 'scopedRegistries': [
                     {'name': 'RiseOn', 'url': 'https://upm.riseongamestudio.com', 'scopes': ['com.riseon']},
                     {'name': 'OpenUPM', 'url': 'https://package.openupm.com', 'scopes': ['com.cysharp', 'com.annulusgames', 'com.google']}]}

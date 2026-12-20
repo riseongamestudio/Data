@@ -16,7 +16,7 @@ PACKAGES = [
     ('system.collections.immutable', '6.0.0', '0ca11ba45a9708811faa9f69ddecea69d9f96ff4b5613937dbf1102beb4449cb'),
 ]
 
-# Share process supervision with the Utils maintenance tools, including under Python -I.
+# Share process supervision with the Core maintenance tools, including under Python -I.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from process_support import run_process
 
