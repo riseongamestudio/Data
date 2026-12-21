@@ -1,43 +1,80 @@
 # Existing per-key user adoption
 
-The whole SaveSet implementation is a storage-format and storage-location change.
-The previous local implementation stores `persistentDataPath/RiseOn/Data/<guid>.data`
-and `.bak`; the Editor fixture uses `Library/RiseOn/DataSimulation/Store`.
-SaveSet uses an authenticated `save-set.data` in the resolved platform directory.
-Android internal/no-backup storage and iOS Application Support may differ from the
-previous persistentDataPath directory, regardless of device-binding mode.
+The previous Data store uses `persistentDataPath/RiseOn/Data/<guid>.data` and
+`.data.bak` (Editor: `Library/RiseOn/DataSimulation/Store`). The whole SaveSet
+uses authenticated `save-set.data` in the current platform storage directory,
+which can differ on Android/iOS. The registered platform profile supplies both
+directories and the current provisioned security configuration.
 
-The reviewed inputs provide no supported per-key-to-whole-set conversion policy.
-The old `IDataLegacyImporter<T>` handles game-owned legacy models, not this full-set
-adoption, and whole-set generation rejects those importers. Existing adopters must
-retain the legacy version until an owner-approved converter provides a complete
-roster, authenticated output, readback and durable closure with originals retained.
-This guard supplies detection only. It never converts, deletes, moves or rewrites
-old per-key files, and contains no reset/ignore/migration-completed bypass.
+## Explicit full-roster conversion
 
-When no usable whole-set primary or backup remains (including authenticated
-images rejected as corrupt models), Data scans both the new directory and the
-previous per-key store. Any GUID-named `.data`, `.data.bak`, `.data.tmp`,
-`.data.bak.tmp`, `.data.imported`, `.data.imported.tmp`, `.data.rejected-<guid>` or
-`.data.bak.rejected-<guid>` entry produces non-success `UpgradeRequired` before
-defaults or a recovery image can be committed. Unknown/removed keys, zero-length
-markers and corrupt old bytes still count. The evidence is not decoded. Discovery
-access/IO errors fail closed. The check runs again before recovery promotion.
+`await DataSdk.AdoptPerKeyAsync(IReadOnlyCollection<Guid> expectedKeys,
+CancellationToken cancellation = default)` converts the retained Data RODA v1
+per-key format. Call it on Unity's owning context after all generated Data
+registrations and profile setup, before starting Data boot, or after a failed
+Data boot has fully returned `UpgradeRequired`. It never releases a usable store;
+after `Imported`, run the normal Data boot flow. The call is exclusive with boot,
+load/save, retirement and another adoption. Stop every other process/writer that
+can access either directory before calling it.
 
-The public SDK does not release a store after this result; load/save remain
-unavailable. The same file guard protects Core and optional boot recovery. No
-Data.Cloud provider, remote-read classification or recovery policy is changed.
+The application's reviewed migration must list **every GUID in the complete
+generated current roster**, including package-owned keys such as Achievement.
+The API compares that explicit list to the generated roster. It reads current
+and previous store roots and refuses unknown/removed keys, duplicate stores for
+one key, absent keys, directories at file paths, import/rejection markers and
+unfinished per-key temp files. It does not infer that a key without files is new:
+missing history requires an owner-reviewed migration policy, not silent defaults.
+Only an explicit old empty envelope can take that key's validated default.
 
-An already usable whole-set primary/backup remains authoritative; retained old
-files do not force reimport or stop normal SaveSet load/repair/save. With no old
-evidence, the candidate's existing new-user and lost-whole-set defaults policy
-remains in force. Direct custom composition scans its own directory automatically;
-if it moves storage, it must supply the previous store via the optional
-`RegisterSaveSet` callback or `SaveSetFile` argument. Generated platform composition
-does so through `DataStorageLocation.PreviousStoreDirectory`. `LegacyDirectory`
-continues to mean the game importer root, not the old Data store.
+For each key the converter reads the primary and backup without opening the old
+`DataStore` writer. A framing/checksum-corrupt primary may fall back to a valid
+backup. Unsupported envelope/schema versions, game contract failures and failed
+schema migration stop the operation; a model rejection does not authorize
+silently selecting older progress. Existing valid primary remains authoritative
+over an older supported backup. The retained RODA decoder is byte-compatible
+with Data 3.0.1. Its checksums detect accidental corruption; historical files
+were not authenticated. Adoption does not retroactively prove their origin.
 
-Limits: deleted evidence is indistinguishable from a new installation. This is not
-a migration-complete marker, a detector for arbitrary game Prefs/importer files,
-or an interprocess lock/CAS. A different writer must be stopped by the owner during
-adoption. Path mappings and crypto still require real native/IL2CPP acceptance.
+Every model passes its current generated `DataKey` schema migration and contract
+validation on the owning context, then a detached current-schema capture and
+decode check. Opaque per-key metadata retains its bytes and metadata version in
+the authenticated local receipt book. Historical local version/checkpoint tokens
+are not reusable SaveSet concurrency tokens: conversion starts a new whole-set
+identity/revision. Per-key Cloud bookkeeping is retained only as opaque local
+metadata; it does not authorize any remote acknowledgement, upload or account
+selection. Data.Cloud policy is unchanged.
+
+The converter uses the **registered current local security profile**. There is no
+portable fallback, root material generator, guard bypass or game legacy importer.
+`IDataLegacyImporter<T>` remains for unrelated game-owned formats and is not used.
+
+## Durability and restart
+
+All original artifact names and bytes are retained. The converter snapshots every
+per-key artifact and rechecks source bytes/names before publication. It seals the
+complete set using the current profile, flushes a unique temporary file to disk,
+reads it back byte-for-byte and authenticates it. It publishes and verifies the
+backup **first**, then writes/flushes/verifies and publishes the primary, and
+reads back/authenticates both final images before returning `Imported`. Existing
+whole-set primary/backup files are never overwritten by adoption, even if corrupt.
+
+Before the first durable backup cancellation aborts publication. After it exists,
+the publication fence finishes independently of cancellation. On a write/IO
+failure the API returns non-success; originals remain and an already-published
+authenticated backup can be recovered by normal Data boot. Do not delete it or
+retry conversion over it. A later boot validates models and repairs the primary
+through the existing SaveSet recovery path. No separate migration-complete marker
+can authorize fresh defaults.
+
+The normal `PerKeyAdoptionGuard` still returns `UpgradeRequired` whenever no usable
+whole set remains and GUID-named old evidence exists, including empty markers or
+unknown/removed keys. A usable whole set is authoritative over retained originals;
+normal boots never reimport them. Deleted evidence is indistinguishable from a
+new installation. IO/access failures never authorize defaults.
+
+Source rechecks are not an interprocess lock/CAS. The owner must stop other writers.
+The existing filesystem's flush/atomic move guarantees still apply; directory
+fsync or native hardware power-loss guarantees are not added. Managed tests cover
+full-roster conversion, contracts/schema migration, metadata, original retention,
+faults/cancellation and backup recovery. Native path/profile/IL2CPP acceptance and
+real consumer upgrade remain required before shipping an adoption flow.

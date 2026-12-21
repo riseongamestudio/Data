@@ -1,5 +1,10 @@
 # Change log
 
+## [5.1.0] - 2026-12-21
+
+- Add explicit full-roster `DataSdk.AdoptPerKeyAsync` for retained Data per-key saves. Validate every key with current contracts, preserve metadata and originals, and authenticate/read back durable whole-set primary and backup using the registered local profile.
+- Keep detection fail-closed for incomplete/unknown/interrupted histories; do not add defaults/reset or Cloud acknowledgement shortcuts.
+
 ## [5.0.11] - 2026-12-19
 
 - Publish the corrected Unity 6.7 package artifact.

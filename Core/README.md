@@ -44,12 +44,14 @@ Registry users add `com.riseon` at `https://upm.riseongamestudio.com`, `com.annu
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames", "com.cysharp"] }
   ],
-  "dependencies": { "com.riseon.data": "5.0.11" }
+  "dependencies": { "com.riseon.data": "5.1.0" }
 }
 ```
 <!-- /riseon:self-install -->
 
-Git user added `https://github.com/riseongamestudio/Data.git?path=/Core` in Package Manager; dependencies still take the version from the registry as an example. Local developers add `"com.riseon.data": "5.0.3"` to manifest dependencies.
+Git user added `https://github.com/riseongamestudio/Data.git?path=/Core` in Package Manager; dependencies still take the version from the registry as an example. Local developers add `"com.riseon.data": "5.1.0"` to manifest dependencies.
+
+Existing Data per-key users can explicitly convert a complete reviewed generated roster with `DataSdk.AdoptPerKeyAsync` before normal Data boot. The converter keeps original files and metadata, validates all models and current schemas, and durably reads back authenticated whole-set primary/backup using the registered local security profile. Missing or unknown history fails closed. See [existing-user adoption](Documentation~/ExistingUserAdoption.md) for lifecycle, failure and native acceptance requirements.
 
 ## Overview
 

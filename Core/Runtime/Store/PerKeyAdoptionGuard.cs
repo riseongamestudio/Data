@@ -1,4 +1,4 @@
-﻿﻿using System;
+﻿using System;
 using System.IO;
 
 namespace RiseOn.Data {
@@ -32,7 +32,7 @@ namespace RiseOn.Data {
                     if (IsArtifact(Path.GetFileName(entry))) throw new PerKeyAdoptionRequiredException();
             } catch (DirectoryNotFoundException) { /* A never-created old store has no evidence. */ }
         }
-        private static bool IsArtifact(string name) {
+        internal static bool IsArtifact(string name) {
             if (name.Length < 37 || !Guid.TryParseExact(name.Substring(0, 32), "N", out _)) return false;
             var tail = name.Substring(32);
             if (tail.Equals(".data", StringComparison.OrdinalIgnoreCase) ||
