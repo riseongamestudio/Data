@@ -71,7 +71,7 @@ Dev uses the registry version according to the following entry; When developing 
 
 <!-- riseon:self-install -->
 ```json
-{ "dependencies": { "com.riseon.data.cloud": "5.1.3" } }
+{ "dependencies": { "com.riseon.data.cloud": "5.1.4" } }
 ```
 <!-- /riseon:self-install -->
 
@@ -133,7 +133,7 @@ Whole-set synchronization never treats SDK acceptance as success. `Ready` requir
 
 Android checks the native player before and after a fresh enumeration. If the slot is missing, the bridge requests a silent `games_lite` grant. The read itself never opens a consent screen or an account picker. With the same in-memory credential it checks [the application and player](https://developer.android.com/games/services/web/api/rest/v1/applications/verify) and reads [all snapshot pages for that player](https://developer.android.com/games/services/web/api/rest/v1/snapshots/list). Only a complete matching response with no target slot can confirm first use. Missing grants, stale data, mismatches, incomplete responses and deadlines keep the result unconfirmed. A signed-in Games session alone may lack the grant. No token is returned to Unity. This read adds no conditional-write capability.
 
-When Google requires interaction, Cloud Boot ends the unconfirmed read and offers a separate permission dialog. Only **Continue with Google** starts the Google flow. Canceling or dismissing it leaves the save untouched. After approval, Boot checks the same player session, reopens local storage, and reads the cloud again. Approval alone cannot establish that a save is missing. A newly visible save is recovered through the normal validation path. A second unresolved result returns control to Bootstrap without opening another permission dialog in that attempt.
+When Google requires interaction, Cloud Boot ends the unconfirmed read and offers a separate permission dialog. Only **Continue with Google** starts the Google flow. Canceling or dismissing it leaves the save untouched. After approval, Boot checks the same player session, reopens local storage, and reads the cloud again. If the slot is still empty, the native bridge uses the returned grant once for that verification instead of asking Google for another silent grant. The credential never crosses into Unity or persists across launches. Approval alone cannot establish that a save is missing. A newly visible save is recovered through the normal validation path. A second unresolved result returns control to Bootstrap without opening another permission dialog in that attempt.
 
 For Android startup diagnostics, filter logcat by `RiseOnCloudProof`. Each first-use check reports its final stage, reason, status type, numeric status and elapsed milliseconds once. A resolution request leaves the cloud state unconfirmed until a new read succeeds. The log contains no player ID, credential, filename, URL or response body.
 

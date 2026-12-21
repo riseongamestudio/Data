@@ -34,7 +34,12 @@ namespace RiseOn.Data.Cloud {
                     var inspected = await DataSdk.OpenAsync(token);
                     if (!inspected.IsSuccess) return Complete(inspected, token);
                 }
-                return await RecoverAsync(context, token, RequestPermissionAsync);
+#if UNITY_ANDROID && !UNITY_EDITOR
+                using var grant = new AndroidCloud.StartupGrant();
+                return await RecoverAsync(context, token, grant.RequestAsync, grant.Attach);
+#else
+                return await RecoverAsync(context, token, (_, _) => Task.FromResult(false));
+#endif
             } catch (OperationCanceledException) {
                 return BootResult.Canceled("Cloud recovery canceled.");
             } catch (CloudFault fault) when (fault.code == DataCloudCode.Offline || fault.code == DataCloudCode.Unavailable) {
@@ -46,7 +51,7 @@ namespace RiseOn.Data.Cloud {
         // A permission dialog may remain open longer than the storage read deadline.
         // Finish that read first, then start a completely new inspection after consent.
         internal static async Task<BootResult> RecoverAsync(BootContext context, CancellationToken token,
-            Func<string, CancellationToken, Task<bool>> request) {
+            Func<string, CancellationToken, Task<bool>> request, Action<INativeSetPlatform> attachGrant = null) {
             var state = AuthSdk.State;
             var issue = StartupReadIssue.Unknown;
             var result = await DataCloudSdk.OpenAsync(token, context, value => issue = value);
@@ -66,15 +71,8 @@ namespace RiseOn.Data.Cloud {
             if (!inspected.IsSuccess) return Complete(inspected, token);
             if (!ReferenceEquals(state, AuthSdk.State)) return Complete(result, token, issue);
             issue = StartupReadIssue.Unknown;
-            var recheck = await DataCloudSdk.OpenAsync(token, context, value => issue = value);
+            var recheck = await DataCloudSdk.OpenAsync(token, context, value => issue = value, attachGrant);
             return Complete(recheck, token, issue);
-        }
-        private static Task<bool> RequestPermissionAsync(string player, CancellationToken token) {
-#if UNITY_ANDROID && !UNITY_EDITOR
-            return AndroidCloud.RequestPermissionAsync(player, token);
-#else
-            return Task.FromResult(false);
-#endif
         }
         private static BootResult Complete(DataResult result, CancellationToken token, StartupReadIssue issue = StartupReadIssue.Unknown) {
                 if (token.IsCancellationRequested || result.Code is DataCode.Canceled)

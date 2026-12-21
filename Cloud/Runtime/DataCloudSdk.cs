@@ -137,7 +137,7 @@ namespace RiseOn.Data.Cloud {
 #endif
         }
         internal static async Task<DataResult> OpenAsync(CancellationToken token, RiseOn.Bootstrap.BootContext context = null,
-            Action<StartupReadIssue> reportIssue = null) {
+            Action<StartupReadIssue> reportIssue = null, Action<INativeSetPlatform> attachGrant = null) {
             DataResult Deny(string reason) => new DataResult(DataCode.NotInitialized, DataPhase.Catalog, detail:reason);
             if (resetting || opening != null || !DataSdk.WaitingForCloud) return Deny("Core is not waiting for Cloud.");
             if (token.IsCancellationRequested) return new DataResult(DataCode.Canceled, DataPhase.Read);
@@ -210,6 +210,8 @@ namespace RiseOn.Data.Cloud {
                 }
                 observer = attached;
                 if (!Probe()) return Deny("The recovery session changed.");
+                if (attachGrant != null && binding?.Reader is NativeSetRecovery reader)
+                    reader.AttachGrant(attachGrant);
                 transferred = true;
                 var loop = DataSdk.SessionOwner;
                 async Task<int> ChooseStartup(string[] issues, CancellationToken lifetime) {

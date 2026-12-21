@@ -1,5 +1,10 @@
 # Change log
 
+## [5.1.4] - 2026-12-21
+
+- Use the result of the Google permission screen for the immediate Android recovery read. The read no longer depends on Google retaining a default account after approval.
+- Restrict the result to one read for the same player and clear it when the boot attempt ends. Keep application, owner and snapshot verification mandatory.
+
 ## [5.1.3] - 2026-12-21
 
 - Use the Unity Android library manifest in Gradle so the private Google permission screen is included in the installed application.

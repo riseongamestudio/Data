@@ -109,28 +109,50 @@ public final class CloudBridge {
     }
     // This UI is outside the read deadline. The caller must re-open storage and
     // perform a fresh owner-bound read even after Google reports success.
+    // Owned by a single Boot attempt. Only Java can take the bearer, never Unity.
+    // The retry still has to verify the application, player and all snapshot pages.
+    public static final class ReadGrant {
+        private String player, bearer;
+        private boolean closed;
+        public ReadGrant() {}
+        private synchronized boolean save(String expected, AuthorizationResult result) {
+            if (closed || bearer != null || result == null || expected == null || expected.isEmpty() ||
+                !silentProofAllowed(result.hasResolution(), result.getGrantedScopes(), result.getAccessToken())) return false;
+            player = expected;
+            bearer = result.getAccessToken();
+            return true;
+        }
+        private synchronized String take(String expected) {
+            String value = player != null && player.equals(expected) ? bearer : null;
+            close();
+            return value;
+        }
+        public synchronized void close() { closed = true; player = null; bearer = null; }
+    }
     private static GrantRequest activeGrant;
     private static final class GrantRequest {
         final String player, id;
         final Callback callback;
         GrantActivity view;
-        GrantRequest(String player, String id, Callback callback) {
-            this.player = player; this.id = id; this.callback = callback;
+        final ReadGrant grant;
+        GrantRequest(String player, String id, ReadGrant grant, Callback callback) {
+            this.player = player; this.id = id; this.grant = grant; this.callback = callback;
         }
         void finish(boolean authorized) {
             if (activeGrant != this) return;
             activeGrant = null;
+            if (!authorized) grant.close();
             if (view != null && !view.isFinishing()) view.finish();
             view = null;
             callback.complete(authorized ? "granted" : "closed", null, null, null, null, false);
         }
     }
-    public static void requestAccess(Activity activity, String player, String id, Callback callback) {
+    public static void requestAccess(Activity activity, String player, String id, ReadGrant grant, Callback callback) {
         activity.runOnUiThread(() -> {
             if (activeGrant != null || activity.isFinishing() || activity.isDestroyed()) {
                 callback.complete("closed", null, null, null, null, false); return;
             }
-            GrantRequest request = new GrantRequest(player, id, callback);
+            GrantRequest request = new GrantRequest(player, id, grant, callback);
             activeGrant = request;
             try {
                 activity.startActivity(new android.content.Intent(activity, GrantActivity.class).putExtra("request", id));
@@ -205,7 +227,7 @@ public final class CloudBridge {
             catch (Exception | LinkageError error) { request.finish(false); }
         }
         private void accept(AuthorizationResult result) {
-            request.finish(result != null && silentProofAllowed(result.hasResolution(), result.getGrantedScopes(), result.getAccessToken()));
+            if (owns()) request.finish(request.grant.save(request.player, result));
         }
         @Override protected void onDestroy() {
             if (prompt != null) prompt.dismiss();
@@ -296,7 +318,7 @@ public final class CloudBridge {
     // A native empty list has no owner. Only an independent, application-verified
     // bearer credential and complete REST enumeration can add this per-read flag.
     // No PendingIntent is ever launched, token exchanged, or snapshot created here.
-    private static Task<ProofResult> confirmMissing(Activity activity, String filename, String expectedPlayer) {
+    private static Task<ProofResult> confirmMissing(Activity activity, String filename, String expectedPlayer, ReadGrant grant) {
         TaskCompletionSource<ProofResult> completed = new TaskCompletionSource<>();
         ProofTrace trace = new ProofTrace();
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ABSENCE_TIMEOUT_MS);
@@ -309,6 +331,14 @@ public final class CloudBridge {
                 finishProof(completed, false, trace, ProofReason.APP_METADATA_INVALID); timer.cancel(false); return completed.getTask();
             }
             trace.enter(ProofStage.AUTHORIZE);
+            if (grant != null) {
+                String bearer = grant.take(expectedPlayer);
+                if (bearer == null) {
+                    finishProof(completed, false, trace, ProofReason.TOKEN_UNAVAILABLE);
+                    timer.cancel(false);
+                } else checkGrantedRead(appId, filename, expectedPlayer, bearer, deadline, completed, trace, timer);
+                return completed.getTask();
+            }
             AuthorizationRequest request = gamesRequest();
             Identity.getAuthorizationClient(activity).authorize(request).addOnCompleteListener(authorization -> {
                 if (completed.getTask().isComplete()) return;
@@ -326,22 +356,24 @@ public final class CloudBridge {
                     if (denial != null) {
                         finishProof(completed, false, trace, denial); timer.cancel(false); return;
                     }
-                    // Token stays inside this operation; never log or return it to Unity.
-                    String token = result.getAccessToken();
-                    absenceWorkers.execute(() -> {
-                        boolean absent = false;
-                        try {
-                            if (!completed.getTask().isComplete())
-                                absent = verifyMissing(appId, filename, expectedPlayer, token, deadline,
-                                    (path, bearer, until) -> proofGet(path, bearer, until, trace), trace);
-                        } catch (Exception | LinkageError error) { trace.exception(error); }
-                        boolean timely = System.nanoTime() - deadline < 0;
-                        finishProof(completed, absent && timely, trace, !timely ? ProofReason.DEADLINE : null); timer.cancel(false);
-                    });
+                    checkGrantedRead(appId, filename, expectedPlayer, result.getAccessToken(), deadline, completed, trace, timer);
                 } catch (Exception | LinkageError error) { trace.exception(error); finishProof(completed, false, trace, null); timer.cancel(false); }
             });
         } catch (Exception | LinkageError error) { trace.exception(error); finishProof(completed, false, trace, null); timer.cancel(false); }
         return completed.getTask();
+    }
+    private static void checkGrantedRead(String appId, String filename, String expectedPlayer, String token,
+            long deadline, TaskCompletionSource<ProofResult> completed, ProofTrace trace, ScheduledFuture<?> timer) {
+        absenceWorkers.execute(() -> {
+            boolean absent = false;
+            try {
+                if (!completed.getTask().isComplete())
+                    absent = verifyMissing(appId, filename, expectedPlayer, token, deadline,
+                        (path, bearer, until) -> proofGet(path, bearer, until, trace), trace);
+            } catch (Exception | LinkageError error) { trace.exception(error); }
+            boolean timely = System.nanoTime() - deadline < 0;
+            finishProof(completed, absent && timely, trace, !timely ? ProofReason.DEADLINE : null); timer.cancel(false);
+        });
     }
     interface ProofHttp { JSONObject get(String path, String bearer, long deadline) throws Exception; }
     static boolean silentProofAllowed(boolean resolution, List<String> scopes, String token) {
@@ -459,6 +491,9 @@ public final class CloudBridge {
         });
     }
     public static void readSet(Activity activity, String filename, String expectedPlayer, Callback callback) {
+        readSetWithGrant(activity, filename, expectedPlayer, null, callback);
+    }
+    public static void readSetWithGrant(Activity activity, String filename, String expectedPlayer, ReadGrant grant, Callback callback) {
         PlayGames.getPlayersClient(activity).getCurrentPlayer().addOnCompleteListener(before -> {
             if (!before.isSuccessful()) { fail(callback, before.getException(), false); return; }
             try {
@@ -468,7 +503,7 @@ public final class CloudBridge {
                 Opened opened = task.getResult();
                 close(opened).addOnCompleteListener(closed -> {
                     if (!closed.isSuccessful()) { fail(callback, closed.getException(), false); return; }
-                    Task<ProofResult> proof = opened.freshMissing ? confirmMissing(activity, filename, expectedPlayer) : Tasks.forResult(null);
+                    Task<ProofResult> proof = opened.freshMissing ? confirmMissing(activity, filename, expectedPlayer, grant) : Tasks.forResult(null);
                     proof.addOnCompleteListener(verified -> {
                     // Failure leaves the original missing/unknown result untouched.
                     try {

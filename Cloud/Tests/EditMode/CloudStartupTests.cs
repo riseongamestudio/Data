@@ -132,6 +132,7 @@ namespace RiseOn.Data.Cloud.Tests {
             f.Platform.Remote = new RemoteRead { context = "empty", confirmedMissing = true,
                 issue = path == "network" ? StartupReadIssue.Network : StartupReadIssue.Authorization };
             var calls = 0;
+            var grants = 0;
             var boot = f.Pump.Run(DataCloudBootStep.RecoverAsync(null, default, (player, token) => {
                 ++calls;
                 Assert.AreEqual("player", player);
@@ -144,7 +145,12 @@ namespace RiseOn.Data.Cloud.Tests {
                 if (path == "grant" || path == "switch")
                     f.Platform.Remote = new RemoteRead { context = "checked", confirmedMissing = true, verifiedMissingPlayer = player };
                 return Task.FromResult(path != "deny");
+            }, platform => {
+                Assert.AreSame(f.Platform, platform);
+                Assert.AreEqual(1, f.Platform.Reads);
+                ++grants;
             }));
+            Assert.AreEqual(path == "grant" || path == "repeat" ? 1 : 0, grants);
             Assert.AreEqual(path == "network" ? 0 : 1, calls);
             Assert.AreEqual(path == "grant" || path == "repeat" ? 2 : 1, f.Platform.Reads);
             Assert.AreEqual(path == "grant", boot.AllowsDependents);

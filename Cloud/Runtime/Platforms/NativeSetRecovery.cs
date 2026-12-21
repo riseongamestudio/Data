@@ -109,6 +109,7 @@ namespace RiseOn.Data.Cloud {
                 throw;
             }
         }
+        internal void AttachGrant(Action<INativeSetPlatform> attach) => attach(platform);
         internal StartupReadIssue Issue { get; private set; }
         private NativeSetIdentity identityValue;
         private (DateTime? time, string device)[] metadata;

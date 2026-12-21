@@ -11,21 +11,33 @@ namespace RiseOn.Data.Cloud {
         private bool disposed;
         public string Name => "Android";
         public event Action Invalidated { add { } remove { } }
-        internal static async Task<bool> RequestPermissionAsync(string player, CancellationToken token) {
-            token.ThrowIfCancellationRequested();
-            var id = Guid.NewGuid().ToString("N");
-            var view = new AndroidCloud();
-            try {
-                var response = view.Call("requestAccess", player, id);
+        private StartupGrant nextGrant;
+        // JNI holds an opaque reference, never a bearer string. The owner closes
+        // the grant on every return path, including a new local save or cancellation.
+        internal sealed class StartupGrant : IDisposable {
+            internal AndroidJavaObject Handle { get; private set; }
+            public void Attach(INativeSetPlatform target) {
+                if (target is AndroidCloud android) android.nextGrant = this;
+            }
+            public async Task<bool> RequestAsync(string player, CancellationToken token) {
+                token.ThrowIfCancellationRequested();
+                var id = Guid.NewGuid().ToString("N");
+                Handle = new AndroidJavaObject("com.riseon.datacloud.CloudBridge$ReadGrant");
+                var view = new AndroidCloud();
+                var response = view.Call("requestAccess", player, id, Handle);
                 using var registration = token.Register(() => DataCloudSdk.Post(() => {
                     if (response.IsCompleted) return;
                     using var owner = new AndroidJavaClass("com.riseon.datacloud.CloudBridge");
                     owner.CallStatic("cancelAccess", id);
                 }));
                 return await response == "granted" && !token.IsCancellationRequested;
-            } finally {
-                // The permission request does not own the conflict chooser.
-                view.disposed = true;
+            }
+            public void Dispose() {
+                var handle = Handle;
+                Handle = null;
+                if (handle == null) return;
+                try { handle.Call("close"); }
+                finally { handle.Dispose(); }
             }
         }
         public Task<string> IdentityAsync() { return Task.FromResult("pgs"); }
@@ -33,8 +45,13 @@ namespace RiseOn.Data.Cloud {
         // A pre/post player check cannot rule out an unobserved A->B->A switch for an empty result.
         public bool CanConfirmAbsence => false;
         public async Task<NativeSetIdentity> VerifyIdentityAsync() => NativeSetIdentity.Parse(await Call("identitySet"));
-        public async Task<RemoteRead> ReadSetAsync(string filename, NativeSetIdentity expected) =>
-            NativeWire.Read(await Call("readSet", filename, expected.Player));
+        public async Task<RemoteRead> ReadSetAsync(string filename, NativeSetIdentity expected) {
+            var grant = nextGrant;
+            nextGrant = null;
+            return NativeWire.Read(grant?.Handle == null
+                ? await Call("readSet", filename, expected.Player)
+                : await Call("readSetWithGrant", filename, expected.Player, grant.Handle));
+        }
         public async Task<RemoteRead> ReadAsync(string filename) { return NativeWire.Read(await Call("read", filename)); }
         public async Task WriteAsync(string filename, byte[] bytes, string expectedContext, string owner, string identity) { await Call("write", filename, Convert.ToBase64String(bytes), expectedContext, owner); }
         public async Task<DataCloudChoice> ChooseAsync(DataCloudConflict conflict) { return NativeWire.Choice(await Call("choose", NativeWire.Conflict(conflict))); }
