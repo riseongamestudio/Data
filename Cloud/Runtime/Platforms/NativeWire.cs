@@ -8,6 +8,18 @@ namespace RiseOn.Data.Cloud {
             var json = JObject.Parse(text); var result = new RemoteRead { context = (string)json["context"], confirmedMissing = (bool?)json["missing"] is true, nativeConflict = (bool?)json["conflict"] is true };
             if (json["verifiedMissingPlayer"]?.Type == JTokenType.String)
                 result.verifiedMissingPlayer = (string)json["verifiedMissingPlayer"];
+            if (json["proofFailure"] != null) {
+                if (!result.confirmedMissing || result.verifiedMissingPlayer != null || result.nativeConflict)
+                    throw new FormatException("Contradictory native save evidence.");
+                result.issue = (json["proofFailure"].Type == JTokenType.String ? (string)json["proofFailure"] : null) switch {
+                    "RESOLUTION_REQUIRED" => StartupReadIssue.Authorization,
+                    "VERIFY_OWNER_MISMATCH" => StartupReadIssue.Account,
+                    "IO_FAILURE" or "DEADLINE" or "HTTP_TIMEOUT" => StartupReadIssue.Network,
+                    "MATCHING_SNAPSHOT_EXISTS" => StartupReadIssue.Changed,
+                    "APP_METADATA_INVALID" or "LINKAGE_FAILURE" => StartupReadIssue.Configuration,
+                    _ => StartupReadIssue.Unknown
+                };
+            }
             foreach (var item in (JArray)json["copies"]) result.copies.Add(new RemoteCopy { id = (string)item["id"], bytes = item["data"]?.Type is JTokenType.String ? Convert.FromBase64String((string)item["data"]) : null, device = (string)item["device"], savedUtc = (long?)item["time"] is long time && time > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(time).UtcDateTime : null, issue = (string)item["issue"] });
             if (result.context == null || result.confirmedMissing && result.copies.Count > 0) throw new FormatException("Invalid native read provenance.");
             return result;

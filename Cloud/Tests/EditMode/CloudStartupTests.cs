@@ -104,6 +104,88 @@ namespace RiseOn.Data.Cloud.Tests {
             Assert.AreEqual(1, f.Platform.Reads);
         }
 
+        [TestCase("RESOLUTION_REQUIRED", "permission")]
+        [TestCase("VERIFY_OWNER_MISMATCH", "profile")]
+        [TestCase("HTTP_TIMEOUT", "internet")]
+        [TestCase("DEADLINE", "internet")]
+        [TestCase("IO_FAILURE", "internet")]
+        [TestCase("MATCHING_SNAPSHOT_EXISTS", "appeared")]
+        [TestCase("APP_METADATA_INVALID", "configured")]
+        [TestCase("VERIFIED_ABSENT", "could not confirm")]
+        [TestCase("untrusted-private-message", "could not confirm")]
+        public void UnconfirmedProofPreservesOnlyActionableReasons(string problem, string expected) {
+            using var f = new Scope(); f.Setup(); f.DataBoot();
+            f.Platform.Remote = NativeWire.Read("{\"context\":\"missing\",\"missing\":true,\"proofFailure\":\"" + problem + "\",\"copies\":[]}");
+            var result = f.CloudBoot();
+            Assert.IsFalse(result.AllowsDependents);
+            Assert.AreEqual("RecoveryUnconfirmed", result.Failure.Code);
+            StringAssert.Contains(expected, result.Failure.Message);
+            StringAssert.DoesNotContain(problem, result.Failure.Message);
+            Assert.IsNull(DataSdk.Active);
+            Assert.AreEqual(0, f.Captures);
+            Assert.IsFalse(File.Exists(f.Disk));
+        }
+
+        [TestCase("deny")][TestCase("repeat")][TestCase("grant")][TestCase("network")][TestCase("switch")]
+        public void PermissionDoesNotReplaceASecondVerifiedRead(string path) {
+            using var f = new Scope(); f.Setup(); f.DataBoot();
+            f.Platform.Remote = new RemoteRead { context = "empty", confirmedMissing = true,
+                issue = path == "network" ? StartupReadIssue.Network : StartupReadIssue.Authorization };
+            var calls = 0;
+            var boot = f.Pump.Run(DataCloudBootStep.RecoverAsync(null, default, (player, token) => {
+                ++calls;
+                Assert.AreEqual("player", player);
+                Assert.IsNull(DataSdk.BootIdentity);
+                Assert.IsFalse(File.Exists(f.Disk));
+                if (path == "switch") {
+                    var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+                    typeof(RiseOn.Auth.AuthSdk).GetField("initial", flags).SetValue(null, State(RiseOn.Auth.AuthStatus.SignedIn));
+                }
+                if (path == "grant" || path == "switch")
+                    f.Platform.Remote = new RemoteRead { context = "checked", confirmedMissing = true, verifiedMissingPlayer = player };
+                return Task.FromResult(path != "deny");
+            }));
+            Assert.AreEqual(path == "network" ? 0 : 1, calls);
+            Assert.AreEqual(path == "grant" || path == "repeat" ? 2 : 1, f.Platform.Reads);
+            Assert.AreEqual(path == "grant", boot.AllowsDependents);
+            Assert.AreEqual(path == "grant", File.Exists(f.Disk));
+            Assert.AreEqual(path == "grant" ? 1 : 0, f.Captures);
+        }
+
+        [Test] public void SaveFoundAfterPermissionIsRecoveredInsteadOfStartingOver() {
+            using var f = new Scope(); f.Setup(); f.DataBoot();
+            f.Platform.Remote = new RemoteRead { context = "empty", confirmedMissing = true, issue = StartupReadIssue.Authorization };
+            var boot = f.Pump.Run(DataCloudBootStep.RecoverAsync(null, default, (player, token) => {
+                var found = StartupConflict(f);
+                found.nativeConflict = false;
+                found.copies.RemoveAt(1);
+                f.Platform.Remote = found;
+                return Task.FromResult(true);
+            }));
+            Assert.IsTrue(boot.AllowsDependents);
+            Assert.AreEqual(2, f.Platform.Reads);
+            Assert.AreEqual(37, DataSdk.Load(f.Key).Value.Level);
+            Assert.AreEqual(SetBootPath.Cloud, ((SaveSetBoot)DataSdk.BootIdentity).Path);
+            Assert.AreEqual(0, f.Captures);
+        }
+
+        [Test] public void CanceledPermissionCannotTriggerAnotherRead() {
+            using var f = new Scope(); f.Setup(); f.DataBoot();
+            using var cancel = new CancellationTokenSource();
+            f.Platform.Remote = new RemoteRead { context = "empty", confirmedMissing = true, issue = StartupReadIssue.Authorization };
+            Assert.Catch<OperationCanceledException>(() => f.Pump.Run(DataCloudBootStep.RecoverAsync(null, cancel.Token, (player, token) => {
+                cancel.Cancel();
+                return Task.FromResult(true);
+            })));
+            Assert.AreEqual(1, f.Platform.Reads);
+            Assert.IsFalse(File.Exists(f.Disk));
+            Assert.IsNull(DataSdk.Active);
+        }
+
+        [Test] public void GrantHintNeverOverridesConflictingProof() {
+            Assert.Throws<FormatException>(() => NativeWire.Read("{\"context\":\"missing\",\"missing\":true,\"verifiedMissingPlayer\":\"player\",\"proofFailure\":\"RESOLUTION_REQUIRED\",\"copies\":[]}"));
+        }
+
         [Test] public void StartupUnconfirmedEmptyOffersRetryAloneAndNeverPersistsDefaults() {
             using var f = new Scope(); f.Setup(); f.DataBoot();
             var result = f.CloudBoot();

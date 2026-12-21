@@ -1,5 +1,10 @@
 # Change log
 
+## [5.1.2] - 2026-12-21
+
+- Offer an explicit Google permission step when silent verification requires interaction. Recheck storage and the current player after approval before recovering progress or confirming first use.
+- Keep network, account mismatch and changed-save reasons distinct. Closing the prompt or receiving an ambiguous reply leaves progress untouched.
+
 ## [5.1.1] - 2026-12-21
 
 - Report the stage, outcome, status code and elapsed time of Android first-use verification without logging account or save data.

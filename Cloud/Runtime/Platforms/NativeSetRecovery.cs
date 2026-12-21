@@ -109,6 +109,7 @@ namespace RiseOn.Data.Cloud {
                 throw;
             }
         }
+        internal StartupReadIssue Issue { get; private set; }
         private NativeSetIdentity identityValue;
         private (DateTime? time, string device)[] metadata;
         internal DataCloudCopy Describe(int index, string issue) {
@@ -132,6 +133,7 @@ namespace RiseOn.Data.Cloud {
                     read.verifiedMissingPlayer != identityValue.Player || identityValue.Principal != "pgs:" + identityValue.Player))
                     throw new CloudFault(DataCloudCode.OwnerMismatch, "The absence proof does not match this player.");
                 var result = Convert(read, expectedOwner, byteLimit, platform.CanConfirmAbsence || verified);
+                Issue = result.Kind == SetReadKind.Unknown ? read.issue : StartupReadIssue.Unknown;
                 metadata = read.nativeConflict ? read.copies.ConvertAll(copy => (copy.savedUtc, copy.device)).ToArray() : null;
                 return result;
             } catch (CloudFault fault) when (fault.code == DataCloudCode.Offline && !fault.dispatched) {

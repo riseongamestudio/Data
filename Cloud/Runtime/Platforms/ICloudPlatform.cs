@@ -10,11 +10,13 @@ namespace RiseOn.Data.Cloud {
         internal CloudEnvelope envelope;
         internal string issue;
     }
+    internal enum StartupReadIssue { Unknown, Authorization, Account, Network, Changed, Configuration }
     internal sealed class RemoteRead {
         internal List<RemoteCopy> copies = new();
         internal string context;
         internal bool confirmedMissing;
         internal string verifiedMissingPlayer;
+        internal StartupReadIssue issue;
         internal bool nativeConflict;
     }
     internal sealed class CloudFault : Exception {

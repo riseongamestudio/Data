@@ -34,8 +34,7 @@ namespace RiseOn.Data.Cloud {
                     var inspected = await DataSdk.OpenAsync(token);
                     if (!inspected.IsSuccess) return Complete(inspected, token);
                 }
-                var result = await DataCloudSdk.OpenAsync(token, context);
-                return Complete(result, token);
+                return await RecoverAsync(context, token, RequestPermissionAsync);
             } catch (OperationCanceledException) {
                 return BootResult.Canceled("Cloud recovery canceled.");
             } catch (CloudFault fault) when (fault.code == DataCloudCode.Offline || fault.code == DataCloudCode.Unavailable) {
@@ -44,14 +43,54 @@ namespace RiseOn.Data.Cloud {
                 return BootResult.Failed(new BootFailure("RiseOn.Data.Cloud", "Configuration", "Boot", "Cloud recovery failed", "No verified session was released.", Array.Empty<BootAction>(), exception: error));
             }
         }
-        private static BootResult Complete(DataResult result, CancellationToken token) {
+        // A permission dialog may remain open longer than the storage read deadline.
+        // Finish that read first, then start a completely new inspection after consent.
+        internal static async Task<BootResult> RecoverAsync(BootContext context, CancellationToken token,
+            Func<string, CancellationToken, Task<bool>> request) {
+            var state = AuthSdk.State;
+            var issue = StartupReadIssue.Unknown;
+            var result = await DataCloudSdk.OpenAsync(token, context, value => issue = value);
+            if (issue != StartupReadIssue.Authorization || token.IsCancellationRequested || state?.Self == null ||
+                state.Status != AuthStatus.SignedIn || state.Platform != AuthPlatform.Android ||
+                !ReferenceEquals(state, AuthSdk.State) || DataSdk.BootIdentity != null || DataSdk.Active != null)
+                return Complete(result, token, issue);
+            using (context == null ? null : await context.WaitForPlayerAsync(token)) {
+                token.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(state, AuthSdk.State) || DataSdk.BootIdentity != null ||
+                    !await request(state.Self.Id, token)) return Complete(result, token, issue);
+            }
+            token.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(state, AuthSdk.State) || DataSdk.BootIdentity != null)
+                return Complete(result, token, issue);
+            var inspected = await DataSdk.OpenAsync(token);
+            if (!inspected.IsSuccess) return Complete(inspected, token);
+            if (!ReferenceEquals(state, AuthSdk.State)) return Complete(result, token, issue);
+            issue = StartupReadIssue.Unknown;
+            var recheck = await DataCloudSdk.OpenAsync(token, context, value => issue = value);
+            return Complete(recheck, token, issue);
+        }
+        private static Task<bool> RequestPermissionAsync(string player, CancellationToken token) {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            return AndroidCloud.RequestPermissionAsync(player, token);
+#else
+            return Task.FromResult(false);
+#endif
+        }
+        private static BootResult Complete(DataResult result, CancellationToken token, StartupReadIssue issue = StartupReadIssue.Unknown) {
                 if (token.IsCancellationRequested || result.Code is DataCode.Canceled)
                     return BootResult.Canceled("Cloud recovery canceled.");
                 if (result.Code == DataCode.RecoveryRequired) {
                     if (result.Detail == nameof(SetBootPath.Conflict))
                         return Retry("RecoveryConflict", "Choose a verified save to continue. The previous choice may have changed.");
                     if (result.Detail == nameof(SetBootPath.UnconfirmedAbsence))
-                        return Retry("RecoveryUnconfirmed", "The provider could not confirm whether this account has a save.");
+                        return Retry("RecoveryUnconfirmed", issue switch {
+                            StartupReadIssue.Authorization => "Google needs your permission to check for saved progress.",
+                            StartupReadIssue.Account => "The Google account does not match your Play Games profile. Check your account before retrying.",
+                            StartupReadIssue.Network => "Check your internet connection and retry to look for saved progress.",
+                            StartupReadIssue.Changed => "A cloud save appeared during the check. Retry to load it.",
+                            StartupReadIssue.Configuration => "Cloud saves are not configured correctly. Contact support before starting a new game.",
+                            _ => "The provider could not confirm whether this account has a save."
+                        });
                     if (result.Detail == nameof(SetBootPath.UnavailableDefaults))
                         return Retry("RecoveryUnavailable", "The cloud service did not return a verified result.");
                 }

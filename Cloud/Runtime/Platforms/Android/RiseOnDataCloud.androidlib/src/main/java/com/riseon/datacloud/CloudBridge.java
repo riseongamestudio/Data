@@ -29,7 +29,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class CloudBridge {
-    // Diagnostic-only: finite fields, one terminal line for each eligible missing-read proof.
+    // Keep the failure category with its read. A reason alone never grants identity or access.
     // Never include IDs, credentials, scopes, request/response data, URLs, or error text.
     enum ProofStage { APP_METADATA, AUTHORIZE, VERIFY_APPLICATION, LIST_SNAPSHOTS }
     enum ProofStatus { NONE, API, HTTP }
@@ -86,9 +86,19 @@ public final class CloudBridge {
             try { output.write(line); } catch (RuntimeException | LinkageError ignored) { /* Diagnostics cannot change the result. */ }
         }
     }
-    private static void finishProof(TaskCompletionSource<Boolean> completed, boolean value, ProofTrace trace, ProofReason terminal) {
+    static final class ProofResult {
+        final boolean absent;
+        final ProofReason reason;
+        ProofResult(boolean verified, ProofReason reason) {
+            this.absent = verified && reason == ProofReason.VERIFIED_ABSENT;
+            this.reason = this.absent ? reason : reason == ProofReason.VERIFIED_ABSENT || reason == ProofReason.INCOMPLETE
+                ? ProofReason.INTERNAL_FAILURE : reason;
+        }
+    }
+    private static void finishProof(TaskCompletionSource<ProofResult> completed, boolean value, ProofTrace trace, ProofReason terminal) {
         synchronized (trace) {
-            if (completed.trySetResult(value)) trace.emit(terminal);
+            ProofResult result = new ProofResult(value, terminal != null ? terminal : trace.reason);
+            if (completed.trySetResult(result)) trace.emit(result.reason);
         }
     }
     static ProofReason silentProofDenial(boolean resolution, List<String> scopes, String token) {
@@ -96,6 +106,115 @@ public final class CloudBridge {
         if (scopes == null || !scopes.contains(GAMES_SCOPE)) return ProofReason.SCOPE_MISSING;
         if (!validBearer(token)) return ProofReason.TOKEN_UNAVAILABLE;
         return null;
+    }
+    // This UI is outside the read deadline. The caller must re-open storage and
+    // perform a fresh owner-bound read even after Google reports success.
+    private static GrantRequest activeGrant;
+    private static final class GrantRequest {
+        final String player, id;
+        final Callback callback;
+        GrantActivity view;
+        GrantRequest(String player, String id, Callback callback) {
+            this.player = player; this.id = id; this.callback = callback;
+        }
+        void finish(boolean authorized) {
+            if (activeGrant != this) return;
+            activeGrant = null;
+            if (view != null && !view.isFinishing()) view.finish();
+            view = null;
+            callback.complete(authorized ? "granted" : "closed", null, null, null, null, false);
+        }
+    }
+    public static void requestAccess(Activity activity, String player, String id, Callback callback) {
+        activity.runOnUiThread(() -> {
+            if (activeGrant != null || activity.isFinishing() || activity.isDestroyed()) {
+                callback.complete("closed", null, null, null, null, false); return;
+            }
+            GrantRequest request = new GrantRequest(player, id, callback);
+            activeGrant = request;
+            try {
+                activity.startActivity(new android.content.Intent(activity, GrantActivity.class).putExtra("request", id));
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                    if (request.view == null) request.finish(false);
+                }, 10000);
+            } catch (RuntimeException | LinkageError error) { request.finish(false); }
+        });
+    }
+    public static void cancelAccess(String id) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            if (activeGrant != null && activeGrant.id.equals(id)) activeGrant.finish(false);
+        });
+    }
+    public static final class GrantActivity extends Activity {
+        private static final int GRANT = 1901;
+        private GrantRequest request;
+        private AlertDialog prompt;
+        private boolean owns() {
+            return request != null && activeGrant == request && request.view == this && !isFinishing() && !isDestroyed();
+        }
+        @Override protected void onCreate(android.os.Bundle state) {
+            super.onCreate(state);
+            GrantRequest current = activeGrant;
+            if (current == null || !current.id.equals(getIntent().getStringExtra("request")) || current.view != null) {
+                finish(); return;
+            }
+            request = current; current.view = this;
+            if (state != null) { request.finish(false); return; }
+            try {
+                prompt = new AlertDialog.Builder(this)
+                    .setTitle("Check saved progress")
+                    .setMessage("Google needs your permission to check for a saved game. Use the account linked to your Play Games profile. This check will not change your saves.")
+                    .setNegativeButton(android.R.string.cancel, (dialog, button) -> request.finish(false))
+                    .setPositiveButton("Continue with Google", (dialog, button) -> authorize())
+                    .setOnCancelListener(dialog -> request.finish(false)).show();
+            } catch (RuntimeException | LinkageError error) { request.finish(false); }
+        }
+        private void authorize() {
+            if (!owns()) return;
+            try {
+                PlayGames.getPlayersClient(this).getCurrentPlayer().addOnCompleteListener(player -> {
+                    if (!owns()) return;
+                    try {
+                        if (!player.isSuccessful() || !request.player.equals(player.getResult().getPlayerId())) {
+                            request.finish(false); return;
+                        }
+                        Identity.getAuthorizationClient(this).authorize(gamesRequest()).addOnCompleteListener(task -> {
+                            if (!owns()) return;
+                            try {
+                                if (!task.isSuccessful()) { request.finish(false); return; }
+                                AuthorizationResult result = task.getResult();
+                                if (result.hasResolution()) {
+                                    waitingForGoogle = true;
+                                    startIntentSenderForResult(result.getPendingIntent().getIntentSender(), GRANT, null, 0, 0, 0);
+                                } else accept(result);
+                            } catch (Exception | LinkageError error) { request.finish(false); }
+                        });
+                    } catch (RuntimeException | LinkageError error) { request.finish(false); }
+                });
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                    if (owns() && !waitingForGoogle) request.finish(false);
+                }, 12000);
+            } catch (RuntimeException | LinkageError error) { request.finish(false); }
+        }
+        private boolean waitingForGoogle;
+        @Override protected void onActivityResult(int code, int resultCode, android.content.Intent data) {
+            super.onActivityResult(code, resultCode, data);
+            if (!owns() || code != GRANT) return;
+            if (resultCode != RESULT_OK || data == null) { request.finish(false); return; }
+            try { accept(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data)); }
+            catch (Exception | LinkageError error) { request.finish(false); }
+        }
+        private void accept(AuthorizationResult result) {
+            request.finish(result != null && silentProofAllowed(result.hasResolution(), result.getGrantedScopes(), result.getAccessToken()));
+        }
+        @Override protected void onDestroy() {
+            if (prompt != null) prompt.dismiss();
+            if (request != null && request.view == this) request.finish(false);
+            super.onDestroy();
+        }
+    }
+    private static AuthorizationRequest gamesRequest() {
+        return AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(new Scope(GAMES_SCOPE))).build();
     }
     private static AlertDialog activeDialog;
     private static final String GAMES_SCOPE = "https://www.googleapis.com/auth/games_lite";
@@ -177,8 +296,8 @@ public final class CloudBridge {
     // A native empty list has no owner. Only an independent, application-verified
     // bearer credential and complete REST enumeration can add this per-read flag.
     // No PendingIntent is ever launched, token exchanged, or snapshot created here.
-    private static Task<Boolean> confirmMissing(Activity activity, String filename, String expectedPlayer) {
-        TaskCompletionSource<Boolean> completed = new TaskCompletionSource<>();
+    private static Task<ProofResult> confirmMissing(Activity activity, String filename, String expectedPlayer) {
+        TaskCompletionSource<ProofResult> completed = new TaskCompletionSource<>();
         ProofTrace trace = new ProofTrace();
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ABSENCE_TIMEOUT_MS);
         ScheduledFuture<?> timer = absenceDeadlines.schedule(() -> finishProof(completed, false, trace, ProofReason.DEADLINE), ABSENCE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
@@ -190,8 +309,7 @@ public final class CloudBridge {
                 finishProof(completed, false, trace, ProofReason.APP_METADATA_INVALID); timer.cancel(false); return completed.getTask();
             }
             trace.enter(ProofStage.AUTHORIZE);
-            AuthorizationRequest request = AuthorizationRequest.builder()
-                .setRequestedScopes(Collections.singletonList(new Scope(GAMES_SCOPE))).build();
+            AuthorizationRequest request = gamesRequest();
             Identity.getAuthorizationClient(activity).authorize(request).addOnCompleteListener(authorization -> {
                 if (completed.getTask().isComplete()) return;
                 try {
@@ -350,12 +468,13 @@ public final class CloudBridge {
                 Opened opened = task.getResult();
                 close(opened).addOnCompleteListener(closed -> {
                     if (!closed.isSuccessful()) { fail(callback, closed.getException(), false); return; }
-                    Task<Boolean> proof = opened.freshMissing ? confirmMissing(activity, filename, expectedPlayer) : Tasks.forResult(false);
+                    Task<ProofResult> proof = opened.freshMissing ? confirmMissing(activity, filename, expectedPlayer) : Tasks.forResult(null);
                     proof.addOnCompleteListener(verified -> {
                     // Failure leaves the original missing/unknown result untouched.
                     try {
-                        if (verified.isSuccessful() && Boolean.TRUE.equals(verified.getResult()))
-                            opened.json.put("verifiedMissingPlayer", expectedPlayer);
+                        ProofResult result = verified.isSuccessful() ? verified.getResult() : null;
+                        if (result != null && result.absent) opened.json.put("verifiedMissingPlayer", expectedPlayer);
+                        else if (result != null) opened.json.put("proofFailure", result.reason.name());
                     } catch (Exception ignored) { /* Optional proof never changes recovery failure semantics. */ }
                     PlayGames.getPlayersClient(activity).getCurrentPlayer().addOnCompleteListener(after -> {
                         if (!after.isSuccessful()) { fail(callback, after.getException(), false); return; }

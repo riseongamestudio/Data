@@ -136,7 +136,8 @@ namespace RiseOn.Data.Cloud {
             if (resolver == null) DataSdk.RequireCloudRecovery();
 #endif
         }
-        internal static async Task<DataResult> OpenAsync(CancellationToken token, RiseOn.Bootstrap.BootContext context = null) {
+        internal static async Task<DataResult> OpenAsync(CancellationToken token, RiseOn.Bootstrap.BootContext context = null,
+            Action<StartupReadIssue> reportIssue = null) {
             DataResult Deny(string reason) => new DataResult(DataCode.NotInitialized, DataPhase.Catalog, detail:reason);
             if (resetting || opening != null || !DataSdk.WaitingForCloud) return Deny("Core is not waiting for Cloud.");
             if (token.IsCancellationRequested) return new DataResult(DataCode.Canceled, DataPhase.Read);
@@ -233,6 +234,9 @@ namespace RiseOn.Data.Cloud {
                 void DetachLease() { Forget(lease); }
                 if (!recovery.IsCompleted && OwnsGate()) ((SaveSetBoot)gate).DetachSession = DetachLease;
                 var result = await SaveSetOwner.Track(loop, recovery);
+                if (result.Code == DataCode.RecoveryRequired && result.Detail == nameof(SetBootPath.UnconfirmedAbsence)
+                    && binding?.Reader is NativeSetRecovery source && ReferenceEquals(AuthSdk.State, state) && !token.IsCancellationRequested)
+                    reportIssue?.Invoke(source.Issue);
                 var released = result.IsSuccess && Probe() && DataSdk.Active != null;
                 // The Auth handle belongs to the original owner context. A later
                 // SubsystemRegistration may already have a different context.

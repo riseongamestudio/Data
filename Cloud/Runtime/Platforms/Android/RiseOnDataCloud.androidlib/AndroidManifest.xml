@@ -1,1 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.riseon.datacloud"><application /></manifest>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.riseon.datacloud">
+    <application>
+        <activity android:name="com.riseon.datacloud.CloudBridge$GrantActivity"
+            android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
+    </application>
+</manifest>

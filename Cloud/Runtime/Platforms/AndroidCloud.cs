@@ -1,6 +1,7 @@
 ﻿﻿#if UNITY_ANDROID
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 namespace RiseOn.Data.Cloud {
@@ -10,6 +11,23 @@ namespace RiseOn.Data.Cloud {
         private bool disposed;
         public string Name => "Android";
         public event Action Invalidated { add { } remove { } }
+        internal static async Task<bool> RequestPermissionAsync(string player, CancellationToken token) {
+            token.ThrowIfCancellationRequested();
+            var id = Guid.NewGuid().ToString("N");
+            var view = new AndroidCloud();
+            try {
+                var response = view.Call("requestAccess", player, id);
+                using var registration = token.Register(() => DataCloudSdk.Post(() => {
+                    if (response.IsCompleted) return;
+                    using var owner = new AndroidJavaClass("com.riseon.datacloud.CloudBridge");
+                    owner.CallStatic("cancelAccess", id);
+                }));
+                return await response == "granted" && !token.IsCancellationRequested;
+            } finally {
+                // The permission request does not own the conflict chooser.
+                view.disposed = true;
+            }
+        }
         public Task<string> IdentityAsync() { return Task.FromResult("pgs"); }
         // PGS exposes a fresh enumeration, but no account-bound atomic enumeration token.
         // A pre/post player check cannot rule out an unobserved A->B->A switch for an empty result.
