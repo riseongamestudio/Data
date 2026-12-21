@@ -40,6 +40,8 @@ namespace RiseOn.Data {
                 await Task.Run(() => converter.Publish(candidate, cancellation));
                 return new DataResult(DataCode.Imported, DataPhase.Flush,
                     detail: "Complete per-key roster adopted and authenticated primary/backup read back. Original files retained. Boot Data normally.");
+            } catch (SaveBudgetExceededException error) {
+                return new DataResult(DataCode.BudgetExceeded, DataPhase.Envelope, error: error);
             } catch (OperationCanceledException error) {
                 return new DataResult(DataCode.Canceled, phase, error: error);
             } catch (Exception error) when (!(error is OutOfMemoryException)) {

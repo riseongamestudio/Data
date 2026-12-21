@@ -1,5 +1,10 @@
 # Change log
 
+## [5.1.6] - 2026-12-22
+
+- Surface Data 5.2.1 local budget failures as `TooLarge` during sync preflight. Stop before dispatch and retain the last local checkpoint.
+- Preserve `ReceiptFailed` and the remote acceptance flag when a write has already been accepted.
+
 ## [5.1.5] - 2026-12-21
 
 - Request permission for the game's private Drive data during Android first-use verification. A Games-only grant could pass player verification while the snapshot list returned HTTP 401.

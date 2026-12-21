@@ -1,5 +1,10 @@
 # Change log
 
+## [5.2.1] - 2026-12-22
+
+- Report a whole-save size failure as `DataCode.BudgetExceeded` with required and configured byte counts. Preserve the original primary, backup, version and pending flush result.
+- Keep a primary that exceeds the configured read budget out of backup recovery. The save format, configured limits and game identity stay unchanged.
+
 ## [5.2.0] - 2026-12-21
 
 - Validate startup conflict candidates and re-read the complete ordered snapshot before importing a player-selected branch locally. Never acknowledge a canonical server head from a conflict.

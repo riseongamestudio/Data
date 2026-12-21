@@ -75,7 +75,8 @@ namespace RiseOn.Data.Cloud {
                 if (!Current()) return Stale();
                 var flushed = await store.Owner.Wait(store.FlushAsync());
                 if (!Current()) return Stale();
-                if (!flushed.IsSuccess) return Outcome(DataCloudCode.LocalError, DataCloudPhase.Preflight, flushed.Code.ToString());
+                if (!flushed.IsSuccess) return Outcome(flushed.Code == DataCode.BudgetExceeded
+                    ? DataCloudCode.TooLarge : DataCloudCode.LocalError, DataCloudPhase.Preflight, flushed.Code.ToString());
                 if (token.IsCancellationRequested) return Cancel();
                 // Existing unbound local data needs an explicit, separately reviewed
                 // rebind policy. Login or Sync is never authority to claim a guest.
@@ -232,6 +233,7 @@ namespace RiseOn.Data.Cloud {
         private static SyncResult Fault(CloudFault fault, DataCloudPhase phase) =>
             new SyncResult(new[] { new DataCloudResult(default, fault.code, phase, fault.Message, domain: fault.domain, vendorCode: fault.nativeCode) });
         private static SyncResult Local(DataResult result) => Outcome(
+            result.Code is DataCode.BudgetExceeded ? DataCloudCode.TooLarge :
             result.Code is DataCode.Canceled ? DataCloudCode.Canceled :
             result.Code is DataCode.StaleLocal or DataCode.StaleMetadata or DataCode.ExternalChange ? DataCloudCode.StaleLocal : DataCloudCode.LocalError,
             DataCloudPhase.Receipt, result.Code.ToString());

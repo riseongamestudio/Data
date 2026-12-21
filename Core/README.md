@@ -8,6 +8,7 @@ For Unity programmers: `com.riseon.data` saves local snapshots by typed key. The
 - [Installation](#installation)
 - [Overview](#overview)
 - [Quick start](#quick-start)
+- [Save budget](#save-budget)
 - [Migration and legacy](#migration-and-legacy)
 - [Consumer](#consumer)
 - [Tools](#tools)
@@ -44,12 +45,12 @@ Registry users add `com.riseon` at `https://upm.riseongamestudio.com`, `com.annu
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames", "com.cysharp"] }
   ],
-  "dependencies": { "com.riseon.data": "5.2.0" }
+  "dependencies": { "com.riseon.data": "5.2.1" }
 }
 ```
 <!-- /riseon:self-install -->
 
-Git user added `https://github.com/riseongamestudio/Data.git?path=/Core` in Package Manager; dependencies still take the version from the registry as an example. Local developers add `"com.riseon.data": "5.2.0"` to manifest dependencies.
+Git user added `https://github.com/riseongamestudio/Data.git?path=/Core` in Package Manager; dependencies still take the version from the registry as an example. Local developers add `"com.riseon.data": "5.2.1"` to manifest dependencies.
 
 Existing Data per-key users can explicitly convert a complete reviewed generated roster with `DataSdk.AdoptPerKeyAsync` before normal Data boot. The converter keeps original files and metadata, validates all models and current schemas, and durably reads back authenticated whole-set primary/backup using the registered local security profile. Missing or unknown history fails closed. See [existing-user adoption](Documentation~/ExistingUserAdoption.md) for lifecycle, failure and native acceptance requirements.
 
@@ -89,15 +90,21 @@ The caller checks `Code` , `Phase` , `Slot` , `Error` , `Detail` . Getter/Awake 
 
 Gameplay writers call and await checkpoints when progress is needed. Flush waits for write to be received before the barrier's call and error response; Does not read new models, does not sync network, does not promise enough time when killing. No autosave timer or multi-slot transactions.
 
+## Save budget
+
+Set **Save budget (bytes)** under **Project Settings → RiseOn → Data** and apply the configuration. Size it for the largest complete save, including all keys, receipts, metadata, padding and authentication overhead. A separate per-key cloud budget does not raise this limit.
+
+A write that would exceed the limit returns `DataCode.BudgetExceeded` in `DataPhase.Envelope`. The primary and backup stay unchanged. The next flush also reports the failure. For an existing file above the read limit the phase is `Read`. The store leaves that file in place and does not select an older backup or create defaults.
+
+Inspect `result.Error is SaveBudgetExceededException size` for `size.RequiredBytes` and `size.LimitBytes`. To raise the limit, keep the existing game and key IDs, binding mode and provisioned material. Reopen the saved state under the updated configuration and resubmit any uncommitted change from that state.
+
 ## Migration and legacy
 
 Model owner writes `IDataContract<T>` : Migrate gets the old schema/JObject and returns the current JSON schema; Validate throws an error when the model is invalid. Methods have no side effects and run on the main thread. Future Schema blocks writes and does not rollback old backups. Replace the field name/type/meaning to match the old schema/fixture.
 
 The game owner writes `IDataLegacyImporter<T>` with primary/backup relative in persistentDataPath, outside the Data folder. Data reads bytes; importer keeps the old decoder, declares `HasAuxiliaryData` to check related Prefs on the main thread, does not edit the source/reward. When both files are absent but the secondary source has data, Data calls Decode with null bytes to let the game importer create a model from the secondary source; Secondary sources do not cover corrupt legacy files. Generate/Apply and build guard check both PrimaryPath/BackupPath (relative, not empty, not `.` / `..` , outside the zone `RiseOn/Data` ) using the same runtime rules; Just build the importer and read the two property paths, don't call Decode/HasAuxiliaryData or read the save. Importer encounters future schema throwing `DataSchemaException` . Data decode/validate primary then backup, commit/readback before marker. Valid store prevents reimport when killed before marker; marker is present but store/backup is lost, then RecoveryRequired. Old files/Prefs are kept.
 
-The operator finds the file at `persistentDataPath/RiseOn/Data/<guid>.data` , backup `.bak` ; `.tmp` has not been promoted yet, not a checkpoint. Envelope contains slot/schema/codec/version/checkpoint/digest payload and entire envelope. Hash detects corrupted bytes, does not prevent cheating. Recovery keeps primary error to `.rejected-*` , repair keeps checkpoint. Denied/locked/migration error fails to Missing/defaults. ResetAsync explicit keeps the old bytes and commit Missing.
-
-Publishers need to check the target: writer uses File.Replace when there is a target, File.Move when creating a new one, same filesystem, FileStream.Flush(true). Primitive does not support WriteFailed returns; no delete-primary fallback. Primitives do not self-prove directory fsync or durability when power is lost; See separate acceptance evidence before release.
+The whole-set store writes `save-set.data` in the configured storage directory. The previous primary becomes `save-set.data.bak` on a successful replacement. Temporary files are never treated as checkpoints. File access errors leave recovery decisions pending.
 
 ## Consumer
 

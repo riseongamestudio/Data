@@ -72,7 +72,7 @@ namespace RiseOn.Data {
             long plain = 16 + 8 + 4 + 4L + (IsLocal ? value.BookSize : owner.Length);
             foreach (var row in value.Parts.Values) plain = checked(plain + 24 + row.Length);
             var size = Header + (plain / 16 + 1) * 16 + Tag;
-            if (size > Limit) throw new InvalidDataException("Save exceeds the whole-envelope budget.");
+            if (size > Limit) throw new SaveBudgetExceededException(size, Limit);
             return (int)size;
         }
         internal byte[] Seal(SaveSet value) {

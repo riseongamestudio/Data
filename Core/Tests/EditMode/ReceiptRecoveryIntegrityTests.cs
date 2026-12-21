@@ -77,6 +77,119 @@ namespace RiseOn.Data.Tests {
                 }
             }
         }
+        private static SaveSetCodec WithBudget(int bytes) => SaveSetCodec.Portable(DataTestFixture.SyntheticMaterial(),
+            new Guid(DataTestFixture.SyntheticGameId), new Guid(DataTestFixture.SyntheticKeyId), bytes);
+
+        [Test] public void CombinedSaveBudgetRejectsOneMoreByteWithoutChangingEitherFile() {
+            using var small = WithBudget(4096);
+            using var large = WithBudget(1048576);
+            var catalog = Catalog();
+            var other = new DataKey<Model>(new Guid("55555555-5555-5555-5555-555555555555"), "Second", 1, contract);
+            catalog.Add(other, () => new Model());
+            var one = catalog.Capture(key, new Model { Coins = 9 });
+            var two = catalog.Capture(other, new Model { Coins = 43 });
+            // Two manifest rows. Use legal JSON whitespace so the next decimal digit
+            // puts the combined payload exactly on a new padding block.
+            var padded = two.Capture().Concat(Enumerable.Repeat((byte)' ', 3935 - one.Length - two.Length)).ToArray();
+            var seed = new SaveSet(Version, 1, new[] { one, new SavePart(other.Id, 1, padded) }, Array.Empty<byte>());
+            var original = small.Seal(seed);
+            Assert.AreEqual(4091, original.Length);
+            File.WriteAllBytes(path, original);
+            var backup = small.Seal(seed);
+            File.WriteAllBytes(path + ".bak", backup);
+            SaveSetStore Open(SaveSetCodec profile) {
+                var store = new SaveSetStore(new SaveSetFile(root, profile, files), catalog);
+                stores.Add(store);
+                Assert.AreEqual(DataCode.Loaded, context.Complete(store.OpenAsync()).Code);
+                return store;
+            }
+            var first = Open(small);
+            var version = first.Load(key).Version;
+            var update = new Model { Coins = 10 };
+            var rejected = context.Complete(first.SaveAsync(key, update, version));
+            Assert.AreEqual(DataCode.BudgetExceeded, rejected.Code);
+            Assert.AreEqual(DataPhase.Envelope, rejected.Phase);
+            Assert.IsFalse(rejected.IsSuccess);
+            var error = (SaveBudgetExceededException)rejected.Error;
+            Assert.AreEqual(4107L, error.RequiredBytes);
+            Assert.AreEqual(4096, error.LimitBytes);
+            Assert.AreEqual(DataCode.BudgetExceeded, context.Complete(first.FlushAsync()).Code);
+            Assert.AreEqual(DataCode.Success, context.Complete(first.FlushAsync()).Code);
+            Assert.AreEqual(version, first.Load(key).Version);
+            Assert.AreEqual(9, first.Load(key).Value.Coins);
+            Assert.AreEqual(0, writes);
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(path));
+            CollectionAssert.AreEqual(backup, File.ReadAllBytes(path + ".bak"));
+            Assert.IsFalse(File.Exists(path + ".tmp"));
+            Assert.IsTrue(context.Complete(first.CloseAsync()).IsSuccess);
+            var raised = Open(large);
+            Assert.AreEqual(DataCode.CommittedLocal, context.Complete(raised.SaveAsync(key, update, raised.Load(key).Version)).Code);
+            Assert.IsTrue(context.Complete(raised.CloseAsync()).IsSuccess);
+            Assert.AreEqual(4107, new FileInfo(path).Length);
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(path + ".bak"));
+            var reopened = Open(large);
+            Assert.AreEqual(10, reopened.Load(key).Value.Coins);
+            Assert.AreEqual(43, reopened.Load(other).Value.Coins);
+            CollectionAssert.AreEqual(padded, reopened.Current.Parts[other.Id].Capture());
+        }
+
+        [Test] public void OversizedPrimaryCannotSelectAnOlderBackupOrDefaults() {
+            Write(Set(6), ".bak");
+            var primary = codec.Seal(Set(9, new byte[4096]));
+            File.WriteAllBytes(path, primary);
+            using var limited = WithBudget(4096);
+            var store = new SaveSetStore(new SaveSetFile(root, limited, files), Catalog());
+            stores.Add(store);
+            var result = context.Complete(store.OpenAsync());
+            Assert.AreEqual(DataCode.BudgetExceeded, result.Code);
+            Assert.AreEqual(DataPhase.Read, result.Phase);
+            Assert.AreEqual(primary.Length, ((SaveBudgetExceededException)result.Error).RequiredBytes);
+            Assert.IsFalse(store.Ready);
+            Assert.IsNull(store.RecoveryOrigin);
+            Assert.AreEqual(0, writes);
+            Assert.AreEqual(0, defaults);
+            CollectionAssert.AreEqual(primary, File.ReadAllBytes(path));
+        }
+
+        [Test] public void ReceiptOverflowRetainsHeadAndDoesNotMislabelIoFailures() {
+            Write(Set(12));
+            using var limited = WithBudget(4096);
+            var store = new SaveSetStore(new SaveSetFile(root, limited, files), Catalog());
+            stores.Add(store);
+            Assert.AreEqual(DataCode.Loaded, context.Complete(store.OpenAsync()).Code);
+            var before = store.Current;
+            var result = context.Complete(store.UpdateReceiptAsync(key, "probe", new byte[4096], default, () => true, default));
+            Assert.AreEqual(DataCode.BudgetExceeded, result.Code);
+            Assert.AreEqual(DataPhase.Envelope, result.Phase);
+            Assert.Greater(((SaveBudgetExceededException)result.Error).RequiredBytes, 4096);
+            Assert.AreEqual(0, writes);
+            Assert.AreSame(before, store.Current);
+            Assert.AreEqual(DataCode.BudgetExceeded, context.Complete(store.FlushAsync()).Code);
+            files.fault = (phase, _) => { if (phase == DataPhase.TempWrite) throw new IOException("Disk unavailable."); };
+            var fault = context.Complete(store.SaveAsync(key, new Model { Coins = 13 }, store.Load(key).Version));
+            Assert.AreEqual(DataCode.WriteFailed, fault.Code);
+            Assert.AreEqual(DataCode.WriteFailed, context.Complete(store.FlushAsync()).Code);
+            Assert.AreSame(before, store.Current);
+        }
+
+        [TestCase(4090, false)]
+        [TestCase(4091, true)]
+        [TestCase(4096, true)]
+        public void BoundCodecAcceptsExactEnvelopeLimit(int budget, bool fits) {
+            using var bound = SaveSetCodec.Bound(DataTestFixture.SyntheticMaterial(), new Guid(DataTestFixture.SyntheticGameId),
+                new Guid(DataTestFixture.SyntheticKeyId), budget, new byte[] { 1, 2, 3 });
+            var set = new SaveSet(Version, 1, new[] { new SavePart(key.Id, 1, new byte[3959]) }, Array.Empty<byte>());
+            if (!fits) {
+                var error = Assert.Throws<SaveBudgetExceededException>(() => bound.Seal(set));
+                Assert.AreEqual(4091L, error.RequiredBytes);
+                Assert.AreEqual(budget, error.LimitBytes);
+                return;
+            }
+            var bytes = bound.Seal(set);
+            Assert.AreEqual(4091, bytes.Length);
+            Assert.AreEqual(3959, bound.Open(bytes).Parts[key.Id].Length);
+        }
+
         private DataKey<Model> Key(int schema) => new DataKey<Model>(new Guid("33333333-3333-3333-3333-333333333333"), "ReceiptProgress", schema, contract);
         private SaveSetCatalog Catalog(bool addKey = false) {
             var catalog = new SaveSetCatalog();

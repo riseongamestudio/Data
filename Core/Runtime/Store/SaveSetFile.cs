@@ -46,7 +46,7 @@ namespace RiseOn.Data {
             try {
                 using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
                 // Do not treat an unsupported size, transient short read or an OS error as permission to reset.
-                if (stream.Length > codec.Limit) throw new IOException("Stored set exceeds the current read budget.");
+                if (stream.Length > codec.Limit) throw new SaveBudgetExceededException(stream.Length, codec.Limit);
                 var bytes = new byte[checked((int)stream.Length)];
                 for (int offset = 0; offset < bytes.Length;) {
                     int n = stream.Read(bytes, offset, bytes.Length - offset);

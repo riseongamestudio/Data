@@ -121,7 +121,7 @@ namespace RiseOn.Data {
             Enqueue(() => {
                 var failure = firstError;
                 firstError = null;
-                done.SetResult(new Outcome(failure == null ? DataCode.Success : DataCode.WriteFailed, head.Value, failure));
+                done.SetResult(new Outcome(failure == null ? DataCode.Success : FailureCode(failure), head.Value, failure));
             });
             return done.Task;
         }
@@ -130,9 +130,11 @@ namespace RiseOn.Data {
             pending = null;
             if (batch != null) Enqueue(() => Write(batch));
         }
+        private static DataCode FailureCode(Exception error) =>
+            error is SaveBudgetExceededException ? DataCode.BudgetExceeded : DataCode.WriteFailed;
         private Outcome Failed(Exception error) {
             firstError ??= error;
-            return new Outcome(DataCode.WriteFailed, head.Value, error);
+            return new Outcome(FailureCode(error), head.Value, error);
         }
         private Outcome Commit(SaveSet next) {
             head = store.Commit(head, next);

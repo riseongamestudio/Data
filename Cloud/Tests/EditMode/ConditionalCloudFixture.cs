@@ -41,6 +41,7 @@ namespace RiseOn.Data.Cloud.Tests {
         internal bool ConditionalSupported = true;
         internal bool LegacyConflictRead;
         internal int Budget = 3000000;
+        internal int LocalBudget = 3000000;
         internal string Root { get; private set; }
         internal object Runtime, Actor, Binding;
         internal DataCloudConflict LastConflict;
@@ -118,7 +119,7 @@ namespace RiseOn.Data.Cloud.Tests {
                 var add = catalog.GetType().GetMethod("Add", Hidden).MakeGenericMethod(typeof(CloudProgress));
                 add.Invoke(catalog, new object[] { Key, (Func<CloudProgress>)(() => new CloudProgress()), null });
                 add.Invoke(catalog, new object[] { Sibling, (Func<CloudProgress>)(() => new CloudProgress { Level = 100 }), null });
-                var codec = Call(TypeOf("SaveSetCodec"), "Bound", material, game, secret, 3000000, new byte[] { 9, 2 });
+                var codec = Call(TypeOf("SaveSetCodec"), "Bound", material, game, secret, LocalBudget, new byte[] { 9, 2 });
                 return Activator.CreateInstance(register.GetParameters()[0].ParameterType.GenericTypeArguments[0], Root, codec, catalog);
             });
             register.Invoke(null, new object[] { factory, false, null });
@@ -159,7 +160,7 @@ namespace RiseOn.Data.Cloud.Tests {
             SetAuth(null); Open();
         }
         private object DiskSet() {
-            using var codec = (IDisposable)Call(TypeOf("SaveSetCodec"), "Bound", material, game, secret, 3000000, new byte[] { 9, 2 });
+            using var codec = (IDisposable)Call(TypeOf("SaveSetCodec"), "Bound", material, game, secret, LocalBudget, new byte[] { 9, 2 });
             return Call(codec, "Open", Disk);
         }
         internal object DiskBook() => Call(TypeOf("SetCloudBook"), "Read", Get(DiskSet(), "Book"));

@@ -253,6 +253,21 @@ namespace RiseOn.Data.Cloud.Tests {
             var seen = new List<DataCloudChange>(); var observer = DataCloudSdk.ObserveChanges(seen.Add); Assert.That(seen.Count, Is.EqualTo(1)); Assert.That(seen[0].Slot, Is.EqualTo(Guid.Empty));
             await Save(1); Assert.That(seen.Count, Is.EqualTo(2)); observer.Dispose(); await Save(2); Assert.That(seen.Count, Is.EqualTo(2)); Assert.That(seen.Select(v => v.Version).Distinct().Count(), Is.EqualTo(2));
         });
+        [Test] public void LocalEnvelopeOverflowStopsSyncBeforeDispatch() => Run(async () => {
+            f.LocalBudget = 4096; f.Restart(); await Save(1);
+            var original = f.Disk;
+            var save = await DataSdk.SaveAsync(f.Key, new CloudProgress { Level = 2, Padding = new string('x', 4096) }, DataSdk.Load(f.Key).Version);
+            Assert.That(save.Code, Is.EqualTo(DataCode.BudgetExceeded));
+            Assert.That(save.Phase, Is.EqualTo(DataPhase.Envelope));
+            var sync = await Sync();
+            Assert.That(sync.Code, Is.EqualTo(DataCloudCode.TooLarge));
+            Assert.That(sync.Phase, Is.EqualTo(DataCloudPhase.Preflight));
+            Assert.That(sync.RemoteAccepted, Is.False);
+            Assert.That(f.Writes, Is.Zero);
+            Assert.That(f.Pending, Is.False);
+            Assert.That(f.Level, Is.EqualTo(1));
+            CollectionAssert.AreEqual(original, f.Disk);
+        });
         [Test] public void WholeEnvelopeBudgetRejectsBeforeDispatch() => Run(async () => {
             f.Budget = 512; f.Restart(); await Save(1); await f.AddLargeSibling();
             Assert.That((await Sync()).Code, Is.EqualTo(DataCloudCode.TooLarge)); Assert.That(f.Writes, Is.Zero); Assert.That(f.Pending, Is.False);

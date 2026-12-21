@@ -267,7 +267,7 @@ namespace RiseOn.Data {
             // Only creating/replacing a remote head requires conditional writes.
             if (current.Provider == null) return Stop(SetSyncStep.Unsupported);
             try { current.Codec.Size(local); }
-            catch (InvalidDataException) { return Stop(SetSyncStep.TooLarge); }
+            catch (SaveBudgetExceededException) { return Stop(SetSyncStep.TooLarge); }
             var codec = current.Codec;
             var plan = await Task.Run(() => {
                 var wire = codec.Seal(local);
@@ -312,7 +312,7 @@ namespace RiseOn.Data {
             if (choice == SetChoice.KeepLocal) {
                 var codec = current.Codec;
                 try { codec.Size(local); }
-                catch (InvalidDataException) { return Stop(SetSyncStep.TooLarge); }
+                catch (SaveBudgetExceededException) { return Stop(SetSyncStep.TooLarge); }
                 upload = await Task.Run(() => codec.Seal(local));
             } else if (choice == SetChoice.TakeRemote) {
                 if (selected < 0 || selected >= fresh.Branches.Length) return Stop(SetSyncStep.Invalid);

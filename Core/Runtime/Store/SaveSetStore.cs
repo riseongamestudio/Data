@@ -36,11 +36,18 @@ namespace RiseOn.Data {
             if (owner != Thread.CurrentThread.ManagedThreadId || SynchronizationContext.Current != context)
                 throw new InvalidOperationException("Call from the owning main thread context.");
         }
-        private static DataResult Failure(Exception error, DataPhase phase, DataCode fallback) =>
-            new DataResult(error is PerKeyAdoptionRequiredException ? DataCode.UpgradeRequired :
-                error is DataSchemaException || error is NotSupportedException && phase == DataPhase.Read
-                ? DataCode.UnsupportedSchema : error is MigrationException ? DataCode.MigrationFailed : fallback,
-                phase, error: error);
+        private static DataResult Failure(Exception error, DataPhase phase, DataCode fallback) {
+            if (error is SaveBudgetExceededException)
+                return new DataResult(DataCode.BudgetExceeded, phase == DataPhase.Read ? DataPhase.Read : DataPhase.Envelope, error: error);
+            var code = error switch {
+                PerKeyAdoptionRequiredException => DataCode.UpgradeRequired,
+                DataSchemaException => DataCode.UnsupportedSchema,
+                NotSupportedException when phase == DataPhase.Read => DataCode.UnsupportedSchema,
+                MigrationException => DataCode.MigrationFailed,
+                _ => fallback
+            };
+            return new DataResult(code, phase, error: error);
+        }
 
         internal async Task<DataResult> OpenAsync(CancellationToken token = default) {
             Check();
@@ -208,7 +215,8 @@ namespace RiseOn.Data {
                 var outcome = await Owner.Wait(work);
                 if (!Owner.Recovering) Check();
                 var metadata = id == Guid.Empty && replacementCause == null;
-                var phase = metadata ? DataPhase.Metadata :
+                var phase = outcome.Code == DataCode.BudgetExceeded ? DataPhase.Envelope :
+                    metadata ? DataPhase.Metadata :
                     outcome.Code == DataCode.StaleLocal ? DataPhase.Version : DataPhase.Promote;
                 if (outcome.Code != DataCode.CommittedLocal)
                     return new DataResult<DataCommit>(outcome.Code, phase, id, error: outcome.Error);

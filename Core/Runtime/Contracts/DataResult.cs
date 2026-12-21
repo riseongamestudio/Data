@@ -1,8 +1,19 @@
 ﻿﻿using System;
 using System.Collections.Generic;
 namespace RiseOn.Data {
-    public enum DataCode { Loaded, Missing, Recovered, Imported, CommittedLocal, Success, NotInitialized, InvalidKey, InvalidModel, UnsupportedSchema, MigrationFailed, Corrupt, RecoveryRequired, ReadFailed, WriteFailed, StaleLocal, StaleMetadata, ExternalChange, Canceled, Unsupported, UpgradeRequired }
+    public enum DataCode { Loaded, Missing, Recovered, Imported, CommittedLocal, Success, NotInitialized, InvalidKey, InvalidModel, UnsupportedSchema, MigrationFailed, Corrupt, RecoveryRequired, ReadFailed, WriteFailed, StaleLocal, StaleMetadata, ExternalChange, Canceled, Unsupported, UpgradeRequired, BudgetExceeded }
     public enum DataPhase { Catalog, Read, Envelope, Decode, Validate, LegacyRead, LegacyDecode, Capture, Version, TempWrite, TempVerify, Backup, Promote, Repair, Marker, Metadata, Flush, Observer }
+    /// <summary>The complete save exceeds the configured byte ceiling. The exception contains no save contents.</summary>
+    public sealed class SaveBudgetExceededException : System.IO.IOException {
+        public long RequiredBytes { get; }
+        public int LimitBytes { get; }
+        internal SaveBudgetExceededException(long requiredBytes, int limitBytes)
+            : base($"Save requires {requiredBytes} bytes. The configured save budget is {limitBytes} bytes.") {
+            RequiredBytes = requiredBytes;
+            LimitBytes = limitBytes;
+        }
+    }
+
     public readonly struct LocalVersion : IEquatable<LocalVersion> {
         internal readonly Guid value;
         internal LocalVersion(Guid value) { this.value = value; }
