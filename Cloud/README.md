@@ -71,7 +71,7 @@ Dev uses the registry version according to the following entry; When developing 
 
 <!-- riseon:self-install -->
 ```json
-{ "dependencies": { "com.riseon.data.cloud": "5.1.0" } }
+{ "dependencies": { "com.riseon.data.cloud": "5.1.1" } }
 ```
 <!-- /riseon:self-install -->
 
@@ -132,6 +132,8 @@ Editor simulation seeds the entire committed save set using the empty GUID. It d
 Whole-set synchronization never treats SDK acceptance as success. `Ready` requires an independently authenticated matching head or an applied valid remote choice. `ReceiptFailed` with `RemoteAccepted=true` means the exact pending head was observed but local bookkeeping failed. Cancellation, changed identity or a lost response can leave `UnknownOutcome`; pending remains until exact readback or an audited permanent rejection proof. A newer local checkpoint can remain dirty after an older pending upload is acknowledged.
 
 Android checks the native player before and after a fresh enumeration. If the slot is missing, the bridge requests a silent `games_lite` grant. It never launches a consent or account picker. With the same in-memory credential it checks [the application and player](https://developer.android.com/games/services/web/api/rest/v1/applications/verify) and reads [all snapshot pages for that player](https://developer.android.com/games/services/web/api/rest/v1/snapshots/list). Only a complete matching response with no target slot can confirm first use. Missing grants, stale data, mismatches, incomplete responses and deadlines keep the result unconfirmed. A signed-in Games session alone may lack the grant. No token is returned to Unity. This read adds no conditional-write capability.
+
+For Android startup diagnostics, filter logcat by `RiseOnCloudProof`. Each first-use check reports its final stage, reason, status type, numeric status and elapsed milliseconds once. A resolution request leaves the cloud state unconfirmed. The log contains no player ID, credential, filename, URL or response body.
 
 The stock iOS whole-set identity operation stops with `Unsupported` before using its device-local ubiquity-token mapping. That mapping cannot identify the same iCloud account across devices. A stable cross-device account binding and independent native validation are required before whole-set recovery can be supported there.
 

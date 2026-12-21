@@ -29,6 +29,74 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class CloudBridge {
+    // Diagnostic-only: finite fields, one terminal line for each eligible missing-read proof.
+    // Never include IDs, credentials, scopes, request/response data, URLs, or error text.
+    enum ProofStage { APP_METADATA, AUTHORIZE, VERIFY_APPLICATION, LIST_SNAPSHOTS }
+    enum ProofStatus { NONE, API, HTTP }
+    enum ProofReason {
+        INCOMPLETE, APP_METADATA_INVALID, AUTHORIZATION_FAILED, AUTHORIZATION_EMPTY,
+        RESOLUTION_REQUIRED, SCOPE_MISSING, TOKEN_UNAVAILABLE, INPUT_INVALID,
+        VERIFY_KIND_INVALID, VERIFY_OWNER_MISMATCH, LIST_KIND_INVALID,
+        ITEMS_INVALID, ITEM_KIND_INVALID, MATCHING_SNAPSHOT_EXISTS,
+        PAGE_TOKEN_INVALID, PAGE_TOKEN_REPEATED, PAGE_LIMIT,
+        HTTP_STATUS, CONTENT_TYPE_INVALID, RESPONSE_TOO_LARGE, RESPONSE_MALFORMED,
+        DEADLINE, HTTP_TIMEOUT, IO_FAILURE, LINKAGE_FAILURE, INTERNAL_FAILURE, VERIFIED_ABSENT
+    }
+    interface ProofLog { void write(String line); }
+    static final class ProofTrace {
+        final long started = System.nanoTime();
+        final ProofLog output;
+        ProofStage stage = ProofStage.APP_METADATA;
+        ProofReason reason = ProofReason.INCOMPLETE;
+        ProofStatus statusType = ProofStatus.NONE;
+        int status = -1;
+        boolean emitted;
+        ProofTrace() { this(line -> android.util.Log.i("RiseOnCloudProof", line)); }
+        ProofTrace(ProofLog output) { this.output = output; }
+        synchronized void enter(ProofStage value) {
+            if (emitted) return;
+            stage = value; reason = ProofReason.INCOMPLETE; statusType = ProofStatus.NONE; status = -1;
+        }
+        synchronized void note(ProofReason value) { if (!emitted) reason = value; }
+        synchronized void status(ProofStatus type, int value) {
+            if (emitted) return;
+            statusType = type;
+            status = type == ProofStatus.HTTP ? (value >= 100 && value <= 599 ? value : -1) :
+                type == ProofStatus.API ? (value >= -1 && value <= 65535 ? value : -1) : -1;
+        }
+        synchronized void exception(Throwable error) {
+            if (emitted || reason != ProofReason.INCOMPLETE) return;
+            if (error instanceof ApiException) status(ProofStatus.API, ((ApiException)error).getStatusCode());
+            reason = error instanceof ApiException && stage == ProofStage.AUTHORIZE ? ProofReason.AUTHORIZATION_FAILED :
+                error instanceof TimeoutException ? ProofReason.DEADLINE :
+                error instanceof java.net.SocketTimeoutException ? ProofReason.HTTP_TIMEOUT :
+                error instanceof java.nio.charset.CharacterCodingException ? ProofReason.RESPONSE_MALFORMED :
+                error instanceof java.io.IOException ? ProofReason.IO_FAILURE :
+                error instanceof LinkageError ? ProofReason.LINKAGE_FAILURE :
+                error instanceof JSONException || error instanceof IllegalArgumentException ? ProofReason.RESPONSE_MALFORMED : ProofReason.INTERNAL_FAILURE;
+        }
+        synchronized void emit(ProofReason terminal) {
+            if (emitted) return;
+            if (terminal != null) reason = terminal;
+            if (reason == ProofReason.INCOMPLETE) reason = ProofReason.INTERNAL_FAILURE;
+            emitted = true;
+            long elapsed = Math.max(0, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+            String line = "stage=" + stage.name() + " reason=" + reason.name() +
+                " statusType=" + statusType.name() + " status=" + status + " elapsedMs=" + elapsed;
+            try { output.write(line); } catch (RuntimeException | LinkageError ignored) { /* Diagnostics cannot change the result. */ }
+        }
+    }
+    private static void finishProof(TaskCompletionSource<Boolean> completed, boolean value, ProofTrace trace, ProofReason terminal) {
+        synchronized (trace) {
+            if (completed.trySetResult(value)) trace.emit(terminal);
+        }
+    }
+    static ProofReason silentProofDenial(boolean resolution, List<String> scopes, String token) {
+        if (resolution) return ProofReason.RESOLUTION_REQUIRED;
+        if (scopes == null || !scopes.contains(GAMES_SCOPE)) return ProofReason.SCOPE_MISSING;
+        if (!validBearer(token)) return ProofReason.TOKEN_UNAVAILABLE;
+        return null;
+    }
     private static AlertDialog activeDialog;
     private static final String GAMES_SCOPE = "https://www.googleapis.com/auth/games_lite";
     private static final long ABSENCE_TIMEOUT_MS = 8000;
@@ -111,23 +179,34 @@ public final class CloudBridge {
     // No PendingIntent is ever launched, token exchanged, or snapshot created here.
     private static Task<Boolean> confirmMissing(Activity activity, String filename, String expectedPlayer) {
         TaskCompletionSource<Boolean> completed = new TaskCompletionSource<>();
+        ProofTrace trace = new ProofTrace();
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ABSENCE_TIMEOUT_MS);
-        ScheduledFuture<?> timer = absenceDeadlines.schedule(() -> completed.trySetResult(false), ABSENCE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        ScheduledFuture<?> timer = absenceDeadlines.schedule(() -> finishProof(completed, false, trace, ProofReason.DEADLINE), ABSENCE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         try {
             Object value = activity.getPackageManager().getApplicationInfo(activity.getPackageName(), PackageManager.GET_META_DATA)
                 .metaData.get("com.google.android.gms.games.APP_ID");
             String appId = value instanceof String ? (String)value : null;
             if (appId == null || !appId.matches("[0-9]{1,40}")) {
-                completed.trySetResult(false); timer.cancel(false); return completed.getTask();
+                finishProof(completed, false, trace, ProofReason.APP_METADATA_INVALID); timer.cancel(false); return completed.getTask();
             }
+            trace.enter(ProofStage.AUTHORIZE);
             AuthorizationRequest request = AuthorizationRequest.builder()
                 .setRequestedScopes(Collections.singletonList(new Scope(GAMES_SCOPE))).build();
             Identity.getAuthorizationClient(activity).authorize(request).addOnCompleteListener(authorization -> {
                 if (completed.getTask().isComplete()) return;
                 try {
                     AuthorizationResult result = authorization.isSuccessful() ? authorization.getResult() : null;
-                    if (result == null || !silentProofAllowed(result.hasResolution(), result.getGrantedScopes(), result.getAccessToken())) {
-                        completed.trySetResult(false); timer.cancel(false); return;
+                    if (!authorization.isSuccessful()) {
+                        Exception error = authorization.getException();
+                        if (error instanceof ApiException) trace.status(ProofStatus.API, ((ApiException)error).getStatusCode());
+                        finishProof(completed, false, trace, ProofReason.AUTHORIZATION_FAILED); timer.cancel(false); return;
+                    }
+                    if (result == null) {
+                        finishProof(completed, false, trace, ProofReason.AUTHORIZATION_EMPTY); timer.cancel(false); return;
+                    }
+                    ProofReason denial = silentProofDenial(result.hasResolution(), result.getGrantedScopes(), result.getAccessToken());
+                    if (denial != null) {
+                        finishProof(completed, false, trace, denial); timer.cancel(false); return;
                     }
                     // Token stays inside this operation; never log or return it to Unity.
                     String token = result.getAccessToken();
@@ -135,13 +214,15 @@ public final class CloudBridge {
                         boolean absent = false;
                         try {
                             if (!completed.getTask().isComplete())
-                                absent = verifyMissing(appId, filename, expectedPlayer, token, deadline, CloudBridge::proofGet);
-                        } catch (Exception | LinkageError ignored) { /* Optional proof fails closed. */ }
-                        completed.trySetResult(absent && System.nanoTime() - deadline < 0); timer.cancel(false);
+                                absent = verifyMissing(appId, filename, expectedPlayer, token, deadline,
+                                    (path, bearer, until) -> proofGet(path, bearer, until, trace), trace);
+                        } catch (Exception | LinkageError error) { trace.exception(error); }
+                        boolean timely = System.nanoTime() - deadline < 0;
+                        finishProof(completed, absent && timely, trace, !timely ? ProofReason.DEADLINE : null); timer.cancel(false);
                     });
-                } catch (Exception | LinkageError ignored) { completed.trySetResult(false); timer.cancel(false); }
+                } catch (Exception | LinkageError error) { trace.exception(error); finishProof(completed, false, trace, null); timer.cancel(false); }
             });
-        } catch (Exception | LinkageError ignored) { completed.trySetResult(false); timer.cancel(false); }
+        } catch (Exception | LinkageError error) { trace.exception(error); finishProof(completed, false, trace, null); timer.cancel(false); }
         return completed.getTask();
     }
     interface ProofHttp { JSONObject get(String path, String bearer, long deadline) throws Exception; }
@@ -161,41 +242,50 @@ public final class CloudBridge {
     }
     private static String encode(String value) throws Exception { return URLEncoder.encode(value, "UTF-8").replace("+", "%20"); }
     static boolean verifyMissing(String appId, String filename, String player, String token, long deadline, ProofHttp http) throws Exception {
+        return verifyMissing(appId, filename, player, token, deadline, http, new ProofTrace(line -> {}));
+    }
+    static boolean verifyMissing(String appId, String filename, String player, String token, long deadline, ProofHttp http, ProofTrace trace) throws Exception {
         proofTime(deadline);
         if (appId == null || !appId.matches("[0-9]{1,40}") || filename == null || filename.trim().isEmpty() || filename.length() > 1024 ||
-            player == null || player.trim().isEmpty() || player.length() > 512 || !validBearer(token)) return false;
+            player == null || player.trim().isEmpty() || player.length() > 512 || !validBearer(token)) { trace.note(ProofReason.INPUT_INVALID); return false; }
+        trace.enter(ProofStage.VERIFY_APPLICATION);
         JSONObject identity = http.get("applications/" + encode(appId) + "/verify", token, deadline);
         proofTime(deadline);
-        if (!"games#applicationVerifyResponse".equals(requiredString(identity, "kind")) ||
-            !player.equals(requiredString(identity, "player_id"))) return false;
+        if (!"games#applicationVerifyResponse".equals(requiredString(identity, "kind"))) { trace.note(ProofReason.VERIFY_KIND_INVALID); return false; }
+        if (!player.equals(requiredString(identity, "player_id"))) { trace.note(ProofReason.VERIFY_OWNER_MISMATCH); return false; }
         String pageToken = null;
         Set<String> seen = new HashSet<>();
         for (int page = 0; page < 64; page++) {
             proofTime(deadline);
+            trace.enter(ProofStage.LIST_SNAPSHOTS);
             String path = "players/" + encode(player) + "/snapshots?maxResults=25" +
                 (pageToken == null ? "" : "&pageToken=" + encode(pageToken));
             JSONObject list = http.get(path, token, deadline);
             proofTime(deadline);
-            if (!"games#snapshotListResponse".equals(requiredString(list, "kind"))) return false;
+            if (!"games#snapshotListResponse".equals(requiredString(list, "kind"))) { trace.note(ProofReason.LIST_KIND_INVALID); return false; }
             if (list.has("items")) {
                 Object rows = list.get("items");
-                if (!(rows instanceof JSONArray)) return false;
+                if (!(rows instanceof JSONArray)) { trace.note(ProofReason.ITEMS_INVALID); return false; }
                 JSONArray snapshots = (JSONArray)rows;
-                if (snapshots.length() > 1000) return false;
+                if (snapshots.length() > 1000) { trace.note(ProofReason.ITEMS_INVALID); return false; }
                 for (int row = 0; row < snapshots.length(); row++) {
                     JSONObject snapshot = snapshots.getJSONObject(row);
-                    if (!"games#snapshot".equals(requiredString(snapshot, "kind"))) return false;
+                    if (!"games#snapshot".equals(requiredString(snapshot, "kind"))) { trace.note(ProofReason.ITEM_KIND_INVALID); return false; }
                     requiredString(snapshot, "id");
-                    if (filename.equals(requiredString(snapshot, "uniqueName"))) return false;
+                    if (filename.equals(requiredString(snapshot, "uniqueName"))) { trace.note(ProofReason.MATCHING_SNAPSHOT_EXISTS); return false; }
                 }
             }
-            if (!list.has("nextPageToken")) { proofTime(deadline); return true; }
+            if (!list.has("nextPageToken")) { proofTime(deadline); trace.note(ProofReason.VERIFIED_ABSENT); return true; }
             pageToken = requiredString(list, "nextPageToken");
-            if (pageToken.length() > 8192 || !seen.add(pageToken)) return false;
+            if (pageToken.length() > 8192) { trace.note(ProofReason.PAGE_TOKEN_INVALID); return false; }
+            if (!seen.add(pageToken)) { trace.note(ProofReason.PAGE_TOKEN_REPEATED); return false; }
         }
-        return false;
+        trace.note(ProofReason.PAGE_LIMIT); return false;
     }
     private static JSONObject proofGet(String path, String token, long deadline) throws Exception {
+        return proofGet(path, token, deadline, new ProofTrace(line -> {}));
+    }
+    static JSONObject proofGet(String path, String token, long deadline, ProofTrace trace) throws Exception {
         proofTime(deadline);
         HttpsURLConnection connection = (HttpsURLConnection)new URL("https://games.googleapis.com/games/v1/" + path).openConnection();
         try {
@@ -204,16 +294,18 @@ public final class CloudBridge {
             connection.setInstanceFollowRedirects(false); connection.setUseCaches(false);
             connection.setRequestMethod("GET"); connection.setRequestProperty("Accept", "application/json");
             connection.setRequestProperty("Authorization", "Bearer " + token);
-            if (connection.getResponseCode() != 200) throw new IllegalStateException("Read proof was unavailable.");
+            int responseCode = connection.getResponseCode();
+            trace.status(ProofStatus.HTTP, responseCode);
+            if (responseCode != 200) { trace.note(ProofReason.HTTP_STATUS); throw new IllegalStateException("Read proof was unavailable."); }
             String type = connection.getContentType();
             if (type == null || !"application/json".equals(type.split(";", 2)[0].trim().toLowerCase(Locale.ROOT)))
-                throw new IllegalStateException("Read proof response was not JSON.");
+                { trace.note(ProofReason.CONTENT_TYPE_INVALID); throw new IllegalStateException("Read proof response was not JSON."); }
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (InputStream stream = connection.getInputStream()) {
                 byte[] chunk = new byte[4096]; int count;
                 while (true) {
                     proofTime(deadline); count = stream.read(chunk); if (count < 0) break;
-                    if (bytes.size() + count > 262144) throw new IllegalStateException("Read proof response exceeded its limit.");
+                    if (bytes.size() + count > 262144) { trace.note(ProofReason.RESPONSE_TOO_LARGE); throw new IllegalStateException("Read proof response exceeded its limit."); }
                     bytes.write(chunk, 0, count);
                 }
             }
@@ -221,7 +313,7 @@ public final class CloudBridge {
             String text = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes.toByteArray())).toString();
             JSONTokener parser = new JSONTokener(text); Object value = parser.nextValue();
-            if (!(value instanceof JSONObject) || parser.nextClean() != 0) throw new IllegalStateException("Malformed read proof response.");
+            if (!(value instanceof JSONObject) || parser.nextClean() != 0) { trace.note(ProofReason.RESPONSE_MALFORMED); throw new IllegalStateException("Malformed read proof response."); }
             return (JSONObject)value;
         } finally { connection.disconnect(); }
     }

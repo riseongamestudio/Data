@@ -1,5 +1,9 @@
 # Change log
 
+## [5.1.1] - 2026-12-21
+
+- Report the stage, outcome, status code and elapsed time of Android first-use verification without logging account or save data.
+
 ## [5.1.0] - 2026-12-21
 
 - Present verified cloud branches before release, re-read the selected snapshot and expose Bootstrap Retry for recoverable failures with specific diagnostics.
