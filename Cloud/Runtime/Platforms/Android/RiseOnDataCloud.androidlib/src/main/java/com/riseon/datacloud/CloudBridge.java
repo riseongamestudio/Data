@@ -103,7 +103,7 @@ public final class CloudBridge {
     }
     static ProofReason silentProofDenial(boolean resolution, List<String> scopes, String token) {
         if (resolution) return ProofReason.RESOLUTION_REQUIRED;
-        if (scopes == null || !scopes.contains(GAMES_SCOPE)) return ProofReason.SCOPE_MISSING;
+        if (scopes == null || !scopes.contains(GAMES_SCOPE) || !scopes.contains(APP_DATA_SCOPE)) return ProofReason.SCOPE_MISSING;
         if (!validBearer(token)) return ProofReason.TOKEN_UNAVAILABLE;
         return null;
     }
@@ -185,7 +185,7 @@ public final class CloudBridge {
             try {
                 prompt = new AlertDialog.Builder(this)
                     .setTitle("Check saved progress")
-                    .setMessage("Google needs your permission to check for a saved game. Use the account linked to your Play Games profile. This check will not change your saves.")
+                    .setMessage("Google needs permission to access this game's hidden data in Google Drive. Use the account linked to your Play Games profile. This check only reads saved progress.")
                     .setNegativeButton(android.R.string.cancel, (dialog, button) -> request.finish(false))
                     .setPositiveButton("Continue with Google", (dialog, button) -> authorize())
                     .setOnCancelListener(dialog -> request.finish(false)).show();
@@ -236,10 +236,12 @@ public final class CloudBridge {
         }
     }
     private static AuthorizationRequest gamesRequest() {
-        return AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(new Scope(GAMES_SCOPE))).build();
+        return AuthorizationRequest.builder().setRequestedScopes(Arrays.asList(new Scope(GAMES_SCOPE), new Scope(APP_DATA_SCOPE))).build();
     }
     private static AlertDialog activeDialog;
     private static final String GAMES_SCOPE = "https://www.googleapis.com/auth/games_lite";
+    // The REST snapshot list can reject a Games-only token even after applications.verify succeeds.
+    private static final String APP_DATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
     private static final long ABSENCE_TIMEOUT_MS = 8000;
     private static final ExecutorService absenceWorkers = Executors.newFixedThreadPool(2, runnable -> {
         Thread thread = new Thread(runnable, "RiseOnCloudReadProof"); thread.setDaemon(true); return thread;
@@ -377,7 +379,7 @@ public final class CloudBridge {
     }
     interface ProofHttp { JSONObject get(String path, String bearer, long deadline) throws Exception; }
     static boolean silentProofAllowed(boolean resolution, List<String> scopes, String token) {
-        return !resolution && scopes != null && scopes.contains(GAMES_SCOPE) && validBearer(token);
+        return silentProofDenial(resolution, scopes, token) == null;
     }
     private static boolean validBearer(String token) {
         return token != null && !token.isEmpty() && token.length() <= 16384 && token.matches("[A-Za-z0-9._~+/=-]+");
@@ -439,7 +441,9 @@ public final class CloudBridge {
         proofTime(deadline);
         HttpsURLConnection connection = (HttpsURLConnection)new URL("https://games.googleapis.com/games/v1/" + path).openConnection();
         try {
-            int timeout = (int)Math.max(1, Math.min(1500, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())));
+            // A cold listing may take longer than the application check. Share one deadline
+            // across both requests and every page instead of imposing a shorter per-call limit.
+            int timeout = (int)Math.max(1, Math.min(ABSENCE_TIMEOUT_MS, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())));
             connection.setConnectTimeout(timeout); connection.setReadTimeout(timeout);
             connection.setInstanceFollowRedirects(false); connection.setUseCaches(false);
             connection.setRequestMethod("GET"); connection.setRequestProperty("Accept", "application/json");

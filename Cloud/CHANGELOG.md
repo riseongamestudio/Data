@@ -1,5 +1,11 @@
 # Change log
 
+## [5.1.5] - 2026-12-21
+
+- Request permission for the game's private Drive data during Android first-use verification. A Games-only grant could pass player verification while the snapshot list returned HTTP 401.
+- Let snapshot requests use the remaining verification time. Previously a slow first page could fail after 1.5 seconds even with time left.
+- Offer permission recovery for incomplete grants. Cancellation, missing permissions and failed requests leave progress untouched.
+
 ## [5.1.4] - 2026-12-21
 
 - Use the result of the Google permission screen for the immediate Android recovery read. The read no longer depends on Google retaining a default account after approval.

@@ -105,6 +105,8 @@ namespace RiseOn.Data.Cloud.Tests {
         }
 
         [TestCase("RESOLUTION_REQUIRED", "permission")]
+        [TestCase("SCOPE_MISSING", "permission")]
+        [TestCase("HTTP_STATUS", "could not confirm")]
         [TestCase("VERIFY_OWNER_MISMATCH", "profile")]
         [TestCase("HTTP_TIMEOUT", "internet")]
         [TestCase("DEADLINE", "internet")]
@@ -156,6 +158,24 @@ namespace RiseOn.Data.Cloud.Tests {
             Assert.AreEqual(path == "grant", boot.AllowsDependents);
             Assert.AreEqual(path == "grant", File.Exists(f.Disk));
             Assert.AreEqual(path == "grant" ? 1 : 0, f.Captures);
+        }
+
+        [Test] public void IncompleteGoogleGrantOffersOneNewReadAndNeverImpliesAnEmptyAccount() {
+            using var f = new Scope(); f.Setup(); f.DataBoot();
+            f.Platform.Remote = NativeWire.Read(@"{""context"":""missing"",""missing"":true,""proofFailure"":""SCOPE_MISSING"",""copies"":[]}");
+            int requests = 0;
+            var result = f.Pump.Run(DataCloudBootStep.RecoverAsync(null, default, (player, token) => {
+                ++requests;
+                Assert.AreEqual("player", player);
+                return Task.FromResult(true);
+            }));
+            Assert.AreEqual(1, requests);
+            Assert.AreEqual(2, f.Platform.Reads);
+            Assert.IsFalse(result.AllowsDependents);
+            Assert.AreEqual("RecoveryUnconfirmed", result.Failure.Code);
+            Assert.IsNull(DataSdk.Active);
+            Assert.AreEqual(0, f.Captures);
+            Assert.IsFalse(File.Exists(f.Disk));
         }
 
         [Test] public void SaveFoundAfterPermissionIsRecoveredInsteadOfStartingOver() {

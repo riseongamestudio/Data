@@ -12,7 +12,7 @@ namespace RiseOn.Data.Cloud {
                 if (!result.confirmedMissing || result.verifiedMissingPlayer != null || result.nativeConflict)
                     throw new FormatException("Contradictory native save evidence.");
                 result.issue = (json["proofFailure"].Type == JTokenType.String ? (string)json["proofFailure"] : null) switch {
-                    "RESOLUTION_REQUIRED" => StartupReadIssue.Authorization,
+                    "RESOLUTION_REQUIRED" or "SCOPE_MISSING" => StartupReadIssue.Authorization,
                     "VERIFY_OWNER_MISMATCH" => StartupReadIssue.Account,
                     "IO_FAILURE" or "DEADLINE" or "HTTP_TIMEOUT" => StartupReadIssue.Network,
                     "MATCHING_SNAPSHOT_EXISTS" => StartupReadIssue.Changed,
