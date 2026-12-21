@@ -136,7 +136,7 @@ namespace RiseOn.Data.Cloud {
             if (resolver == null) DataSdk.RequireCloudRecovery();
 #endif
         }
-        internal static async Task<DataResult> OpenAsync(CancellationToken token) {
+        internal static async Task<DataResult> OpenAsync(CancellationToken token, RiseOn.Bootstrap.BootContext context = null) {
             DataResult Deny(string reason) => new DataResult(DataCode.NotInitialized, DataPhase.Catalog, detail:reason);
             if (resetting || opening != null || !DataSdk.WaitingForCloud) return Deny("Core is not waiting for Cloud.");
             if (token.IsCancellationRequested) return new DataResult(DataCode.Canceled, DataPhase.Read);
@@ -211,7 +211,23 @@ namespace RiseOn.Data.Cloud {
                 if (!Probe()) return Deny("The recovery session changed.");
                 transferred = true;
                 var loop = DataSdk.SessionOwner;
-                var recovery = DataSdk.CompleteSetAsync(binding?.Actor, binding?.Reader, Current, token, localContinuation);
+                async Task<int> ChooseStartup(string[] issues, CancellationToken lifetime) {
+                    using var modal = context == null ? null : await context.WaitForPlayerAsync(lifetime);
+                    if (lifetime.IsCancellationRequested || !Current()) return -1;
+                    var copies = new DataCloudCopy[issues.Length];
+                    for (int i = 0; i < issues.Length; ++i) {
+                        var issue = issues[i] == null ? null : "This cloud save could not be verified.";
+                        copies[i] = binding.Reader is NativeSetRecovery native ? native.Describe(i, issue)
+                            : new DataCloudCopy(null, null, issue == null, issue);
+                    }
+                    var conflict = new DataCloudConflict("Save set", new DataCloudCopy(null, Environment.MachineName, false), copies);
+                    var view = editorView;
+                    var choice = await (view != null ? view(conflict, lifetime)
+                        : ConflictPresenter.ChooseAsync(DataCloudSettings.Current, binding.ConflictPlatform, conflict, lifetime));
+                    return !lifetime.IsCancellationRequested && Current() && choice.Selection == DataCloudSelection.UseCloud
+                        ? choice.Candidate : -1;
+                }
+                var recovery = DataSdk.CompleteSetAsync(binding?.Actor, binding?.Reader, Current, token, localContinuation, ChooseStartup);
                 // Destruction may precede the first provider reply. The old owner must
                 // be able to retire this exact observer before surrendering its queue.
                 void DetachLease() { Forget(lease); }

@@ -110,6 +110,11 @@ namespace RiseOn.Data.Cloud {
             }
         }
         private NativeSetIdentity identityValue;
+        private (DateTime? time, string device)[] metadata;
+        internal DataCloudCopy Describe(int index, string issue) {
+            var info = metadata != null && index < metadata.Length ? metadata[index] : default;
+            return new DataCloudCopy(info.time, info.device, issue == null, issue);
+        }
         public async Task<SetRecoveryRead> ReadAsync(string expectedOwner, int byteLimit, CancellationToken token) {
             Check(token);
             if (expectedOwner != owner) throw new CloudFault(DataCloudCode.OwnerMismatch, "Unexpected whole-set owner.");
@@ -120,7 +125,15 @@ namespace RiseOn.Data.Cloud {
                 var read = await Await(platform.ReadSetAsync(filename, identityValue), token); Check(token);
                 var after = await Await(platform.VerifyIdentityAsync(), token); Check(token);
                 if (!identityValue.Same(after)) throw new CloudFault(DataCloudCode.OwnerMismatch, "Native principal changed during reading.");
-                return Convert(read, expectedOwner, byteLimit, platform.CanConfirmAbsence);
+                // A plain empty enumeration has no owner. Only a separately verified
+                // per-request result from the PGS bridge can supplement that evidence.
+                bool verified = read?.verifiedMissingPlayer != null;
+                if (verified && (state.Platform != AuthPlatform.Android || !read.confirmedMissing ||
+                    read.verifiedMissingPlayer != identityValue.Player || identityValue.Principal != "pgs:" + identityValue.Player))
+                    throw new CloudFault(DataCloudCode.OwnerMismatch, "The absence proof does not match this player.");
+                var result = Convert(read, expectedOwner, byteLimit, platform.CanConfirmAbsence || verified);
+                metadata = read.nativeConflict ? read.copies.ConvertAll(copy => (copy.savedUtc, copy.device)).ToArray() : null;
+                return result;
             } catch (CloudFault fault) when (fault.code == DataCloudCode.Offline && !fault.dispatched) {
                 Check(token);
                 throw new SetRecoveryUnavailableException();

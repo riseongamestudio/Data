@@ -71,13 +71,21 @@ Dev uses the registry version according to the following entry; When developing 
 
 <!-- riseon:self-install -->
 ```json
-{ "dependencies": { "com.riseon.data.cloud": "5.0.11" } }
+{ "dependencies": { "com.riseon.data.cloud": "5.1.0" } }
 ```
 <!-- /riseon:self-install -->
 
 ## Overview
 
 The integration treats every Data catalog key as one whole save set. Conditional synchronization requires the provider capability described below. Core owns local commits and cloud receipts. Boot recovers before gameplay; a local Save commits on this device and never schedules an upload. Use an explicit safe Sync checkpoint for remote reconciliation.
+
+## Recovering at startup
+
+Enable **Retry** on the Data.Cloud step in existing Bootstrap profiles. New profiles include it by default. Register the conflict view in Data.Cloud settings before starting Bootstrap. A custom view must be usable before Home and must respect each copy's availability. A missing or damaged local set has no selectable local copy.
+
+A player can choose a validated remote branch. Before local import, Data reads again and checks the current owner, ordered contents and conflict context. Choosing a branch does not replace or acknowledge a remote head. Deferring keeps the store closed. A timeout, cancellation or unconfirmed empty list never authorizes a reset. Existing local data and pending receipts retain their existing admission policy.
+
+Bootstrap reports `RecoveryConflict` for unresolved choices, `RecoveryUnconfirmed` for ambiguous absence, `RecoveryUnavailable` for no reply and `RecoveryReadFailed` for a rejected read. The Retry decision re-inspects local storage if the previous gate retired. Do not restart Bootstrap or skip its Data prerequisite.
 
 ## Conditional provider requirement
 
@@ -123,7 +131,7 @@ Editor simulation seeds the entire committed save set using the empty GUID. It d
 
 Whole-set synchronization never treats SDK acceptance as success. `Ready` requires an independently authenticated matching head or an applied valid remote choice. `ReceiptFailed` with `RemoteAccepted=true` means the exact pending head was observed but local bookkeeping failed. Cancellation, changed identity or a lost response can leave `UnknownOutcome`; pending remains until exact readback or an audited permanent rejection proof. A newer local checkpoint can remain dirty after an older pending upload is acknowledged.
 
-The stock Android reader checks the native player and snapshot owner and uses fresh enumeration, but the bridge exposes no account-bound atomic absence token. Empty results remain `Unknown`. The legacy native bridge's size checks and preflight do not add a conditional-write capability. Core enforces its configured authenticated envelope budget.
+Android checks the native player before and after a fresh enumeration. If the slot is missing, the bridge requests a silent `games_lite` grant. It never launches a consent or account picker. With the same in-memory credential it checks [the application and player](https://developer.android.com/games/services/web/api/rest/v1/applications/verify) and reads [all snapshot pages for that player](https://developer.android.com/games/services/web/api/rest/v1/snapshots/list). Only a complete matching response with no target slot can confirm first use. Missing grants, stale data, mismatches, incomplete responses and deadlines keep the result unconfirmed. A signed-in Games session alone may lack the grant. No token is returned to Unity. This read adds no conditional-write capability.
 
 The stock iOS whole-set identity operation stops with `Unsupported` before using its device-local ubiquity-token mapping. That mapping cannot identify the same iCloud account across devices. A stable cross-device account binding and independent native validation are required before whole-set recovery can be supported there.
 

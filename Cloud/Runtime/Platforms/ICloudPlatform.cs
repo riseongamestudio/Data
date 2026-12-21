@@ -14,6 +14,7 @@ namespace RiseOn.Data.Cloud {
         internal List<RemoteCopy> copies = new();
         internal string context;
         internal bool confirmedMissing;
+        internal string verifiedMissingPlayer;
         internal bool nativeConflict;
     }
     internal sealed class CloudFault : Exception {

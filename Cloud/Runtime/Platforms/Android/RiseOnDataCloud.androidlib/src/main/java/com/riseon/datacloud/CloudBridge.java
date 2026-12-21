@@ -3,25 +3,48 @@ package com.riseon.datacloud;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.util.Base64;
+import android.content.pm.PackageManager;
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.common.api.Scope;
 import com.google.android.gms.games.PlayGames;
 import com.google.android.gms.games.SnapshotsClient;
 import com.google.android.gms.games.snapshot.*;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
+import com.google.android.gms.tasks.TaskCompletionSource;
 import org.json.*;
+import javax.net.ssl.HttpsURLConnection;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.ByteBuffer;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
+import java.util.concurrent.*;
 
 public final class CloudBridge {
     private static AlertDialog activeDialog;
+    private static final String GAMES_SCOPE = "https://www.googleapis.com/auth/games_lite";
+    private static final long ABSENCE_TIMEOUT_MS = 8000;
+    private static final ExecutorService absenceWorkers = Executors.newFixedThreadPool(2, runnable -> {
+        Thread thread = new Thread(runnable, "RiseOnCloudReadProof"); thread.setDaemon(true); return thread;
+    });
+    private static final ScheduledExecutorService absenceDeadlines = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "RiseOnCloudReadDeadline"); thread.setDaemon(true); return thread;
+    });
     public static void closeView() { AlertDialog dialog = activeDialog; activeDialog = null; if (dialog != null) dialog.getOwnerActivity().runOnUiThread(() -> dialog.cancel()); }
     public interface Callback { void complete(String data, String code, String domain, String vendorCode, String message, boolean dispatched); }
     private static final class Opened {
         SnapshotsClient client;
         SnapshotsClient.DataOrConflict<Snapshot> result;
         JSONObject json;
+        boolean freshMissing;
         List<Snapshot> snapshots = new ArrayList<>();
     }
     private static void fail(Callback callback, Exception error, boolean dispatched) {
@@ -48,6 +71,7 @@ public final class CloudBridge {
             } finally { buffer.release(); }
             if (!found) {
                 Opened empty = new Opened(); empty.client = client;
+                empty.freshMissing = true;
                 empty.json = new JSONObject().put("context", "missing").put("missing", true).put("conflict", false).put("copies", new JSONArray());
                 return Tasks.forResult(empty);
             }
@@ -82,6 +106,125 @@ public final class CloudBridge {
             });
         });
     }
+    // A native empty list has no owner. Only an independent, application-verified
+    // bearer credential and complete REST enumeration can add this per-read flag.
+    // No PendingIntent is ever launched, token exchanged, or snapshot created here.
+    private static Task<Boolean> confirmMissing(Activity activity, String filename, String expectedPlayer) {
+        TaskCompletionSource<Boolean> completed = new TaskCompletionSource<>();
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ABSENCE_TIMEOUT_MS);
+        ScheduledFuture<?> timer = absenceDeadlines.schedule(() -> completed.trySetResult(false), ABSENCE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        try {
+            Object value = activity.getPackageManager().getApplicationInfo(activity.getPackageName(), PackageManager.GET_META_DATA)
+                .metaData.get("com.google.android.gms.games.APP_ID");
+            String appId = value instanceof String ? (String)value : null;
+            if (appId == null || !appId.matches("[0-9]{1,40}")) {
+                completed.trySetResult(false); timer.cancel(false); return completed.getTask();
+            }
+            AuthorizationRequest request = AuthorizationRequest.builder()
+                .setRequestedScopes(Collections.singletonList(new Scope(GAMES_SCOPE))).build();
+            Identity.getAuthorizationClient(activity).authorize(request).addOnCompleteListener(authorization -> {
+                if (completed.getTask().isComplete()) return;
+                try {
+                    AuthorizationResult result = authorization.isSuccessful() ? authorization.getResult() : null;
+                    if (result == null || !silentProofAllowed(result.hasResolution(), result.getGrantedScopes(), result.getAccessToken())) {
+                        completed.trySetResult(false); timer.cancel(false); return;
+                    }
+                    // Token stays inside this operation; never log or return it to Unity.
+                    String token = result.getAccessToken();
+                    absenceWorkers.execute(() -> {
+                        boolean absent = false;
+                        try {
+                            if (!completed.getTask().isComplete())
+                                absent = verifyMissing(appId, filename, expectedPlayer, token, deadline, CloudBridge::proofGet);
+                        } catch (Exception | LinkageError ignored) { /* Optional proof fails closed. */ }
+                        completed.trySetResult(absent && System.nanoTime() - deadline < 0); timer.cancel(false);
+                    });
+                } catch (Exception | LinkageError ignored) { completed.trySetResult(false); timer.cancel(false); }
+            });
+        } catch (Exception | LinkageError ignored) { completed.trySetResult(false); timer.cancel(false); }
+        return completed.getTask();
+    }
+    interface ProofHttp { JSONObject get(String path, String bearer, long deadline) throws Exception; }
+    static boolean silentProofAllowed(boolean resolution, List<String> scopes, String token) {
+        return !resolution && scopes != null && scopes.contains(GAMES_SCOPE) && validBearer(token);
+    }
+    private static boolean validBearer(String token) {
+        return token != null && !token.isEmpty() && token.length() <= 16384 && token.matches("[A-Za-z0-9._~+/=-]+");
+    }
+    private static String requiredString(JSONObject json, String key) throws Exception {
+        Object value = json.get(key);
+        if (!(value instanceof String) || ((String)value).trim().isEmpty()) throw new IllegalArgumentException("Incomplete proof response.");
+        return (String)value;
+    }
+    private static void proofTime(long deadline) throws Exception {
+        if (System.nanoTime() - deadline >= 0) throw new TimeoutException("Read proof deadline elapsed.");
+    }
+    private static String encode(String value) throws Exception { return URLEncoder.encode(value, "UTF-8").replace("+", "%20"); }
+    static boolean verifyMissing(String appId, String filename, String player, String token, long deadline, ProofHttp http) throws Exception {
+        proofTime(deadline);
+        if (appId == null || !appId.matches("[0-9]{1,40}") || filename == null || filename.trim().isEmpty() || filename.length() > 1024 ||
+            player == null || player.trim().isEmpty() || player.length() > 512 || !validBearer(token)) return false;
+        JSONObject identity = http.get("applications/" + encode(appId) + "/verify", token, deadline);
+        proofTime(deadline);
+        if (!"games#applicationVerifyResponse".equals(requiredString(identity, "kind")) ||
+            !player.equals(requiredString(identity, "player_id"))) return false;
+        String pageToken = null;
+        Set<String> seen = new HashSet<>();
+        for (int page = 0; page < 64; page++) {
+            proofTime(deadline);
+            String path = "players/" + encode(player) + "/snapshots?maxResults=25" +
+                (pageToken == null ? "" : "&pageToken=" + encode(pageToken));
+            JSONObject list = http.get(path, token, deadline);
+            proofTime(deadline);
+            if (!"games#snapshotListResponse".equals(requiredString(list, "kind"))) return false;
+            if (list.has("items")) {
+                Object rows = list.get("items");
+                if (!(rows instanceof JSONArray)) return false;
+                JSONArray snapshots = (JSONArray)rows;
+                if (snapshots.length() > 1000) return false;
+                for (int row = 0; row < snapshots.length(); row++) {
+                    JSONObject snapshot = snapshots.getJSONObject(row);
+                    if (!"games#snapshot".equals(requiredString(snapshot, "kind"))) return false;
+                    requiredString(snapshot, "id");
+                    if (filename.equals(requiredString(snapshot, "uniqueName"))) return false;
+                }
+            }
+            if (!list.has("nextPageToken")) { proofTime(deadline); return true; }
+            pageToken = requiredString(list, "nextPageToken");
+            if (pageToken.length() > 8192 || !seen.add(pageToken)) return false;
+        }
+        return false;
+    }
+    private static JSONObject proofGet(String path, String token, long deadline) throws Exception {
+        proofTime(deadline);
+        HttpsURLConnection connection = (HttpsURLConnection)new URL("https://games.googleapis.com/games/v1/" + path).openConnection();
+        try {
+            int timeout = (int)Math.max(1, Math.min(1500, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())));
+            connection.setConnectTimeout(timeout); connection.setReadTimeout(timeout);
+            connection.setInstanceFollowRedirects(false); connection.setUseCaches(false);
+            connection.setRequestMethod("GET"); connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+            if (connection.getResponseCode() != 200) throw new IllegalStateException("Read proof was unavailable.");
+            String type = connection.getContentType();
+            if (type == null || !"application/json".equals(type.split(";", 2)[0].trim().toLowerCase(Locale.ROOT)))
+                throw new IllegalStateException("Read proof response was not JSON.");
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (InputStream stream = connection.getInputStream()) {
+                byte[] chunk = new byte[4096]; int count;
+                while (true) {
+                    proofTime(deadline); count = stream.read(chunk); if (count < 0) break;
+                    if (bytes.size() + count > 262144) throw new IllegalStateException("Read proof response exceeded its limit.");
+                    bytes.write(chunk, 0, count);
+                }
+            }
+            proofTime(deadline);
+            String text = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes.toByteArray())).toString();
+            JSONTokener parser = new JSONTokener(text); Object value = parser.nextValue();
+            if (!(value instanceof JSONObject) || parser.nextClean() != 0) throw new IllegalStateException("Malformed read proof response.");
+            return (JSONObject)value;
+        } finally { connection.disconnect(); }
+    }
     private static Task<Void> close(Opened opened) {
         List<Snapshot> acquired = new ArrayList<>(opened.snapshots);
         opened.snapshots.clear();
@@ -115,12 +258,20 @@ public final class CloudBridge {
                 Opened opened = task.getResult();
                 close(opened).addOnCompleteListener(closed -> {
                     if (!closed.isSuccessful()) { fail(callback, closed.getException(), false); return; }
+                    Task<Boolean> proof = opened.freshMissing ? confirmMissing(activity, filename, expectedPlayer) : Tasks.forResult(false);
+                    proof.addOnCompleteListener(verified -> {
+                    // Failure leaves the original missing/unknown result untouched.
+                    try {
+                        if (verified.isSuccessful() && Boolean.TRUE.equals(verified.getResult()))
+                            opened.json.put("verifiedMissingPlayer", expectedPlayer);
+                    } catch (Exception ignored) { /* Optional proof never changes recovery failure semantics. */ }
                     PlayGames.getPlayersClient(activity).getCurrentPlayer().addOnCompleteListener(after -> {
                         if (!after.isSuccessful()) { fail(callback, after.getException(), false); return; }
                         try {
                         if (!expectedPlayer.equals(after.getResult().getPlayerId())) { callback.complete(null, "OwnerMismatch", "PGS", null, "Player changed during read.", false); return; }
                         callback.complete(opened.json.toString(), null, null, null, null, false);
                         } catch (Exception error) { fail(callback, error, false); }
+                    });
                     });
                 });
             });

@@ -12,8 +12,10 @@ namespace RiseOn.Data.Cloud {
             var value = new BootStepSettings();
             value.Stages.Add(new BootStageSettings("Sync", "Checking cloud saves"));
             value.Actions.Clear();
+            value.Actions.Add(BootAction.Retry);
             return value;
         }
+        public override bool CanRetry => true;
         public override string Name => "Data.Cloud";
         public override void Declare(BootDeclaration declaration) {
             declaration.Requires(DataSdk.Boot);
@@ -25,10 +27,19 @@ namespace RiseOn.Data.Cloud {
             try {
                 context?.Begin(Stage.Sync);
                 context?.Indeterminate();
-                var result = await DataCloudSdk.OpenAsync(token);
+                // Bootstrap retries this step, not its Data prerequisite. Only a retired
+                // host may be reopened. An admission failure before handoff leaves the
+                // existing waiting gate intact and never authorizes replacing it.
+                if (context?.Attempt > 1 && DataSdk.BootIdentity == null) {
+                    var inspected = await DataSdk.OpenAsync(token);
+                    if (!inspected.IsSuccess) return Complete(inspected, token);
+                }
+                var result = await DataCloudSdk.OpenAsync(token, context);
                 return Complete(result, token);
             } catch (OperationCanceledException) {
                 return BootResult.Canceled("Cloud recovery canceled.");
+            } catch (CloudFault fault) when (fault.code == DataCloudCode.Offline || fault.code == DataCloudCode.Unavailable) {
+                return Retry("RecoveryUnavailable", "The cloud service could not be reached.");
             } catch (Exception error) {
                 return BootResult.Failed(new BootFailure("RiseOn.Data.Cloud", "Configuration", "Boot", "Cloud recovery failed", "No verified session was released.", Array.Empty<BootAction>(), exception: error));
             }
@@ -36,6 +47,16 @@ namespace RiseOn.Data.Cloud {
         private static BootResult Complete(DataResult result, CancellationToken token) {
                 if (token.IsCancellationRequested || result.Code is DataCode.Canceled)
                     return BootResult.Canceled("Cloud recovery canceled.");
+                if (result.Code == DataCode.RecoveryRequired) {
+                    if (result.Detail == nameof(SetBootPath.Conflict))
+                        return Retry("RecoveryConflict", "Choose a verified save to continue. The previous choice may have changed.");
+                    if (result.Detail == nameof(SetBootPath.UnconfirmedAbsence))
+                        return Retry("RecoveryUnconfirmed", "The provider could not confirm whether this account has a save.");
+                    if (result.Detail == nameof(SetBootPath.UnavailableDefaults))
+                        return Retry("RecoveryUnavailable", "The cloud service did not return a verified result.");
+                }
+                if (result.Code == DataCode.ReadFailed && result.Phase == DataPhase.Read)
+                    return Retry("RecoveryReadFailed", "Cloud saves could not be read.");
                 if (!result.IsSuccess)
                     return Failed(result, "Cloud recovery did not complete.");
                 var auth = AuthSdk.State;
@@ -60,6 +81,9 @@ namespace RiseOn.Data.Cloud {
                     ? "Data released for the verified session; use SyncAsync at an explicit safe checkpoint."
                     : "Data released for the verified session; conditional cloud synchronization is not installed.", true);
         }
+        private static BootResult Retry(string code, string reason) =>
+            BootResult.Failed(new BootFailure("RiseOn.Data.Cloud", code, "Read", "Cloud recovery needs your attention",
+                reason, new[] { BootAction.Retry }));
         private static BootResult Failed(DataResult result, string title) =>
             BootResult.Failed(new BootFailure("RiseOn.Data.Cloud", result.Code.ToString(), result.Phase.ToString(), title, result.ToString(), Array.Empty<BootAction>(), exception: result.Error));
     }

@@ -1,5 +1,11 @@
 # Change log
 
+## [5.1.0] - 2026-12-21
+
+- Present verified cloud branches before release, re-read the selected snapshot and expose Bootstrap Retry for recoverable failures with specific diagnostics.
+- Verify first-use absence through a silent, application- and player-bound Android snapshot listing. Preserve local files on ambiguous, unavailable or changed results.
+- Require Data 5.2.0.
+
 ## [5.0.11] - 2026-12-19
 
 - Publish the corrected Unity 6.7 package with Odin Inspector 4.1.

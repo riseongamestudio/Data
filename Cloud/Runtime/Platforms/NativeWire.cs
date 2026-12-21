@@ -6,6 +6,8 @@ namespace RiseOn.Data.Cloud {
     internal static class NativeWire {
         internal static RemoteRead Read(string text) {
             var json = JObject.Parse(text); var result = new RemoteRead { context = (string)json["context"], confirmedMissing = (bool?)json["missing"] is true, nativeConflict = (bool?)json["conflict"] is true };
+            if (json["verifiedMissingPlayer"]?.Type == JTokenType.String)
+                result.verifiedMissingPlayer = (string)json["verifiedMissingPlayer"];
             foreach (var item in (JArray)json["copies"]) result.copies.Add(new RemoteCopy { id = (string)item["id"], bytes = item["data"]?.Type is JTokenType.String ? Convert.FromBase64String((string)item["data"]) : null, device = (string)item["device"], savedUtc = (long?)item["time"] is long time && time > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(time).UtcDateTime : null, issue = (string)item["issue"] });
             if (result.context == null || result.confirmedMissing && result.copies.Count > 0) throw new FormatException("Invalid native read provenance.");
             return result;
