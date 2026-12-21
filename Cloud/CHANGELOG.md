@@ -1,5 +1,9 @@
 # Change log
 
+## [5.1.3] - 2026-12-21
+
+- Use the Unity Android library manifest in Gradle so the private Google permission screen is included in the installed application.
+
 ## [5.1.2] - 2026-12-21
 
 - Offer an explicit Google permission step when silent verification requires interaction. Recheck storage and the current player after approval before recovering progress or confirming first use.

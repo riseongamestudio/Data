@@ -71,7 +71,7 @@ Dev uses the registry version according to the following entry; When developing 
 
 <!-- riseon:self-install -->
 ```json
-{ "dependencies": { "com.riseon.data.cloud": "5.1.2" } }
+{ "dependencies": { "com.riseon.data.cloud": "5.1.3" } }
 ```
 <!-- /riseon:self-install -->
 

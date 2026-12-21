@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import unittest
+import xml.etree.ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +42,18 @@ class OptionalModuleTests(unittest.TestCase):
                     self.assertIn("ODIN_INSPECTOR_4_1", assembly["defineConstraints"])
                     for ref in assembly["references"]:
                         self.assertFalse(ref.startswith("RiseOn.Debug") or ref.endswith(".Debug"), ref)
+
+    def test_cloud_packages_private_grant_screen(self):
+        library = ROOT / "Cloud/Runtime/Platforms/Android/RiseOnDataCloud.androidlib"
+        gradle = (library / "build.gradle").read_text(encoding="utf-8-sig")
+        self.assertIn("manifest.srcFile 'AndroidManifest.xml'", gradle)
+        manifest = ET.parse(library / "AndroidManifest.xml")
+        android = "{http://schemas.android.com/apk/res/android}"
+        grants = [a for a in manifest.findall("./application/activity")
+                  if a.get(android + "name") == "com.riseon.datacloud.CloudBridge$GrantActivity"]
+        self.assertEqual(len(grants), 1)
+        self.assertEqual(grants[0].get(android + "exported"), "false")
+        self.assertIsNone(grants[0].find("intent-filter"))
 
     def test_cloud_requires_auth_and_the_current_data_release(self):
         core = read("Core/package.json")
