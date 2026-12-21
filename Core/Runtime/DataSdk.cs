@@ -260,7 +260,8 @@ namespace RiseOn.Data {
             } finally { End(); }
         }
         internal static async Task<DataResult> CompleteSetAsync(SetCloudSync.Actor signed, ISetRecoverySource source,
-            Func<bool> valid, CancellationToken token, bool localContinuation = false) {
+            Func<bool> valid, CancellationToken token, bool localContinuation = false,
+            Func<string[], CancellationToken, Task<int>> choose = null) {
             var pending = gate;
             // Do not dispose a binding already transferred by another caller, including
             // one that reentered while the first principal check was executing.
@@ -278,7 +279,7 @@ namespace RiseOn.Data {
                 gate.Session(signed, source);
                 current = valid;
                 bool Authorized() => CurrentSession(pending);
-                var result = await gate.Owner.Wait(startup = gate.CompleteAsync(token, Authorized, localContinuation));
+                var result = await gate.Owner.Wait(startup = gate.CompleteAsync(token, Authorized, localContinuation, choose));
                 startup = null;
                 if (gate.Interrupted) return result.IsSuccess ? Fail(DataCode.ExternalChange, "Startup interrupted.") : result;
                 if (!result.IsSuccess || !Authorized() || token.IsCancellationRequested || !gate.Ready) {

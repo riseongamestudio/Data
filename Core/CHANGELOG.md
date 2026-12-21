@@ -1,5 +1,10 @@
 # Change log
 
+## [5.2.0] - 2026-12-21
+
+- Validate startup conflict candidates and re-read the complete ordered snapshot before importing a player-selected branch locally. Never acknowledge a canonical server head from a conflict.
+- Keep unresolved, canceled and retired sessions closed. Distinguish unconfirmed absence from transport failure. Verified cloud absence cannot replace damaged local progress.
+
 ## [5.1.0] - 2026-12-21
 
 - Add explicit full-roster `DataSdk.AdoptPerKeyAsync` for retained Data per-key saves. Validate every key with current contracts, preserve metadata and originals, and authenticate/read back durable whole-set primary and backup using the registered local profile.

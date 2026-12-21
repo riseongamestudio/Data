@@ -14,6 +14,7 @@ namespace RiseOn.Data {
     internal sealed class SetRecoveryUnavailableException : Exception { }
     internal sealed class SetRecoveryRead {
         private readonly byte[][] branches;
+        internal bool HasBranches => branches != null;
         internal byte[][] Branches => branches == null ? null : Array.ConvertAll(branches, b => b == null ? null : (byte[])b.Clone());
         internal readonly string Owner, Context;
         internal readonly SetReadKind Kind;
@@ -34,7 +35,7 @@ namespace RiseOn.Data {
     }
     internal enum SetBootPath {
         None, WaitingForAuth, Local, Backup, Cloud, CoreDefaults, GuestDefaults,
-        AbsentDefaults, UnavailableDefaults, Stale, Foreign, Conflict, InvalidRemote, Failed, LocalContinuation
+        AbsentDefaults, UnavailableDefaults, Stale, Foreign, Conflict, InvalidRemote, Failed, LocalContinuation, SelectedCloud, UnconfirmedAbsence
     }
 
     // Core owns initialization and storage. Data.Cloud completes a second, optional
@@ -141,12 +142,18 @@ namespace RiseOn.Data {
             } catch (SetRecoveryUnavailableException) { return (null, false); }
             catch (Exception e) when (!(e is OutOfMemoryException)) { return (null, true); }
         }
+        private static async Task<int> ObserveChoice(Func<string[], CancellationToken, Task<int>> choose,
+            string[] issues, CancellationToken token) {
+            try { return await choose(issues, token).ConfigureAwait(false); }
+            catch (Exception error) when (!(error is OutOfMemoryException)) { return -1; }
+        }
         private static void CancelRead(CancellationTokenSource cts) {
             try { cts.Cancel(); }
             catch (AggregateException) { /* Failing adapter cleanup cannot grant admission. */ }
         }
 
-        internal async Task<DataResult> CompleteAsync(CancellationToken token = default, Func<bool> isCurrent = null, bool localContinuation = false) {
+        internal async Task<DataResult> CompleteAsync(CancellationToken token = default, Func<bool> isCurrent = null, bool localContinuation = false,
+            Func<string[], CancellationToken, Task<int>> choose = null) {
             Check();
             if (!withCloud || busy || closed || released || local == null ||
                 (!local.IsSuccess && local.Code != DataCode.RecoveryRequired))
@@ -184,7 +191,10 @@ namespace RiseOn.Data {
                 if (localContinuation) return Stop(SetBootPath.Failed, DataCode.RecoveryRequired);
                 var path = grant == null ? SetBootPath.GuestDefaults : SetBootPath.UnavailableDefaults;
                 SetCloudSync.Remote remote = null;
-                if (grant != null && source != null) {
+                int selected = -1;
+                SetCloudSync.Remote shown = null;
+                // One read for discovery, at most one more to revalidate a player choice.
+                for (int pass = 0; grant != null && source != null && pass < 2; ++pass) {
                     var ticket = store.Cloud.BeginRead();
                     using var cancel = new CancellationTokenSource();
                     using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -202,18 +212,57 @@ namespace RiseOn.Data {
                     var response = completed == pending ? await Owner.Wait(pending) : default;
                     if (response.rejected) return Stop(SetBootPath.Failed, DataCode.ReadFailed);
                     var read = response.read;
-                    if (read != null) {
-                        if (read.Owner != grant.Owner) return Stop(SetBootPath.Foreign, DataCode.ExternalChange);
-                        if (read.Kind == SetReadKind.NativeConflict) return Stop(SetBootPath.Conflict, DataCode.RecoveryRequired);
-                        remote = await Owner.Wait(store.Cloud.FinishReadAsync(ticket, read.Kind, read.Context, read.Data));
-                        if (Interrupted) return Stale();
-                        Check();
-                        if (!Current()) return Stale();
-                        if (token.IsCancellationRequested) return Canceled();
-                        if (remote == null) return Stop(SetBootPath.InvalidRemote, DataCode.Corrupt);
-                        if (remote.Kind == SetReadKind.ConfirmedAbsent) path = SetBootPath.AbsentDefaults;
-                        else if (remote.Kind == SetReadKind.Single) path = SetBootPath.Cloud;
+                    if (read == null) return Stop(SetBootPath.UnavailableDefaults, DataCode.RecoveryRequired);
+                    if (read.Owner != grant.Owner) return Stop(SetBootPath.Foreign, DataCode.ExternalChange);
+                    if (read.Kind == SetReadKind.NativeConflict && (choose == null || !read.HasBranches))
+                        return Stop(SetBootPath.Conflict, DataCode.RecoveryRequired);
+                    remote = await Owner.Wait(store.Cloud.FinishBranchesAsync(ticket, read.Kind, read.Context, read.Data, read.Branches));
+                    if (Interrupted || !Current()) return Stale();
+                    Check();
+                    if (token.IsCancellationRequested) return Canceled();
+                    if (remote == null) return Stop(SetBootPath.InvalidRemote, DataCode.Corrupt);
+                    if (shown != null) {
+                        if (shown.Ticket.Actor != remote.Ticket.Actor || !shown.Same(remote))
+                            return Stop(SetBootPath.Conflict, DataCode.RecoveryRequired);
+                        path = SetBootPath.SelectedCloud;
+                        break;
                     }
+                    if (remote.Kind != SetReadKind.NativeConflict) {
+                        if (remote.Kind == SetReadKind.ConfirmedAbsent) {
+                            // Empty cloud storage is not permission to replace damaged local progress.
+                            if (Origin != SaveSetFile.Origin.Missing) return Stop(SetBootPath.Failed, DataCode.RecoveryRequired);
+                            path = SetBootPath.AbsentDefaults;
+                        }
+                        else if (remote.Kind == SetReadKind.Single) path = SetBootPath.Cloud;
+                        else return Stop(SetBootPath.UnconfirmedAbsence, DataCode.RecoveryRequired);
+                        break;
+                    }
+                    var issues = store.Cloud.ConflictIssues(remote);
+                    if (issues == null || !Current()) return Stale();
+                    if (token.IsCancellationRequested) return Canceled();
+                    if (!Array.Exists(issues, issue => issue == null))
+                        return Stop(SetBootPath.InvalidRemote, DataCode.Corrupt);
+                    shown = remote;
+                    // Human input is not subject to the transport deadline. Revocation,
+                    // destruction and cancellation still release the quarantined host.
+                    using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    reading = lifetime;
+                    try {
+                        var choice = ObserveChoice(choose, (string[])issues.Clone(), lifetime.Token);
+                        var canceled = Task.Delay(Timeout.Infinite, lifetime.Token);
+                        var winner = await Owner.Wait(Task.WhenAny(choice, epoch.Task, canceled));
+                        if (Interrupted || !Current()) return Stale();
+                        if (token.IsCancellationRequested) return Canceled();
+                        if (winner != choice) return Stale();
+                        selected = await Owner.Wait(choice);
+                        if (selected < 0 || selected >= issues.Length || issues[selected] != null)
+                            return Stop(SetBootPath.Conflict, DataCode.RecoveryRequired);
+                    } finally {
+                        reading = null;
+                        CancelRead(lifetime);
+                    }
+                    if (!Current()) return Stale();
+                    if (token.IsCancellationRequested) return Canceled();
                 }
                 if (!Current()) return Stale();
                 if (token.IsCancellationRequested) return Canceled();
@@ -222,7 +271,7 @@ namespace RiseOn.Data {
                 // could subsequently mistake for an admitted local image.
                 if (path == SetBootPath.UnavailableDefaults)
                     return Stop(path, DataCode.RecoveryRequired);
-                var result = await Owner.Wait(store.RecoverForBootAsync(remote, Current, token));
+                var result = await Owner.Wait(store.RecoverForBootAsync(remote, Current, token, selected));
                 if (Interrupted) return result.IsSuccess ? Stale() : result;
                 Check();
                 if (!Current()) {
@@ -287,7 +336,7 @@ namespace RiseOn.Data {
     internal sealed partial class SaveSetStore {
         // Only the quarantined host calls this path. No grant is derived from an
         // absent local image. A verified remote carries its own account and head.
-        internal async Task<DataResult> RecoverForBootAsync(SetCloudSync.Remote remote, Func<bool> current, CancellationToken token) {
+        internal async Task<DataResult> RecoverForBootAsync(SetCloudSync.Remote remote, Func<bool> current, CancellationToken token, int selected = -1) {
             Check();
             if (opening || closing != null || writer != null || unresolved == null || current == null)
                 throw new InvalidOperationException("No unresolved recovery.");
@@ -310,6 +359,16 @@ namespace RiseOn.Data {
                     // pre-existing local data or granting any write capability.
                     if (!Cloud.OwnsRecovery(remote)) return new DataResult(DataCode.ExternalChange, phase);
                     set = catalog.Defaults().WithBook(SetCloudBook.Bind(remote.Ticket.Actor.Owner).Encode());
+                }
+                else if (remote.Kind == SetReadKind.NativeConflict) {
+                    if (!Cloud.OwnsRecovery(remote) || remote.Branches == null || selected < 0 ||
+                        selected >= remote.Branches.Length || remote.Branches[selected].Issue != null)
+                        return new DataResult(DataCode.ExternalChange, phase);
+                    var full = catalog.Validate(remote.Branches[selected].Value, current);
+                    if (!current()) return new DataResult(DataCode.ExternalChange, phase);
+                    if (full == null) return new DataResult(DataCode.Corrupt, phase);
+                    // A local recovery is not an acknowledgement of a unique server head.
+                    set = full.WithBook(SetCloudBook.Bind(remote.Ticket.Actor.Owner).Encode());
                 }
                 else {
                     if (remote.Kind != SetReadKind.Single || !Cloud.OwnsRecovery(remote))
