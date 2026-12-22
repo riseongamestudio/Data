@@ -54,7 +54,7 @@ namespace RiseOn.Data.Editor {
             if (settings == null) { if (GUILayout.Button("Create settings")) Run(() => ApplyAiAction("data.settings.create")); }
             else foreach (var issue in DataArtifacts.Issues()) issue.Draw();
             if (settings != null) {
-                using (var section = Section.Foldout("Data.Boot", "Bootstrap", "Gameplay requires DataSdk.Boot. No Auth or network dependency.")) { if (section.Open && GUILayout.Button("Open Bootstrap")) { SettingsService.OpenProjectSettings("Project/RiseOn/Bootstrap"); GUIUtility.ExitGUI(); } }
+                RiseOn.Bootstrap.Editor.BootSettingsNavigation.DrawLink(DataSdk.Boot);
             }
             DebugModule.Draw();
             if (settings == null) return;
@@ -170,7 +170,7 @@ namespace RiseOn.Data.Editor {
         private static void ApplyAiAction(string id, string input = "{}") { var plan = IssueService.Preview(id, input); var result = IssueService.ApplyPlan(plan, plan.revision); if (result.status is not ("applied" or "noOp")) throw new InvalidOperationException(result.message ?? result.status); }
 
         private static Type KeysType() { return AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("RiseOn.Data.Generated.DataKeys")).FirstOrDefault(x => x != null) ?? throw new InvalidOperationException("Apply the initial catalog before renaming its usages."); }
-        private static string Signature(DataSettings settings) { return string.Join("|", settings.keys.Select(x => x.guid + x.symbol + x.model + x.schema + x.contract + x.legacyImporter)); }
+        private static string Signature(DataSettings settings) { return string.Join("|", settings.keys.Select(x => x.guid + x.symbol + x.model + x.schema + x.contract)); }
 
     }
 }

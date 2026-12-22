@@ -6,6 +6,7 @@
     "RiseOn.Data",
     "RiseOn.Auth",
     "RiseOn.Bootstrap",
+    "RiseOn.Bootstrap.Editor",
     "RiseOn.Core",
     "RiseOn.Core.Editor",
     "UniTask",

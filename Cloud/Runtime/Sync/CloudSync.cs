@@ -212,7 +212,8 @@ namespace RiseOn.Data.Cloud {
                 if (!applied.IsSuccess) return Local(applied);
                 if (plan.Step == SetSyncStep.Rejected && writeFault != null && writeFault.code != DataCloudCode.SessionChanged) return Fail(writeFault);
                 if (plan.Step == SetSyncStep.Upload) {
-                    await store.Owner.Wait(store.DispatchPendingAsync(plan, remote));
+                    // After a dialog the plan rests on a newer read than the one that started this pass.
+                    await store.Owner.Wait(store.DispatchPendingAsync(plan, plan.Seen));
                     writeFault = plan.DispatchError as CloudFault;
                 } else if (plan.Step is SetSyncStep.Download or SetSyncStep.Acknowledge && !SetCloudBook.Read(store.Current.Book).Dirty(store.Current)) return Synced;
             }

@@ -11,7 +11,6 @@ namespace RiseOn.Data {
         [SerializeField] internal SerType model;
         [SerializeField] internal int schema = 1;
         [SerializeField] internal SerType contract;
-        [SerializeField] internal SerType legacyImporter;
         [SerializeField, HideInInspector] internal string appliedSymbol;
         [SerializeField, HideInInspector] internal string previousSymbol;
     }

@@ -107,14 +107,8 @@ namespace RiseOn.Data.Tests {
             }
         }
         [Test] public void RealOldStoreBytesRefuseAdoptionWithoutConversion() {
-            // The retained per-key implementation is unchanged; this test is also standalone in NUnit.
-            var oldKey = new DataKey<Model>(OldKey, "OldProgress", 1);
-            Directory.CreateDirectory(previous);
-            using (var oldStore = new DataStore(previous, new[] { oldKey })) {
-                Assert.IsTrue(pump.Run(oldStore.BootAsync()).IsSuccess);
-                Assert.IsTrue(pump.Run(oldStore.SaveAsync(oldKey, new Model { Count = 730 }, oldStore.Load(oldKey).Version)).IsSuccess);
-                Assert.IsTrue(pump.Run(oldStore.FlushAsync()).IsSuccess);
-            }
+            Write(Path.Combine(previous, OldKey.ToString("N") + ".data"), new Envelope { slot = OldKey, schema = 1, revision = 1,
+                version = new LocalVersion(Guid.NewGuid()), checkpoint = Guid.NewGuid(), hasPayload = true, payload = Encoding.UTF8.GetBytes("{\"Count\":730}") }.Pack());
             Refused(Boot(), Snapshot());
         }
         [Test] public void FutureOrCorruptOldBytesAreNeverDecodedToAuthorizeDefaults() {

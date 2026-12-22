@@ -20,10 +20,5 @@ namespace RiseOn.Data {
             if (File.Exists(target)) AtomicReplaceRetry.Run(temp, target, (source, destination) => File.Replace(source, destination, null));
             else File.Move(temp, target);
         }
-        internal void Preserve(string path) {
-            var bytes = Read(path); if (bytes == null) return;
-            var target = path + ".rejected-" + Guid.NewGuid().ToString("N");
-            Write(target, bytes, DataPhase.Repair);
-        }
     }
 }

@@ -1,7 +1,9 @@
 {
   "name": "RiseOn.Data.PlayTests",
   "references": [
-    "RiseOn.Data"
+    "RiseOn.Data",
+    "RiseOn.Data.TestSupport",
+    "UniTask"
   ],
   "defineConstraints": [
     "ODIN_INSPECTOR_4_1"

@@ -9,7 +9,6 @@ namespace RiseOn.Data {
     public static partial class DataSdk {
         public static DataBootStep Boot { get; } = new();
         // The legacy Editor and Debug clients must never acquire a per-key runtime store.
-        internal static DataStore Store => null;
         private static Func<(string directory, SaveSetCodec codec, SaveSetCatalog catalog)> open;
         private static Func<string> previousStore;
         private static bool busy, revoked, stopRequested;

@@ -2,8 +2,10 @@
 
 ## [Unreleased]
 
+- The link to Bootstrap is the shared one, in the same place on every settings page.
 - Add the `RiseOn.Data.TestSupport` assembly: `TestSave.OpenAsync(keys)` gives a test its own throwaway save.
 - Add `DataSdk.UpdateAsync`, which loads, changes and saves in one line.
+- **Breaking:** the legacy importer setting and `IDataLegacyImporter<T>` are gone; every choice was already rejected. Remove the last argument (`, null`) of each key in your generated `DataKeys` file, then press **Apply**.
 - **Breaking:** the local save opens at once. Data no longer waits for an account or the cloud, and `requireCloud` and the cloud recovery contracts are gone.
 - **Create settings** makes the game's save key and a 1 MB size limit, so a new project can apply its keys at once. Existing values are never replaced.
 

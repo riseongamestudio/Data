@@ -2,9 +2,11 @@
 
 ## [Unreleased]
 
+- The link to Bootstrap is the shared one, in the same place on every settings page.
 - **Breaking:** the pack now uses the conflict handling of Play Games and GameKit. Progress uploads by itself on Android and iOS; the earlier 5.x versions could not upload.
 - **Breaking:** the cloud never blocks startup. The game starts offline, without sign-in and on a first install.
 - **Breaking:** `SyncAsync` returns one `Result<DataCloudCode>`. Per-key bindings, `Reconnect`, `PauseAsync` and `IDataCloudConflictView` are gone. A custom dialog derives from `DataCloudConflictView`.
+- Fixed: with several kept copies on the platform, the player's choice was never uploaded and the question came back up to 10 times.
 - Google Drive permission is no longer requested.
 - Dialog words can be translated with `DataCloudSdk.Text`.
 - The Editor simulation follows the platforms' conflict rules and can act as a second device.

@@ -57,8 +57,8 @@ namespace RiseOn.Data.Editor {
     }
 
     [Serializable] sealed class DataRowInput {
-        [JsonProperty(Required = Required.Always)] public string key; [JsonProperty(Required = Required.Always)] public string symbol; public string model; public int schema = 1; public string contract; public string legacyImporter;
-        internal static DataRowInput From(DataSlotSettings row) => new() { key = row.guid, symbol = row.symbol, model = row.model.Type?.AssemblyQualifiedName, schema = row.schema, contract = row.contract.Type?.AssemblyQualifiedName, legacyImporter = row.legacyImporter.Type?.AssemblyQualifiedName };
+        [JsonProperty(Required = Required.Always)] public string key; [JsonProperty(Required = Required.Always)] public string symbol; public string model; public int schema = 1; public string contract;
+        internal static DataRowInput From(DataSlotSettings row) => new() { key = row.guid, symbol = row.symbol, model = row.model.Type?.AssemblyQualifiedName, schema = row.schema, contract = row.contract.Type?.AssemblyQualifiedName };
     }
     [Serializable] sealed class DataKeyInput { [JsonProperty(Required = Required.Always)] public string key; [JsonProperty(Required = Required.Always)] public string symbol; [JsonProperty(Required = Required.Always)] public int schema; }
     [Serializable] sealed class DataRemoveInput { [JsonProperty(Required = Required.Always)] public string key; }
@@ -136,11 +136,11 @@ namespace RiseOn.Data.Editor {
             } else {
                 if (!DataArtifacts.ValidSymbol(input.symbol) || input.schema < 1) throw new ArgumentException("Use a C# identifier and positive schema.");
                 if (row == null && id != "data.keys.add") return new ActionResult { status = "notFound", errorCode = "notFound" };
-                var model = Resolve(input.model); var contract = Resolve(input.contract); var importer = Resolve(input.legacyImporter);
+                var model = Resolve(input.model); var contract = Resolve(input.contract);
                 if (row != null && JsonUtility.ToJson(DataRowInput.From(row)) == JsonUtility.ToJson(input)) return new ActionResult { status = "noOp" };
                 if (id == "data.keys.add" && row != null) throw new ArgumentException("Key already exists with different authoring.");
                 Undo.RecordObject(settings, "Edit Data key"); if (row == null) { row = new DataSlotSettings { guid = input.key }; settings.keys.Add(row); }
-                row.symbol = input.symbol; row.schema = input.schema; row.model = new RiseOn.Serialization.SerType(model); row.contract = new RiseOn.Serialization.SerType(contract); row.legacyImporter = new RiseOn.Serialization.SerType(importer);
+                row.symbol = input.symbol; row.schema = input.schema; row.model = new RiseOn.Serialization.SerType(model); row.contract = new RiseOn.Serialization.SerType(contract);
             }
             EditorUtility.SetDirty(settings); AssetDatabase.SaveAssetIfDirty(settings); return new ActionResult { status = "applied", changed = true, undo = true };
             static Type Resolve(string name) => string.IsNullOrEmpty(name) ? null : Type.GetType(name, true);

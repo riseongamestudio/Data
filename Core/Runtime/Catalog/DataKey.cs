@@ -16,13 +16,6 @@ namespace RiseOn.Data {
     public interface IDataDefaultContract<T> : IDataContract<T> {
         T CreateDefault();
     }
-    public interface IDataLegacyImporter<T> {
-        string PrimaryPath { get; }
-        string BackupPath { get; }
-        bool HasAuxiliaryData { get; }
-        /// <summary>Bytes are null only when both files are missing and auxiliary data exists.</summary>
-        T Decode(byte[] bytes);
-    }
     public abstract class DataKey {
         public Guid Id { get; }
         public string Name { get; }
@@ -34,15 +27,7 @@ namespace RiseOn.Data {
         }
         internal abstract byte[] Encode(object value);
         internal abstract object Decode(int schema, byte[] bytes);
-        internal abstract IDataLegacy Legacy { get; }
-        internal abstract System.Threading.Tasks.Task<DataResult<DataCommit>> Save(DataStore store, object draft, LocalVersion expected);
         internal abstract string Describe(int schema, byte[] bytes);
-    }
-    internal interface IDataLegacy {
-        string PrimaryPath { get; }
-        string BackupPath { get; }
-        bool HasAuxiliaryData { get; }
-        byte[] Decode(byte[] bytes);
     }
     public sealed class DataKey<T> : DataKey where T : class {
         private readonly IDataContract<T> contract;
@@ -52,13 +37,11 @@ namespace RiseOn.Data {
             if (contract is IDataDefaultContract<T> custom) catalog.Add(this, custom.CreateDefault);
             else catalog.Add(this, construct);
         }
-        private readonly IDataLegacy legacy;
         private static readonly UTF8Encoding utf8 = new(false, true);
         public override Type ModelType => typeof(T);
-        internal override IDataLegacy Legacy => legacy;
         // Only generated factories call this constructor. Models remain ordinary JSON types.
-        public DataKey(Guid id, string name, int schema, IDataContract<T> contract = null, IDataLegacyImporter<T> importer = null) : base(id, name, schema) {
-            this.contract = contract; legacy = importer == null ? null : new LegacyAdapter(this, importer);
+        public DataKey(Guid id, string name, int schema, IDataContract<T> contract = null) : base(id, name, schema) {
+            this.contract = contract;
         }
         private static bool checkedModel;
         private static void EnsureModel() {
@@ -90,21 +73,11 @@ namespace RiseOn.Data {
             contract?.Validate(value);
             return value;
         }
-        internal override System.Threading.Tasks.Task<DataResult<DataCommit>> Save(DataStore store, object draft, LocalVersion expected) { return store.SaveAsync(this, (T)draft, expected); }
         internal override string Describe(int schema, byte[] bytes) {
             var snapshot = (T)Decode(schema, bytes);
             using var text = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
             using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented }) JsonSerializer.Create(SnapshotContract.Settings()).Serialize(writer, snapshot, typeof(T));
             return text.ToString();
-        }
-        private sealed class LegacyAdapter : IDataLegacy {
-            private readonly DataKey<T> key;
-            private readonly IDataLegacyImporter<T> importer;
-            internal LegacyAdapter(DataKey<T> key, IDataLegacyImporter<T> importer) { this.key = key; this.importer = importer; }
-            public string PrimaryPath => importer.PrimaryPath;
-            public string BackupPath => importer.BackupPath;
-            public bool HasAuxiliaryData => importer.HasAuxiliaryData;
-            public byte[] Decode(byte[] bytes) { return key.Encode(importer.Decode(bytes == null ? null : (byte[])bytes.Clone())); }
         }
     }
     // Incompatible data is not proof of corruption. Keep both authenticated generations.

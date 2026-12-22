@@ -4,6 +4,7 @@
   "references": [
     "RiseOn.Data",
     "RiseOn.Bootstrap",
+    "RiseOn.Bootstrap.Editor",
     "RiseOn.Core",
     "RiseOn.Core.Editor",
     "RiseOn.Serialization",

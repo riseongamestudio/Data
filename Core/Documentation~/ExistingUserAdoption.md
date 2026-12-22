@@ -45,8 +45,7 @@ metadata; it does not authorize any remote acknowledgement, upload or account
 selection. Data.Cloud policy is unchanged.
 
 The converter uses the **registered current local security profile**. There is no
-portable fallback, root material generator, guard bypass or game legacy importer.
-`IDataLegacyImporter<T>` remains for unrelated game-owned formats and is not used.
+portable fallback, root material generator or guard bypass.
 
 ## Durability and restart
 

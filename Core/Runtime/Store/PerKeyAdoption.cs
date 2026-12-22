@@ -5,7 +5,7 @@ using System.Linq;
 using System.Threading;
 
 namespace RiseOn.Data {
-    // Deliberately separate from DataStore: opening that writer can repair or create old files.
+    // Reads the files of Data 4 and older. It never repairs or creates them.
     // This converter only reads originals. Its output goes through the current local codec.
     internal sealed class PerKeyAdoption {
         private readonly string destination;

@@ -77,13 +77,13 @@ await save.ReopenAsync(); // Reads the file again, like a restart.
 
 **Rename a field or change its type:** raise **Schema** of the key and add a migration for the old number in the class's data contract. Old saves are converted on load. A save from a newer schema is never overwritten.
 
-**Take over the saves of your old system:** select a legacy importer on the key. For saves of `com.riseon.data` before version 5, see [existing-user adoption](Documentation~/ExistingUserAdoption.md).
+**Take over the saves of your old system:** once Data is open, read the old files in your own code, write the values with `DataSdk.UpdateAsync`, then rename the old files so they are read only once. For saves of `com.riseon.data` before version 5, see [existing-user adoption](Documentation~/ExistingUserAdoption.md).
 
 ## Settings
 
 | Setting | Meaning |
 |---|---|
-| Keys | One entry for each saved object: name, class, schema, data contract, legacy importer |
+| Keys | One entry for each saved object: name, class, schema, data contract |
 | Bind to device | On: a save file copied to another device does not open. Cloud saves are not affected |
 | Save size limit | Largest complete save in bytes, 1 MB by default. A save above it fails with `BudgetExceeded` and the last good save stays |
 

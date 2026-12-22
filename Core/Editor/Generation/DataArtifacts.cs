@@ -112,12 +112,9 @@ namespace RiseOn.Data.Editor {
                 var type = key.model.Type; ValidateModel(type, preserved);
                 if (key.schema < 1) throw new InvalidOperationException("Schema must be positive: " + key.symbol);
                 ValidateFactory(key.contract.Type, key.contract.IsMissing, typeof(IDataContract<>).MakeGenericType(type), preserved);
-                ValidateFactory(key.legacyImporter.Type, key.legacyImporter.IsMissing, typeof(IDataLegacyImporter<>).MakeGenericType(type), preserved);
-                if (key.legacyImporter.Type != null || key.legacyImporter.IsMissing)
-                    throw new InvalidOperationException("Whole-save-set catalogs do not support legacy importers.");
                 slots.Add((guid, key.symbol, key.schema, type, key.contract.Type));
                 var model = TypeName(type);
-                text.AppendLine($"        public static readonly global::RiseOn.Data.DataKey<{model}> {key.symbol} = new(new global::System.Guid(\"{key.guid}\"), \"{key.symbol}\", {key.schema}, {Factory(key.contract.Type)}, {Factory(key.legacyImporter.Type)});");
+                text.AppendLine($"        public static readonly global::RiseOn.Data.DataKey<{model}> {key.symbol} = new(new global::System.Guid(\"{key.guid}\"), \"{key.symbol}\", {key.schema}, {Factory(key.contract.Type)});");
             }
             text.AppendLine("        [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.AfterAssembliesLoaded)]");
             text.AppendLine("#if UNITY_EDITOR\n        [global::UnityEditor.InitializeOnLoadMethod]\n#endif\n        private static void Register() {");
