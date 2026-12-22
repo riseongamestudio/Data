@@ -20,7 +20,7 @@ namespace RiseOn.Data {
             var result = await DataSdk.OpenAsync(token);
             if (result.Code is DataCode.Canceled) return BootResult.Canceled("Local Data boot canceled.");
             if (!result.IsSuccess) return BootResult.Failed(new BootFailure("RiseOn.Data", result.Code.ToString(), nameof(Stage.LoadLocal), "Local data could not be opened", result.ToString(), Array.Empty<BootAction>(), null, result.Error.Exception));
-            if (DataSdk.Active == null) return BootResult.Failed(new BootFailure("RiseOn.Data", "NotInitialized", "Boot",
+            if (DataSdk.Active == null) return BootResult.Failed(new BootFailure("RiseOn.Data", "NotReady", "Boot",
                 "Data is unavailable", "No released save set.", Array.Empty<BootAction>()));
             return result.Code is DataCode.Recovered ? BootResult.Degraded("Local data recovered.", true) : BootResult.Succeeded("Local Data");
         }

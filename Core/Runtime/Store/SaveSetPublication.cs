@@ -113,7 +113,7 @@ namespace RiseOn.Data {
 
         internal async Task<Result<DataCode>> ApplyCloudAsync(SetCloudSync.Decision plan, CancellationToken token = default) {
             Check();
-            if (!Ready) return DataResults.Of(DataCode.NotInitialized, DataPhase.Catalog);
+            if (!Ready) return DataResults.Of(DataCode.NotReady, DataPhase.Catalog);
             if (plan == null || plan.Book == null || plan.Local == null || plan.Step == SetSyncStep.Conflict)
                 return DataResults.Of(DataCode.InvalidModel, DataPhase.Metadata);
             var content = plan.Replacement != null;

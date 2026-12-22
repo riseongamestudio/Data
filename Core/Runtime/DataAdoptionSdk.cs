@@ -18,7 +18,7 @@ namespace RiseOn.Data {
             CancellationToken token = default) {
             token.ThrowIfCancellationRequested();
             if (SynchronizationContext.Current == null)
-                return Fail(DataCode.NotInitialized, "Adopt per-key data on the Unity owning context.");
+                return Fail(DataCode.NotReady, "Adopt per-key data on the Unity owning context.");
             if (ending || destroying || busy || gate != null || open == null)
                 return Fail(DataCode.ExternalChange, "Adoption requires an idle registered profile before Data boot.");
             Begin();

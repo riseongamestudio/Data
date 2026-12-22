@@ -200,7 +200,7 @@ namespace RiseOn.Data {
             if (!FinishDestroyed()) return Fail(DataCode.ExternalChange, "Prior retirement pending. No new profile opened.");
             if (!CanRetire) return Fail(DataCode.ExternalChange, "Retire Data on its owning context before changing context.");
             if (busy) return Fail(DataCode.ExternalChange, "Data boot is busy.");
-            if (open == null) return Fail(DataCode.NotInitialized, "No save-set profile was registered.");
+            if (open == null) return Fail(DataCode.NotReady, "No save-set profile was registered.");
             Begin();
             try {
                 var result = await SaveSetOwner.Track(SessionOwner, RetireAsync());
@@ -230,7 +230,7 @@ namespace RiseOn.Data {
                 return result;
             } catch (Exception e) when (!(e is OutOfMemoryException)) {
                 if (gate != null && !gate.Interrupted) await SaveSetOwner.Track(SessionOwner, RetireAsync());
-                return DataResults.Of(DataCode.NotInitialized, DataPhase.Catalog, error: e, detail: "Could not initialize the save-set profile: " + e.Message);
+                return DataResults.Of(DataCode.NotReady, DataPhase.Catalog, error: e, detail: "Could not initialize the save-set profile: " + e.Message);
             } finally { End(); }
         }
         public static LocalRead<T> Load<T>(DataKey<T> key) where T : class {
@@ -243,7 +243,7 @@ namespace RiseOn.Data {
         }
         internal static bool StillActive(SaveSetStore store) =>
             !busy && !revoked && gate?.Store == store && store == Active;
-        // A call made before Data is open waits for the boot step. A boot that did not open Data leaves NotInitialized.
+        // A call made before Data is open waits for the boot step. A boot that did not open Data leaves NotReady.
         private static async UniTask WaitForBootAsync(CancellationToken token) {
             token.ThrowIfCancellationRequested();
             if (Active != null || Boot.Result != null) return;
@@ -320,9 +320,9 @@ namespace RiseOn.Data {
             return Canceled(await store.Owner.Wait(store.ResetAsync(key, expected, token)), token);
         }
         private static Result<DataCode> NotReady(DataKey key, string operation) =>
-            DataResults.Of(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default, operation: operation);
+            DataResults.Of(DataCode.NotReady, DataPhase.Catalog, key?.Id ?? default, operation: operation);
         private static Result<T, DataCode> NotReady<T>(DataKey key, string operation) =>
-            DataResults.With<T>(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default, operation: operation);
+            DataResults.With<T>(DataCode.NotReady, DataPhase.Catalog, key?.Id ?? default, operation: operation);
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         internal static void ResetSession() {
             // Cancellation and detach callbacks run on the dying owner. They may

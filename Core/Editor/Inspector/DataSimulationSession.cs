@@ -42,7 +42,7 @@ namespace RiseOn.Data.Editor {
         }
 
         internal CommittedSnapshot Read(DataKey key) => store == null || !store.Ready
-            ? new CommittedSnapshot(DataResults.Of(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default), null)
+            ? new CommittedSnapshot(DataResults.Of(DataCode.NotReady, DataPhase.Catalog, key?.Id ?? default), null)
             : store.SnapshotCurrent(key);
 
         internal Task<Result<DataCommit, DataCode>> Save(DataKey key, object model, LocalVersion expected) =>

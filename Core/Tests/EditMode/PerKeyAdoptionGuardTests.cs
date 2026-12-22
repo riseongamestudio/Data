@@ -215,7 +215,7 @@ namespace RiseOn.Data.Tests {
             Reset(); Old(moved: false); DataCatalog.RegisterGenerated(key);
             DataSdk.RegisterSaveSet(() => (current, Codec(), Catalog()));
             var before = Snapshot(); Assert.AreEqual(DataCode.UpgradeRequired, pump.Run(DataSdk.OpenAsync(CancellationToken.None)).Code);
-            Assert.IsNull(DataSdk.Active); Assert.AreEqual(DataCode.NotInitialized, DataSdk.Load(key).Code); Unchanged(before);
+            Assert.IsNull(DataSdk.Active); Assert.AreEqual(DataCode.NotReady, DataSdk.Load(key).Code); Unchanged(before);
         }
         [TestCase(false)] [TestCase(true)]
         public void BothGeneratedCompositionOverloadsProbePreviousStore(bool contextProfile) {

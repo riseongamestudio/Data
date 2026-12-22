@@ -154,7 +154,7 @@ namespace RiseOn.Data {
             // Shutdown rejects new writes immediately. Already admitted generations still
             // publish and their observers must be able to read that exact generation.
             if (writer == null || !catalog.Has(key))
-                return new LocalRead<T>(DataResults.Of(writer == null ? DataCode.NotInitialized : DataCode.InvalidKey,
+                return new LocalRead<T>(DataResults.Of(writer == null ? DataCode.NotReady : DataCode.InvalidKey,
                     DataPhase.Catalog, slot), null, default, default);
             // Decode invokes game contracts. The callback can pump a commit or close
             // the store. Keep both tokens bound to the exact bytes we are returning.
@@ -178,7 +178,7 @@ namespace RiseOn.Data {
             var id = key?.Id ?? Guid.Empty;
             Task<Result<DataCommit, DataCode>> Reject(DataCode code, DataPhase phase, Exception error = null) =>
                 Task.FromResult(DataResults.With<DataCommit>(code, phase, id, error: error, operation: operation));
-            if (!Ready) return Reject(DataCode.NotInitialized, DataPhase.Catalog);
+            if (!Ready) return Reject(DataCode.NotReady, DataPhase.Catalog);
             if (!catalog.Has(key)) return Reject(DataCode.InvalidKey, DataPhase.Catalog);
             if (expected != versions[id]) return Reject(DataCode.StaleLocal, DataPhase.Version);
             if (token.IsCancellationRequested) return Reject(DataCode.Canceled, DataPhase.Capture);
@@ -187,7 +187,7 @@ namespace RiseOn.Data {
             try { part = capture(); }
             catch (Exception error) { return Reject(DataCode.InvalidModel, DataPhase.Capture, error); }
             // A contract may call application code. A concurrent close must win over late admission.
-            if (!Ready || !catalog.Current) return Reject(DataCode.NotInitialized, DataPhase.Catalog);
+            if (!Ready || !catalog.Current) return Reject(DataCode.NotReady, DataPhase.Catalog);
             if (token.IsCancellationRequested) return Reject(DataCode.Canceled, DataPhase.Capture);
             var work = PublishInOrder(writer.Save(expectedPart, part, cause), id, operation: operation);
             return token.CanBeCanceled ? WaitForCommit(work, token, id, operation) : work;
@@ -206,7 +206,7 @@ namespace RiseOn.Data {
         // for the receipt schema and retrying a stale receipt against the current generation.
         internal async Task<Result<DataCode>> UpdateBookAsync(SaveSet expected, byte[] book) {
             Check();
-            if (!Ready) return DataResults.Of(DataCode.NotInitialized, DataPhase.Metadata);
+            if (!Ready) return DataResults.Of(DataCode.NotReady, DataPhase.Metadata);
             return await Owner.Wait(PublishInOrder(writer.Book(expected, book), Guid.Empty));
         }
         private async Task<Result<DataCommit, DataCode>> PublishInOrder(Task<SaveSetWriter.Outcome> work, Guid id, string replacementCause = null, [CallerMemberName] string operation = null) {
@@ -252,12 +252,12 @@ namespace RiseOn.Data {
         // to pump publication before the durable fence can finish. Keep observing this task.
         internal Task<Result<DataCode>> PauseAsync() {
             Check();
-            if (!Ready) return Task.FromResult(DataResults.Of(DataCode.NotInitialized, DataPhase.Flush));
+            if (!Ready) return Task.FromResult(DataResults.Of(DataCode.NotReady, DataPhase.Flush));
             return Fence(writer.Flush(), Task.CompletedTask);
         }
         internal Task<Result<DataCode>> FlushAsync() {
             Check();
-            if (!Ready) return Task.FromResult(DataResults.Of(DataCode.NotInitialized, DataPhase.Flush));
+            if (!Ready) return Task.FromResult(DataResults.Of(DataCode.NotReady, DataPhase.Flush));
             return Fence(writer.Flush(), published);
         }
         // Once closing starts no more saves can be admitted. The owner may dispose the codec

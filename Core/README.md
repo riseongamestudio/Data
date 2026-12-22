@@ -97,7 +97,7 @@ await save.ReopenAsync(); // Reads the file again, like a restart.
 |---|---|---|
 | `Loaded`, `Success`, `CommittedLocal` | It worked | |
 | `Recovered`, `Imported` | It worked, from the backup or your old system | |
-| `NotInitialized` | Data is not open: the boot step failed or is not in the boot plan | Require `DataSdk.Boot`; see its result |
+| `NotReady` | Data is not open: the boot step failed or is not in the boot plan | Require `DataSdk.Boot`; see its result |
 | `StaleLocal` | Something else saved this key first | Load again, or use `UpdateAsync` |
 | `InvalidModel` | The object cannot be saved | Read `Error.Message` |
 | `BudgetExceeded` | The save is above the size limit | Save less or raise the limit |

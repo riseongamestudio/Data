@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using RiseOn.Core;
 namespace RiseOn.Data {
-    public enum DataCode { Loaded, Missing, Recovered, Imported, CommittedLocal, Success, NotInitialized, InvalidKey, InvalidModel, UnsupportedSchema, MigrationFailed, Corrupt, RecoveryRequired, ReadFailed, WriteFailed, StaleLocal, StaleMetadata, ExternalChange, Canceled, Unsupported, UpgradeRequired, BudgetExceeded }
+    public enum DataCode { Loaded, Missing, Recovered, Imported, CommittedLocal, Success, NotReady, InvalidKey, InvalidModel, UnsupportedSchema, MigrationFailed, Corrupt, RecoveryRequired, ReadFailed, WriteFailed, StaleLocal, StaleMetadata, ExternalChange, Canceled, Unsupported, UpgradeRequired, BudgetExceeded }
     internal enum DataPhase { Catalog, Read, Envelope, Decode, Validate, LegacyRead, LegacyDecode, Capture, Version, TempWrite, TempVerify, Backup, Promote, Repair, Marker, Metadata, Flush, Observer }
     /// <summary>The complete save exceeds the configured byte ceiling. The exception contains no save contents.</summary>
     public sealed class SaveBudgetExceededException : System.IO.IOException {
@@ -118,7 +118,7 @@ namespace RiseOn.Data {
         private static ResultError Explain(DataCode code, DataPhase phase, Guid slot, Exception error, string detail, string operation) {
             var reason = detail ?? error?.Message;
             if (string.IsNullOrWhiteSpace(reason)) reason = code switch {
-                DataCode.NotInitialized => "Data is not open. Add DataSdk.Boot to the boot plan and check BootstrapSdk.Report.",
+                DataCode.NotReady => "Data is not open. Add DataSdk.Boot to the boot plan and check BootstrapSdk.Report.",
                 DataCode.InvalidKey => "The key is not in the catalog. Use a generated key.",
                 DataCode.InvalidModel => "The model does not fit its contract.",
                 DataCode.StaleLocal => "The key was saved in between. Load it again.",
