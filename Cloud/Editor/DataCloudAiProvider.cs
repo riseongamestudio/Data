@@ -42,19 +42,7 @@ namespace RiseOn.Data.Cloud.Editor {
             ActionInput.Require(!(uploadDelay < 1) && !(maximumUploadDelay < 1), "Upload delays are at least 1 second.");
             ActionInput.Require(string.IsNullOrEmpty(conflictView) || LoadView() != null, "conflictView is the path of a prefab with a DataCloudConflictView on its root, or empty for the native dialog.");
         }
-        internal void ApplyTo(DataCloudSettings settings) {
-            if (conflictView != null) settings.conflictView = conflictView.Length == 0 ? null : LoadView();
-            var text = settings.text;
-            text.title = title ?? text.title;
-            text.message = message ?? text.message;
-            text.thisDevice = thisDevice ?? text.thisDevice;
-            text.cloud = cloud ?? text.cloud;
-            text.later = later ?? text.later;
-            text.unavailable = unavailable ?? text.unavailable;
-            settings.uploadDelay = uploadDelay ?? settings.uploadDelay;
-            settings.maximumUploadDelay = maximumUploadDelay ?? settings.maximumUploadDelay;
-        }
-        private DataCloudConflictView LoadView() {
+        internal DataCloudConflictView LoadView() {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(conflictView);
             return prefab == null ? null : prefab.GetComponent<DataCloudConflictView>();
         }
@@ -89,7 +77,7 @@ namespace RiseOn.Data.Cloud.Editor {
                 IssueService.RequireMutation();
                 if (settings == null) settings = CloudSettingsProvider.CreateAsset();
                 else Undo.RecordObject(settings, "Set Data.Cloud settings");
-                input.ApplyTo(settings);
+                Write(input, settings);
                 EditorUtility.SetDirty(settings);
                 DeferredSave.Request(settings);
             }
@@ -100,12 +88,24 @@ namespace RiseOn.Data.Cloud.Editor {
             input.Validate();
             return input;
         }
+        private static void Write(CloudSettingsInput input, DataCloudSettings settings) {
+            if (input.conflictView != null) settings.conflictView = input.conflictView.Length == 0 ? null : input.LoadView();
+            var text = settings.text;
+            text.title = input.title ?? text.title;
+            text.message = input.message ?? text.message;
+            text.thisDevice = input.thisDevice ?? text.thisDevice;
+            text.cloud = input.cloud ?? text.cloud;
+            text.later = input.later ?? text.later;
+            text.unavailable = input.unavailable ?? text.unavailable;
+            settings.uploadDelay = input.uploadDelay ?? settings.uploadDelay;
+            settings.maximumUploadDelay = input.maximumUploadDelay ?? settings.maximumUploadDelay;
+        }
         // Without an asset the current values are the defaults, so setting a default creates nothing.
         private static bool Changes(CloudSettingsInput input, DataCloudSettings current) {
             var draft = current != null ? UnityEngine.Object.Instantiate(current) : ScriptableObject.CreateInstance<DataCloudSettings>();
             try {
                 var before = EditorJsonUtility.ToJson(draft);
-                input.ApplyTo(draft);
+                Write(input, draft);
                 return EditorJsonUtility.ToJson(draft) != before;
             } finally { UnityEngine.Object.DestroyImmediate(draft); }
         }

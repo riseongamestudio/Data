@@ -23,6 +23,7 @@ namespace RiseOn.Data.Editor {
 
         // Never replaces a value: a new ID or key makes this game's saves unreadable.
         internal static void Fill(DataSettings settings) {
+            RiseOn.Core.Editor.IssueService.RequireMutation();
             if (string.IsNullOrEmpty(settings.gameId)) settings.gameId = Guid.NewGuid().ToString();
             if (string.IsNullOrEmpty(settings.keyId)) settings.keyId = Guid.NewGuid().ToString();
             if (string.IsNullOrEmpty(settings.rootMaterialHex)) settings.rootMaterialHex = NewRootMaterial();
