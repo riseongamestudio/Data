@@ -74,7 +74,7 @@ internal static class CloudCapture {
             image.SetPixels(flipped); image.Apply();
             File.WriteAllBytes(output + "settings-" + (index % 2 is 0 ? "300" : "360") + (index < 2 ? "-native" : "-prefab") + ".png", image.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(image); UnityEngine.Object.DestroyImmediate(texture);
             if (++index < 4) {
-                if (index is 2) { var serialized = new SerializedObject(settings); serialized.FindProperty("conflictViewPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/CloudCaptureFixtures/ConflictViewWithAnIntentionallyLongName.prefab"); serialized.ApplyModifiedPropertiesWithoutUndo(); }
+                if (index is 2) { var serialized = new SerializedObject(settings); serialized.FindProperty("customConflictView").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/CloudCaptureFixtures/ConflictViewWithAnIntentionallyLongName.prefab"); serialized.ApplyModifiedPropertiesWithoutUndo(); }
                 window.position = new Rect(-30000,-30000,index % 2 is 0 ? 300 : 360,1000); next = EditorApplication.timeSinceStartup + 2; return;
             }
             EditorJsonUtility.FromJsonOverwrite(original, settings); original = null;

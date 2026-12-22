@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Settings: keys are reordered by dragging; the rename, apply, discard and undo buttons are below the Keys section.
 - The preview of `data.settings.create` lists the asset it creates.
 - **Breaking:** `DataSdk.ObserveChanges(keys, observer)` -> the `DataSdk.Changed` event. It does not replay the current data on subscribe and works before boot. `DataChange.Slot` -> `Key`; `DataChange.Code` is removed.
 - **Breaking:** `DataCode.NotInitialized` -> `NotReady`.

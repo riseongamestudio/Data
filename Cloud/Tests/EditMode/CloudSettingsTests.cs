@@ -18,7 +18,7 @@ namespace RiseOn.Data.Cloud.Tests {
         [Test] public void NewAssetHoldsTheDefaultsTheRuntimeUsesWithoutOne() {
             var settings = ScriptableObject.CreateInstance<DataCloudSettings>();
             try {
-                Assert.IsNull(settings.conflictView);
+                Assert.IsNull(settings.customConflictView);
                 Assert.AreEqual(10, settings.uploadDelay);
                 Assert.AreEqual(60, settings.maximumUploadDelay);
                 Assert.AreEqual(new DataCloudText().title, settings.text.title);

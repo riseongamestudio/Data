@@ -50,7 +50,7 @@ private static void DescribeSaves() =>
     DataCloudSdk.DescribeSave = copy => copy.TryRead(DataKeys.Progress, out var progress) ? "Level " + progress.Level : null;
 ```
 
-To show your own dialog, put a script like this on a prefab and select the prefab under **Custom conflict view**:
+To show your own dialog, put a script like this on a prefab and select the prefab under **Custom Conflict View**:
 
 ```csharp
 public sealed class ConflictView : DataCloudConflictView {
@@ -77,7 +77,7 @@ public sealed class ConflictView : DataCloudConflictView {
 
 | Setting | Default |
 |---|---|
-| Custom conflict view | Empty: the native dialog |
+| Custom Conflict View | Empty uses the built-in view, the native dialog |
 | Dialog words | English. To translate, set `DataCloudSdk.Text` when the language changes |
 | Upload delay | 10 seconds after the last save, 60 seconds at most while the game keeps saving |
 

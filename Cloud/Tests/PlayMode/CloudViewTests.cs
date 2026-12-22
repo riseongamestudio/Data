@@ -137,15 +137,15 @@ namespace RiseOn.Data.Cloud.Tests {
                 UnityEditor.AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<DataCloudSettings>(), DataCloudSettings.AssetPath);
                 settings = DataCloudSettings.Current;
             }
-            var previous = settings.conflictView;
+            var previous = settings.customConflictView;
             var template = new GameObject("Cloud decision template").AddComponent<CloudDecisionTestView>();
             try {
-                settings.conflictView = template;
+                settings.customConflictView = template;
                 CloudDecisionTestView.shown = null;
                 CloudDecisionTestView.broken = false;
                 await scenario();
             } finally {
-                settings.conflictView = previous;
+                settings.customConflictView = previous;
                 if (CloudDecisionTestView.shown != null) Object.Destroy(CloudDecisionTestView.shown.gameObject);
                 Object.Destroy(template.gameObject);
                 if (created) UnityEditor.AssetDatabase.DeleteAsset(DataCloudSettings.AssetPath);

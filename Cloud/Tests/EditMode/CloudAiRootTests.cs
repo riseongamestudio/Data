@@ -20,13 +20,13 @@ namespace RiseOn.Data.Cloud.Tests {
                 "data.cloud.simulation.clear", "data.cloud.google-settings", "data.cloud.apple-settings", "data.cloud.boot-settings", "data.cloud.auth-settings" })
                 Assert.That(ids, Does.Contain(id));
             var schema = actions.Single(value => value.id == Set).inputSchema;
-            foreach (var member in new[] { "conflictView", "title", "message", "thisDevice", "cloud", "later", "unavailable", "uploadDelay", "maximumUploadDelay" })
+            foreach (var member in new[] { "customConflictView", "title", "message", "thisDevice", "cloud", "later", "unavailable", "uploadDelay", "maximumUploadDelay" })
                 Assert.That(schema, Does.Contain(member));
         }
         [TestCase("{\"uploadDelay\":0}")]
         [TestCase("{\"maximumUploadDelay\":\"60\"}")]
         [TestCase("{\"title\":\" \"}")]
-        [TestCase("{\"conflictView\":\"Assets/Missing.prefab\"}")]
+        [TestCase("{\"customConflictView\":\"Assets/Missing.prefab\"}")]
         [TestCase("{\"sortingOrder\":31000}")]
         public void SetRejectsInvalidInput(string json) => Assert.Throws<ArgumentException>(() => IssueService.Preview(Set, json));
 

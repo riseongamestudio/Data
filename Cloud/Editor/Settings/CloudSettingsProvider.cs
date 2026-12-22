@@ -64,7 +64,7 @@ namespace RiseOn.Data.Cloud.Editor {
                 settings = defaults;
             }
             var text = settings.text;
-            var view = settings.conflictView;
+            var view = settings.customConflictView;
             var input = new CloudSettingsInput {
                 title = text.title, message = text.message, thisDevice = text.thisDevice, cloud = text.cloud, later = text.later, unavailable = text.unavailable,
                 uploadDelay = settings.uploadDelay, maximumUploadDelay = settings.maximumUploadDelay
@@ -72,7 +72,8 @@ namespace RiseOn.Data.Cloud.Editor {
             EditorGUI.BeginChangeCheck();
             using (var section = Section.Foldout("DataCloud.Dialog", "Conflict dialog", "Shown when this device and the cloud have different progress.", open: true)) {
                 if (section.Open) {
-                    view = (DataCloudConflictView)EditorGUILayout.ObjectField(new GUIContent("Custom conflict view", "Empty: the native dialog of the platform."), view, typeof(DataCloudConflictView), false);
+                    view = (DataCloudConflictView)EditorGUILayout.ObjectField(new GUIContent("Custom Conflict View", "Empty uses the built-in view, the platform's native dialog."), view, typeof(DataCloudConflictView), false);
+                    if (view == null) EditorGUILayout.HelpBox("Empty uses the built-in view, the platform's native dialog.", MessageType.None);
                     input.title = EditorGUILayout.DelayedTextField("Title", input.title);
                     input.message = EditorGUILayout.DelayedTextField("Message", input.message);
                     input.thisDevice = EditorGUILayout.DelayedTextField("This device", input.thisDevice);
@@ -88,7 +89,7 @@ namespace RiseOn.Data.Cloud.Editor {
                 }
             }
             if (EditorGUI.EndChangeCheck()) {
-                input.conflictView = view == null ? "" : AssetDatabase.GetAssetPath(view);
+                input.customConflictView = view == null ? "" : AssetDatabase.GetAssetPath(view);
                 Act(DataCloudSettingsAction.Set, ActionInput.Serialize(input));
             }
         }

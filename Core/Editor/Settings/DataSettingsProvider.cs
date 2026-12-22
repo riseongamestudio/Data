@@ -98,26 +98,34 @@ namespace RiseOn.Data.Editor {
                                 EditorGUILayout.SelectableLabel(key.guid, EditorStyles.miniLabel, GUILayout.Height(18));
                             }
                         }
-                    }, "Add a key, then choose its concrete model type.", remove: i => {
+                    }, "Add a key, then choose its concrete model type.", (from, to) => Run(() => {
+                        Undo.RecordObject(settings, "Reorder Data keys");
+                        var moved = settings.keys[from];
+                        settings.keys.RemoveAt(from);
+                        settings.keys.Insert(to, moved);
+                        EditorUtility.SetDirty(settings);
+                        DeferredSave.Request(settings);
+                        Changed(settings);
+                    }), i => {
                         var index = settings.keys.IndexOf(keys[i]);
                         if (index >= 0) Remove(this, settings, index);
                     }, removeTooltip: "Remove key after checking usages", marksFirstRow: true);
-                    EditorGUILayout.HelpBox("Apply writes Assets/RiseOn/Data/Generated/DataKeys.g.cs and link.xml. Runtime always uses Newtonsoft JSON.", MessageType.Info);
-                    if (GUILayout.Button("Preview renames")) Run(() => { preview = CodeRename.Preview(KeysType(), Renames(settings)); previewSignature = Signature(settings); message = preview.Paths.Count is 0 ? "No game usages need renaming." : string.Join("\n", preview.Paths); });
-                    if (preview != null && GUILayout.Button("Refactor usages and apply catalog and preservation")) Run(() => {
-                        if (previewSignature != Signature(settings)) throw new InvalidOperationException("Key edits changed. Preview again.");
-                        ApplyAiAction("data.renames.apply", JsonUtility.ToJson(new DataRenameInput { items = Renames(settings).Select(pair => new DataRenamePair { from = pair.From, to = pair.To }).ToArray() })); preview = null; message = "Renamed usages and applied Data artifacts.";
-                    });
-                    if (GUILayout.Button("Apply catalog and preservation")) Run(() => { ApplyAiAction("data.settings.apply"); message = "Data keys and preservation artifacts applied."; });
-                    if (!string.IsNullOrEmpty(settings.appliedAuthoring) && DataArtifacts.HasPending(settings) && GUILayout.Button("Discard unapplied catalog and preservation edits")) Run(() => { ApplyAiAction("data.catalog.discard"); preview = null; tree.UpdateTree(); });
-                    if (settings.keys.Any(value => !string.IsNullOrEmpty(value.previousSymbol)) && GUILayout.Button("Undo applied rename and usages")) Run(() => {
-                        if (DataArtifacts.HasPending(settings)) throw new InvalidOperationException("Apply or discard unapplied catalog edits before undoing an applied rename. For pending names, Preview and Refactor their usages first.");
-                        if (!EditorUtility.DisplayDialog("Undo applied rename and usages", "Reverse the last applied key rename in the catalog and source usages? Apply or discard unapplied catalog edits first; pending names require Preview and Refactor. Boot settings are preserved. Review source changes separately from asset Undo.", "Undo rename and usages", "Cancel")) return;
-                        ApplyAiAction("data.renames.undo");
-                        preview = null;
-                    });
                 }
             }
+            EditorGUILayout.HelpBox("Apply writes Assets/RiseOn/Data/Generated/DataKeys.g.cs and link.xml. Runtime always uses Newtonsoft JSON.", MessageType.Info);
+            if (GUILayout.Button("Preview renames")) Run(() => { preview = CodeRename.Preview(KeysType(), Renames(settings)); previewSignature = Signature(settings); message = preview.Paths.Count is 0 ? "No game usages need renaming." : string.Join("\n", preview.Paths); });
+            if (preview != null && GUILayout.Button("Refactor usages and apply catalog and preservation")) Run(() => {
+                if (previewSignature != Signature(settings)) throw new InvalidOperationException("Key edits changed. Preview again.");
+                ApplyAiAction("data.renames.apply", JsonUtility.ToJson(new DataRenameInput { items = Renames(settings).Select(pair => new DataRenamePair { from = pair.From, to = pair.To }).ToArray() })); preview = null; message = "Renamed usages and applied Data artifacts.";
+            });
+            if (GUILayout.Button("Apply catalog and preservation")) Run(() => { ApplyAiAction("data.settings.apply"); message = "Data keys and preservation artifacts applied."; });
+            if (!string.IsNullOrEmpty(settings.appliedAuthoring) && DataArtifacts.HasPending(settings) && GUILayout.Button("Discard unapplied catalog and preservation edits")) Run(() => { ApplyAiAction("data.catalog.discard"); preview = null; tree.UpdateTree(); });
+            if (settings.keys.Any(value => !string.IsNullOrEmpty(value.previousSymbol)) && GUILayout.Button("Undo applied rename and usages")) Run(() => {
+                if (DataArtifacts.HasPending(settings)) throw new InvalidOperationException("Apply or discard unapplied catalog edits before undoing an applied rename. For pending names, Preview and Refactor their usages first.");
+                if (!EditorUtility.DisplayDialog("Undo applied rename and usages", "Reverse the last applied key rename in the catalog and source usages? Apply or discard unapplied catalog edits first; pending names require Preview and Refactor. Boot settings are preserved. Review source changes separately from asset Undo.", "Undo rename and usages", "Cancel")) return;
+                ApplyAiAction("data.renames.undo");
+                preview = null;
+            });
             using (var section = Section.Foldout("Data.Security", "Security", "How local saves are protected. Binding to the device is on by default.")) {
                 if (section.Open) {
                     EditorGUI.BeginChangeCheck();

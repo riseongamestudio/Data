@@ -26,7 +26,7 @@ namespace RiseOn.Data.Cloud.Editor {
 
     // An absent member keeps the current value.
     [Serializable] internal sealed class CloudSettingsInput {
-        public string conflictView;
+        public string customConflictView;
         public string title;
         public string message;
         public string thisDevice;
@@ -40,10 +40,10 @@ namespace RiseOn.Data.Cloud.Editor {
             foreach (var word in new[] { title, message, thisDevice, cloud, later, unavailable })
                 ActionInput.Require(word == null || !string.IsNullOrWhiteSpace(word), "Dialog words cannot be empty.");
             ActionInput.Require(!(uploadDelay < 1) && !(maximumUploadDelay < 1), "Upload delays are at least 1 second.");
-            ActionInput.Require(string.IsNullOrEmpty(conflictView) || LoadView() != null, "conflictView is the path of a prefab with a DataCloudConflictView on its root, or empty for the native dialog.");
+            ActionInput.Require(string.IsNullOrEmpty(customConflictView) || LoadView() != null, "customConflictView is the path of a prefab with a DataCloudConflictView on its root, or empty for the native dialog.");
         }
         internal DataCloudConflictView LoadView() {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(conflictView);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(customConflictView);
             return prefab == null ? null : prefab.GetComponent<DataCloudConflictView>();
         }
     }
@@ -89,7 +89,7 @@ namespace RiseOn.Data.Cloud.Editor {
             return input;
         }
         private static void Write(CloudSettingsInput input, DataCloudSettings settings) {
-            if (input.conflictView != null) settings.conflictView = input.conflictView.Length == 0 ? null : input.LoadView();
+            if (input.customConflictView != null) settings.customConflictView = input.customConflictView.Length == 0 ? null : input.LoadView();
             var text = settings.text;
             text.title = input.title ?? text.title;
             text.message = input.message ?? text.message;
