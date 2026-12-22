@@ -41,6 +41,7 @@ namespace RiseOn.Data {
             path = Path.Combine(directory, "save-set.data");
             adoption = new PerKeyAdoptionGuard(directory, previousStoreDirectory, files);
         }
+        internal DateTime? WrittenUtc => File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
         private byte[] Read(string file) {
             files.fault?.Invoke(DataPhase.Read, file);
             try {

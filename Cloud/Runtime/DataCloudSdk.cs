@@ -30,6 +30,8 @@ namespace RiseOn.Data.Cloud {
             get => text ??= DataCloudSettings.Current?.text ?? new DataCloudText();
             set => text = value ?? throw new ArgumentNullException(nameof(value));
         }
+        /// <summary>One line about a save for the default conflict dialog, such as "Level 23". Set it before the boot steps run, because the dialog can open there.</summary>
+        public static Func<DataCloudCopy, string> DescribeSave { get; set; }
 
         /// <summary>Makes this device and the cloud the same now. It can show the conflict dialog and can replace local Data,
         /// so call it where the game can reload, such as the main menu, then load your models again.
@@ -68,7 +70,7 @@ namespace RiseOn.Data.Cloud {
             else main?.Post(_ => action(), null);
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() { Shutdown(); StateChanged = null; }
+        private static void Reset() { Shutdown(); StateChanged = null; DescribeSave = null; }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
         private static void Capture() { main = SynchronizationContext.Current; thread = Thread.CurrentThread.ManagedThreadId; }
     }

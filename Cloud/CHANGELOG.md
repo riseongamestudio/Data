@@ -8,6 +8,9 @@
 - **Breaking:** `SyncAsync` returns one `Result<DataCloudCode>`. Per-key bindings, `Reconnect`, `PauseAsync` and `IDataCloudConflictView` are gone. A custom dialog derives from `DataCloudConflictView`.
 - Fixed: with several kept copies on the platform, the player's choice was never uploaded and the question came back up to 10 times.
 - Google Drive permission is no longer requested.
+- Fixed: on Android the game closed when a save was uploaded.
+- On Android the `Offline` error also names the other cause: an account that is not a tester of an unpublished Play Games configuration.
+- `DataCloudSdk.DescribeSave` adds a line such as "Level 23" to each save in the conflict dialog. This device's save now shows its time.
 - Dialog words can be translated with `DataCloudSdk.Text`.
 - The Editor simulation follows the platforms' conflict rules and can act as a second device.
 

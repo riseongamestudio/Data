@@ -15,7 +15,19 @@ namespace RiseOn.Data.Cloud.Tests {
             Assert.IsNull(unnamed.DeviceName);
             Assert.IsEmpty(text.Describe(unnamed));
             Assert.AreEqual("Pixel", text.Describe(new DataCloudCopy(set, null, "Pixel", true)));
-            Assert.AreEqual("Pixel\n" + text.unavailable, text.Describe(new DataCloudCopy(null, null, "Pixel", true)));
+            Assert.AreEqual(text.unavailable + "\nPixel", text.Describe(new DataCloudCopy(null, null, "Pixel", true)));
+        }
+
+        [Test] public void DialogShowsTheGamesOwnLine() {
+            var text = new DataCloudText();
+            var copy = new DataCloudCopy(new SaveSet(Guid.NewGuid(), 1, Array.Empty<SavePart>(), Array.Empty<byte>()), null, "Pixel", true);
+            try {
+                DataCloudSdk.DescribeSave = _ => "Level 23";
+                Assert.AreEqual("Level 23\nPixel", text.Describe(copy));
+                DataCloudSdk.DescribeSave = _ => throw new InvalidOperationException("game text");
+                UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Exception, "InvalidOperationException: game text");
+                Assert.AreEqual("Pixel", text.Describe(copy));
+            } finally { DataCloudSdk.DescribeSave = null; }
         }
 
         [Test] public void SimulationSettingsPersistWithTheirScriptIdentity() {

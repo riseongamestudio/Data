@@ -238,7 +238,7 @@ namespace RiseOn.Data.Cloud {
             }
             DataCloudChoice choice;
             using (beforeDialog == null ? null : await beforeDialog(token)) {
-                try { choice = await ConflictPresenter.ChooseAsync(account.Platform, new DataCloudConflict(new DataCloudCopy(store.Current, null, null, true), copies), token); }
+                try { choice = await ConflictPresenter.ChooseAsync(account.Platform, new DataCloudConflict(new DataCloudCopy(store.Current, store.WrittenUtc, null, true), copies), token); }
                 catch (Exception error) when (error is not (OperationCanceledException or CloudFault or OutOfMemoryException)) {
                     UnityEngine.Debug.LogException(error);
                     throw new CloudFault(DataCloudCode.ViewError, error.Message);

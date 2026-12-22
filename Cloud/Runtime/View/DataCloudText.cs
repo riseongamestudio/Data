@@ -17,7 +17,13 @@ namespace RiseOn.Data.Cloud {
         internal string Describe(DataCloudCopy copy) {
             string time = copy.SavedUtc?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
             string line = time == null ? copy.DeviceName : copy.DeviceName == null ? time : time + " · " + copy.DeviceName;
-            return copy.IsAvailable ? line ?? "" : string.IsNullOrEmpty(line) ? unavailable : line + "\n" + unavailable;
+            string about = copy.IsAvailable ? Ask(copy) : unavailable;
+            return string.IsNullOrEmpty(about) ? line ?? "" : string.IsNullOrEmpty(line) ? about : about + "\n" + line;
+        }
+        // A mistake in the game's text must not take the choice away from the player.
+        private static string Ask(DataCloudCopy copy) {
+            try { return DataCloudSdk.DescribeSave?.Invoke(copy); }
+            catch (Exception error) when (error is not OutOfMemoryException) { Debug.LogException(error); return null; }
         }
     }
 }

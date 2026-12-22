@@ -20,6 +20,7 @@ namespace RiseOn.Data {
         private Task<DataResult> closing;
         private bool opening;
         internal bool Ready => writer != null && closing == null;
+        internal DateTime? WrittenUtc => file.WrittenUtc;
         internal SaveSetFile.Origin? RecoveryOrigin => unresolved?.Source;
         internal SaveSet Current { get { Check(); return live; } }
         internal event Action<SaveSet> Changed;

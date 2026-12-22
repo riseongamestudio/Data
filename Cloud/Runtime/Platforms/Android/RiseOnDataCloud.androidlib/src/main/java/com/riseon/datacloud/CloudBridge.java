@@ -46,7 +46,10 @@ public final class CloudBridge {
             // CommonStatusCodes: NETWORK_ERROR 7, SIGN_IN_REQUIRED 4. GamesClientStatusCodes: network errors 26504 and 26506.
             if (status == 7 || status == 26504 || status == 26506) code = "Offline"; else if (status == 4) code = "NotSignedIn";
         }
-        callback.complete(null, code, error.getClass().getSimpleName(), vendor, error.getMessage(), dispatched);
+        String message = error.getMessage();
+        // Play Games gives the same answers to an account that may not use an unpublished configuration.
+        if (code.equals("Offline")) message += " The device is offline, or the Play Games configuration is not published and this account is not one of its testers.";
+        callback.complete(null, code, error.getClass().getSimpleName(), vendor, message, dispatched);
     }
     private static void done(Callback callback, String data) { callback.complete(data, null, null, null, null, false); }
     private static String hash(byte[] bytes) throws Exception {
@@ -72,8 +75,9 @@ public final class CloudBridge {
             boolean found = false;
             try {
                 if (list.isStale()) throw new Fault("Offline", "Play Games answered from its cache.");
+                if (list.get() == null) throw new Fault("Unavailable", "Play Games returned no list of saves.");
                 for (SnapshotMetadata metadata : list.get()) if (filename.equals(metadata.getUniqueName())) found = true;
-            } finally { list.get().release(); }
+            } finally { if (list.get() != null) list.get().release(); }
             Opened opened = new Opened();
             opened.client = client;
             if (!found) return describe(opened);
@@ -112,11 +116,12 @@ public final class CloudBridge {
         currentPlayer(activity).addOnSuccessListener(player -> done(callback, player)).addOnFailureListener(error -> fail(callback, error, false));
     }
     public static void read(Activity activity, String filename, String player, Callback callback) {
-        open(activity, filename, player).addOnSuccessListener(opened -> { close(opened); done(callback, opened.json.toString()); })
-            .addOnFailureListener(error -> fail(callback, error, false));
+        open(activity, filename, player).onSuccessTask(opened -> { close(opened); return Tasks.forResult(opened.json.toString()); })
+            .addOnSuccessListener(text -> done(callback, text)).addOnFailureListener(error -> fail(callback, error, false));
     }
     public static void write(Activity activity, String filename, String base64, String expectedContext, String player, Callback callback) {
         byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+        boolean[] dispatched = {false};
         open(activity, filename, player).onSuccessTask(opened -> {
             if (!expectedContext.equals(opened.context)) { close(opened); throw new Fault("SessionChanged", "The cloud save changed before the write."); }
             return opened.client.getMaxDataSize().continueWithTask(maximum -> {
@@ -134,33 +139,32 @@ public final class CloudBridge {
                 close(opened);
                 throw new Fault("SessionChanged", "Another device created the cloud save first.");
             });
-        }).addOnSuccessListener(opened -> commit(opened, bytes, callback)).addOnFailureListener(error -> fail(callback, error, false));
+        }).onSuccessTask(opened -> commit(opened, bytes, dispatched))
+            .addOnSuccessListener(saved -> done(callback, "accepted")).addOnFailureListener(error -> fail(callback, error, dispatched[0]));
     }
-    private static void commit(Opened opened, byte[] bytes, Callback callback) {
+    // Runs inside the task chain: an exception thrown in a listener would close the game.
+    private static Task<Void> commit(Opened opened, byte[] bytes, boolean[] dispatched) throws Exception {
         SnapshotMetadataChange change = SnapshotMetadataChange.EMPTY_CHANGE;
         Snapshot target = opened.snapshots.get(0);
-        SnapshotsClient.SnapshotConflict conflict = opened.result.getConflict();
+        // getConflict throws when there is no conflict.
+        SnapshotsClient.SnapshotConflict conflict = opened.result.isConflict() ? opened.result.getConflict() : null;
         SnapshotContents contents = conflict == null ? target.getSnapshotContents() : conflict.getResolutionSnapshotContents();
         try {
             if (!contents.writeBytes(bytes)) throw new Fault("Unavailable", "Play Games did not take the save's content.");
-        } catch (Exception error) { close(opened); fail(callback, error, false); return; }
-        if (conflict == null) {
-            opened.snapshots.clear();
-            opened.client.commitAndClose(target, change).addOnSuccessListener(saved -> done(callback, "accepted")).addOnFailureListener(error -> fail(callback, error, true));
-            return;
-        }
-        // Resolving uses up both opened copies.
+        } catch (Exception error) { close(opened); throw error; }
+        // Committing and resolving use up the opened copies.
         opened.snapshots.clear();
-        opened.client.resolveConflict(conflict.getConflictId(), target.getMetadata().getSnapshotId(), change, contents)
-            .addOnSuccessListener(result -> {
-                Opened after = new Opened();
-                after.client = opened.client;
-                take(after, result);
-                close(after);
-                // With more than two devices the next conflict is reported by the next read.
-                if (result.isConflict()) fail(callback, new Fault("SessionChanged", "Play Games reported another conflict."), true);
-                else done(callback, "accepted");
-            }).addOnFailureListener(error -> fail(callback, error, true));
+        dispatched[0] = true;
+        if (conflict == null) return opened.client.commitAndClose(target, change).onSuccessTask(saved -> Tasks.forResult(null));
+        return opened.client.resolveConflict(conflict.getConflictId(), target.getMetadata().getSnapshotId(), change, contents).onSuccessTask(result -> {
+            Opened after = new Opened();
+            after.client = opened.client;
+            take(after, result);
+            close(after);
+            // With more than two devices the next conflict is reported by the next read.
+            if (result.isConflict()) throw new Fault("SessionChanged", "Play Games reported another conflict.");
+            return Tasks.forResult(null);
+        });
     }
 
     private static AlertDialog activeDialog;

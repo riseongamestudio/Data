@@ -42,6 +42,14 @@ For a cloud icon or a settings screen, read `DataCloudSdk.State` (`IsSyncing`, `
 
 The player chooses between this device and the cloud in a native dialog. "Later" keeps both, and the game continues with this device's progress. A new install with no progress of its own takes the cloud save without asking.
 
+Tell the player what each save holds, so the choice is easy. Set this before the boot steps run, because the dialog can open there:
+
+```csharp
+[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+private static void DescribeSaves() =>
+    DataCloudSdk.DescribeSave = copy => copy.TryRead(DataKeys.Progress, out var progress) ? "Level " + progress.Level : null;
+```
+
 To show your own dialog, put a script like this on a prefab and select the prefab under **Custom conflict view**:
 
 ```csharp
@@ -100,6 +108,8 @@ The Editor uses a simulated cloud with the platforms' conflict rules. On the set
 | `Unsupported` | Not Android or iOS | Nothing |
 
 ## FAQ
+
+**`Offline` on an Android phone that has a connection?** Until the Play Games configuration is published, only its testers can use cloud saves. Add the phone's Google account in Play Console under **Play Games Services > Setup and management > Testers**. A new tester can see a few failed syncs in the first minutes.
 
 **Does the player lose progress after signing out?** No. The save on the device stays usable and uploads after the next sign-in.
 

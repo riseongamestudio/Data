@@ -32,7 +32,10 @@ namespace RiseOn.Data.Cloud.Tests {
         private long generation = 100;
 
         private static FieldInfo AuthField(string name) => typeof(AuthSdk).GetField(name, BindingFlags.NonPublic | BindingFlags.Static);
+        // Entering Play mode captures the main thread for Auth. Edit Mode tests do it themselves.
+        private static readonly MethodInfo captureAuth = typeof(AuthSdk).GetMethod("Capture", BindingFlags.NonPublic | BindingFlags.Static);
         [SetUp] public void SetUp() {
+            captureAuth.Invoke(null, null);
             root = Path.Combine(Path.GetTempPath(), "RiseOnCloudSync", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             settings = ScriptableObject.CreateInstance<DataSettings>();
