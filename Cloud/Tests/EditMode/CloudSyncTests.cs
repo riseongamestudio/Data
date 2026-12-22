@@ -48,7 +48,7 @@ namespace RiseOn.Data.Cloud.Tests {
             UnityEngine.Object.DestroyImmediate(settings);
             Directory.Delete(root, true);
         }
-        private static void ResetData() => typeof(DataSdk).GetMethod("ResetSession", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
+        private static void ResetData() => DataSdk.ResetSession();
 
         private void SignIn(string id) {
             player = id;
@@ -100,9 +100,11 @@ namespace RiseOn.Data.Cloud.Tests {
 
         [Test] public async Task SavedProgressUploadsByItselfAfterTheDelay() {
             SignIn("a"); await Launch("phone");
+            await Frame(); // The check that follows every sign-in.
+            Assert.That(cloud.Writes, Is.Zero, "nothing to upload yet");
             await Save(5);
             await Frame(9);
-            Assert.That(sync.State.HasUnsyncedProgress); Assert.That(cloud, Is.Null, "too early");
+            Assert.That(sync.State.HasUnsyncedProgress); Assert.That(cloud.Writes, Is.Zero, "too early");
             await Frame(2);
             Assert.That(sync.State.HasUnsyncedProgress, Is.False); Assert.That(cloud.Writes, Is.EqualTo(1));
             Assert.That(await CloudLevel(), Is.EqualTo(5));

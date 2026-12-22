@@ -67,6 +67,14 @@ var saved = await DataSdk.SaveAsync(DataKeys.Progress, read.Value, read.Version)
 
 **Wait until everything is on disk:** `DataSdk.FlushAsync()`. The pack does this itself when the app goes to the background.
 
+**Test code that saves:** reference `RiseOn.Data.TestSupport` from your test assembly. The test gets an empty save of its own and the real one is not touched:
+
+```csharp
+await using var save = await TestSave.OpenAsync(DataKeys.Progress);
+await DataSdk.UpdateAsync(DataKeys.Progress, progress => progress.Level++);
+await save.ReopenAsync(); // Reads the file again, like a restart.
+```
+
 **Rename a field or change its type:** raise **Schema** of the key and add a migration for the old number in the class's data contract. Old saves are converted on load. A save from a newer schema is never overwritten.
 
 **Take over the saves of your old system:** select a legacy importer on the key. For saves of `com.riseon.data` before version 5, see [existing-user adoption](Documentation~/ExistingUserAdoption.md).

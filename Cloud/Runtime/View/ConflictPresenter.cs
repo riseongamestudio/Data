@@ -8,7 +8,7 @@ namespace RiseOn.Data.Cloud {
         internal static async UniTask<DataCloudChoice> ChooseAsync(ICloudPlatform platform, DataCloudConflict conflict, CancellationToken token) {
             var prefab = DataCloudSettings.Current?.conflictView;
             if (prefab == null) {
-                if (DataCloudSdk.editorView != null) return await DataCloudSdk.editorView(conflict, token);
+                if (DataCloudSdk.editorView != null && Application.isPlaying) return await DataCloudSdk.editorView(conflict, token);
                 using (token.Register(platform.CloseView)) return await platform.ChooseAsync(conflict, DataCloudSdk.Text);
             }
             var view = UnityEngine.Object.Instantiate(prefab);

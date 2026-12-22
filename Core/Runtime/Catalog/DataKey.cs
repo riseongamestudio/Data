@@ -517,9 +517,11 @@ namespace RiseOn.Data {
             }
         }
 
+        internal static string RegisteredSignature() => Signature(entries.Values.Select(k => (k.Id, k.Name, k.CurrentSchema, k.ModelType, bindings[k.Id].contract)));
+
         internal static SaveSetCatalog Provision() {
             if (conflict || expected == null || entries.Count == 0 || entries.Count != bindings.Count ||
-                expected != Signature(entries.Values.Select(k => (k.Id, k.Name, k.CurrentSchema, k.ModelType, bindings[k.Id].contract))))
+                expected != RegisteredSignature())
                 throw new InvalidOperationException("Missing or stale generated Data registrations. Rebuild the applied catalog.");
             var catalog = new SaveSetCatalog();
             var visited = new HashSet<Type>();

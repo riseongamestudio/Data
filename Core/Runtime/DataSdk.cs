@@ -302,7 +302,7 @@ namespace RiseOn.Data {
         private static DataResult NotReady(DataKey key) => new DataResult(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default);
         private static Task<DataResult<T>> NotReadyTask<T>(DataKey key) => Task.FromResult(new DataResult<T>(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default));
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetSession() {
+        internal static void ResetSession() {
             // Cancellation and detach callbacks run on the dying owner. They may
             // not recursively publish a subsystem reset or surrender their frame.
             if (destroying) throw new InvalidOperationException("Finish Data owner destruction before resetting.");

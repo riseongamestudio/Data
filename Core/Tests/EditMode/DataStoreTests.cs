@@ -1,4 +1,4 @@
-﻿﻿using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -288,6 +288,6 @@ namespace RiseOn.Data.Tests {
         private void Reopen() { if (store != null) store.Dispose(); store = new DataStore(directory, new[] { key }, legacyRoot, files); }
         private string PathFor() { return Path.Combine(directory, key.Id.ToString("N") + ".data"); }
         private async Task SaveTwice() { await store.BootAsync(); await store.SaveAsync(key, new Progress { Level = 1 }, store.Load(key).Version); await store.SaveAsync(key, new Progress { Level = 2 }, store.Load(key).Version); }
-        private static IEnumerator Run(Func<Task> scenario) { var task = scenario(); while (!task.IsCompleted) yield return null; if (task.IsFaulted) throw task.Exception.GetBaseException(); if (task.IsCanceled) Assert.Fail("Scenario canceled unexpectedly."); }
+        private static IEnumerator Run(Func<Task> scenario) { var task = scenario(); while (!task.IsCompleted) yield return null; if (task.IsFaulted) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(task.Exception.GetBaseException()).Throw(); if (task.IsCanceled) Assert.Fail("Scenario canceled unexpectedly."); }
     }
 }

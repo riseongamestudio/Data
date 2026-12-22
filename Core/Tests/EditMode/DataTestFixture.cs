@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Reflection;
 
 namespace RiseOn.Data.Tests {
     internal static class DataTestFixture {
@@ -20,8 +19,7 @@ namespace RiseOn.Data.Tests {
         }
 
         // Exercise the actual subsystem callback, including retirement and epoch rotation.
-        internal static void ResetSession() => typeof(DataSdk)
-            .GetMethod("ResetSession", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
+        internal static void ResetSession() => DataSdk.ResetSession();
 
         internal static void RegisterWholeSet<T>(DataSettings settings, DataStorageLocation location, params DataKey<T>[] keys) where T : class, new() {
             foreach (var key in keys) DataCatalog.RegisterConstructed(key);
