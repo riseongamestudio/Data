@@ -2,6 +2,7 @@
   "name": "RiseOn.Data.Cloud.Debug",
   "rootNamespace": "RiseOn.Data.Cloud.Debug",
   "references": [
+    "RiseOn.Core",
     "RiseOn.Data.Cloud",
     "UniTask",
     "RiseOn.Debug",
