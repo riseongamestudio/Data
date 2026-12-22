@@ -1,130 +1,159 @@
-﻿﻿using System;
+using System;
 using System.Collections;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
+using RiseOn.Auth;
+using RiseOn.Bootstrap;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+
 namespace RiseOn.Data.Cloud.Tests {
-    public sealed class CloudDecisionTestView : MonoBehaviour, IDataCloudConflictView {
-        public UIDocument Document => GetComponent<UIDocument>();
-        public System.Threading.Tasks.Task<DataCloudChoice> ChooseAsync(DataCloudConflict conflict, CancellationToken token) {
-            var ready = new System.Threading.Tasks.TaskCompletionSource<DataCloudChoice>();
-            Document.rootVisualElement.Add(new Button(() => ready.TrySetResult(DataCloudChoice.KeepLocal)) { text = "Keep local" });
-            return ready.Task;
+    public sealed class CloudDecisionTestView : DataCloudConflictView {
+        internal static CloudDecisionTestView shown;
+        internal static bool broken;
+        internal readonly UniTaskCompletionSource<DataCloudChoice> choice = new();
+        public override UniTask<DataCloudChoice> ChooseAsync(DataCloudConflict conflict, CancellationToken token) {
+            shown = this;
+            if (broken) throw new InvalidOperationException("synthetic view failure");
+            return choice.Task;
         }
     }
+
     public sealed class CloudViewTests {
+        private const BindingFlags Hidden = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         private CloudViewDataFixture data;
-        [UnityTest] public IEnumerator PublicObservationAndSyncReportOneWholeSet() {
-            // Managed production-boot/recovery fixtures live in the isolated successor harness.
-            // This Unity fixture checks the public observation contract in the current session.
-            var values = new System.Collections.Generic.List<DataCloudChange>();
-            using var subscription = DataCloudSdk.ObserveChanges(values.Add);
-            Assert.That(values.Count, Is.EqualTo(1));
-            Assert.That(values[0].Slot, Is.EqualTo(Guid.Empty));
-            Assert.That(DataCloudSdk.State.Slot, Is.EqualTo(Guid.Empty));
-            var operation = DataCloudSdk.SyncAsync();
-            while (!operation.IsCompleted) yield return null;
-            Assert.That(operation.Result.Keys.Count, Is.EqualTo(1));
-            Assert.That(operation.Result.Keys[0].Slot, Is.EqualTo(Guid.Empty));
-            if (values[0].Result.Code == DataCloudCode.NotInitialized)
-                Assert.That(operation.Result.Keys[0].Code, Is.EqualTo(DataCloudCode.NotInitialized));
-        }
-        [UnityTest] public IEnumerator AuthCanceledWithZeroBindingsDegradesAndAllowsDependents() {
+
+        private static DataCloudConflict Conflict(params DataCloudCopy[] cloud) =>
+            new(new DataCloudCopy(null, DateTime.UtcNow, "This device", true), cloud);
+        private static DataCloudCopy Copy() => new(null, null, null, true);
+
+        [UnityTearDown] public IEnumerator Cleanup() => UniTask.ToCoroutine(async () => {
+            DataCloudSdk.Shutdown();
+            if (data != null) { await data.CloseAsync(); data = null; }
+        });
+
+        [UnityTest] public IEnumerator SyncBeforeBootIsNotReady() => UniTask.ToCoroutine(async () => {
+            DataCloudSdk.Shutdown();
+            var result = await DataCloudSdk.SyncAsync();
+            Assert.That(result.Code, Is.EqualTo(DataCloudCode.NotReady));
+        });
+
+        [UnityTest] public IEnumerator BootWithoutSignInDegradesAndAllowsDependents() => UniTask.ToCoroutine(async () => {
             if (!Application.isEditor) Assert.Ignore("Editor Auth cancellation fixture.");
-            var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.FlattenHierarchy;
             var authEditor = AppDomain.CurrentDomain.GetAssemblies().Single(value => value.GetName().Name is "RiseOn.Auth.Editor");
             var fixtureType = authEditor.GetType("RiseOn.Auth.Editor.AuthSimulationSettings");
-            var fixture = fixtureType.GetProperty("instance", flags).GetValue(null);
-            var scenario = fixtureType.GetField("scenario", flags); var previousScenario = scenario.GetValue(fixture);
-            var settings = DataCloudSettings.Current; var previousKeys = settings.keys.ToArray(); var previousBindings = DataCloudCatalog.bindings.Values.ToArray();
+            var fixture = fixtureType.GetProperty("instance", Hidden | BindingFlags.FlattenHierarchy).GetValue(null);
+            var scenario = fixtureType.GetField("scenario", Hidden);
+            var previous = scenario.GetValue(fixture);
+            var shutdown = typeof(AuthSdk).GetMethod("Shutdown", Hidden);
             try {
                 scenario.SetValue(fixture, Enum.Parse(scenario.FieldType, "Canceled"));
-                typeof(RiseOn.Auth.AuthSdk).GetMethod("Shutdown", flags).Invoke(null, null);
-                settings.keys.Clear(); DataCloudCatalog.bindings.Clear();
-                this.data = new CloudViewDataFixture(new DataKey<CloudViewSnapshot>(new Guid("aadc0000-0000-0000-0000-0000000000a1"), "CloudView", 1));
-                var opening = this.data.OpenAsync(); while (!opening.IsCompleted) yield return null;
-                if (opening.IsFaulted) throw opening.Exception.GetBaseException();
-                var data = DataSdk.Boot.ExecuteAsync(null, default); while (!data.IsCompleted) yield return null;
-                Assert.That(data.Result.AllowsDependents, Is.True);
-                var auth = RiseOn.Auth.AuthSdk.Boot.ExecuteAsync(null, default); while (!auth.IsCompleted) yield return null;
-                Assert.That(auth.Result.Outcome, Is.EqualTo(RiseOn.Bootstrap.BootOutcome.Degraded));
-                Assert.That(RiseOn.Auth.AuthSdk.State.Status, Is.EqualTo(RiseOn.Auth.AuthStatus.LocalOnly));
-                var cloud = DataCloudSdk.Boot.ExecuteAsync(null, default); while (!cloud.IsCompleted) yield return null;
-                Assert.That(cloud.Result.Outcome, Is.EqualTo(RiseOn.Bootstrap.BootOutcome.Degraded));
-                Assert.That(cloud.Result.AllowsDependents, Is.True);
-                Assert.That(cloud.Result.Source, Does.Contain("local-only"));
-                Assert.That(cloud.Result.Reason, Is.Null);
-                Assert.That(cloud.Result.Failure, Is.Null);
+                shutdown.Invoke(null, null);
+                data = new CloudViewDataFixture(new DataKey<CloudViewSnapshot>(new Guid("aadc0000-0000-0000-0000-0000000000a1"), "CloudView", 1));
+                await data.OpenAsync();
+                await AuthSdk.Boot.ExecuteAsync(null, default);
+                Assert.That(AuthSdk.State.Status, Is.EqualTo(AuthStatus.LocalOnly));
+                var cloud = await DataCloudSdk.Boot.ExecuteAsync(null, default);
+                Assert.That(cloud.Outcome, Is.EqualTo(BootOutcome.Degraded), cloud.ToString());
+                Assert.That(cloud.AllowsDependents, Is.True);
+                Assert.That(DataCloudSdk.State.LastResult?.Code, Is.EqualTo(DataCloudCode.NotSignedIn));
             } finally {
-                DataCloudSdk.Shutdown(); settings.keys.Clear(); settings.keys.AddRange(previousKeys);
-                DataCloudCatalog.bindings.Clear(); foreach (var binding in previousBindings) DataCloudCatalog.bindings.Add(binding.Key.Id, binding);
-                scenario.SetValue(fixture, previousScenario);
-                typeof(RiseOn.Auth.AuthSdk).GetMethod("Shutdown", flags).Invoke(null, null);
+                DataCloudSdk.Shutdown();
+                scenario.SetValue(fixture, previous);
+                shutdown.Invoke(null, null);
+                // Auth owns its overlay. Stop it before Unity tears down panels.
+                authEditor.GetType("RiseOn.Auth.Editor.AuthSimulation").GetMethod("Stop", Hidden).Invoke(null, null);
             }
-        }
-        [UnityTearDown] public IEnumerator Cleanup() {
-            DataCloudSdk.Shutdown();
-            if (data != null) {
-                var closing = data.CloseAsync(); while (!closing.IsCompleted) yield return null;
-                if (closing.IsFaulted) throw closing.Exception.GetBaseException();
-                Assert.That(closing.IsCanceled, Is.False); data = null;
-            }
-            if (Application.isEditor) {
-                // The dependency owns its overlay; stop its Editor fixture before Unity tears down panels.
-                var type = AppDomain.CurrentDomain.GetAssemblies().Single(value => value.GetName().Name is "RiseOn.Auth.Editor").GetType("RiseOn.Auth.Editor.AuthSimulation");
-                type.GetMethod("Stop", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null);
-            }
-            yield return null;
-        }
-        [UnityTest] public IEnumerator CustomDecisionRemainsAboveBootCoverAndAcceptsChoice() {
-            var settings = ScriptableObject.CreateInstance<DataCloudSettings>();
-            var panel = ScriptableObject.CreateInstance<PanelSettings>();
-            var template = new GameObject("Cloud decision template", typeof(UIDocument), typeof(CloudDecisionTestView));
-            template.GetComponent<UIDocument>().panelSettings = panel;
-            settings.conflictViewPrefab = template;
-            var cover = new GameObject("Boot cover", typeof(Canvas)); cover.GetComponent<Canvas>().sortingOrder = 19999;
-            var conflict = new DataCloudConflict("Progress", new DataCloudCopy(null, null, true), new[] { new DataCloudCopy(null, null, true) });
+        });
+
+        [UnityTest] public IEnumerator EditorDialogOffersEveryCopyAndCancelingClosesIt() => UniTask.ToCoroutine(async () => {
+            if (!Application.isEditor) Assert.Ignore("Editor simulation.");
             using var cancellation = new CancellationTokenSource();
-            try {
-                var pending = ConflictPresenter.ChooseAsync(settings, null, conflict, cancellation.Token); yield return null;
-                var view = UnityEngine.Object.FindObjectsByType<CloudDecisionTestView>().Single(value => value.gameObject != template);
-                Assert.That(view.Document.panelSettings.sortingOrder, Is.GreaterThan(cover.GetComponent<Canvas>().sortingOrder));
-                var button = view.Document.rootVisualElement.Q<Button>(); button.Focus(); yield return null;
-                using (var submit = NavigationSubmitEvent.GetPooled()) button.SendEvent(submit);
-                for (var i = 0; i < 10 && !pending.IsCompleted; i++) yield return null;
-                Assert.That(pending.IsCompleted, Is.True, "Decision button did not accept submit.");
-                Assert.That(pending.Result.Selection, Is.EqualTo(DataCloudSelection.KeepLocal));
-            } finally {
-                cancellation.Cancel(); UnityEngine.Object.Destroy(template); UnityEngine.Object.Destroy(cover); UnityEngine.Object.Destroy(panel); UnityEngine.Object.Destroy(settings);
-            }
-            yield return null;
-        }
-        [UnityTest] public IEnumerator LifetimeCloseDefersWithoutEventSystem() {
-            var before = Resources.FindObjectsOfTypeAll<MonoBehaviour>().Count(value => value != null && value.GetType().FullName is "UnityEngine.EventSystems.EventSystem");
-            var host = new GameObject("Custom conflict UIDocument test"); var panel = ScriptableObject.CreateInstance<PanelSettings>(); panel.sortingOrder = 32760;
-            var document = host.AddComponent<UIDocument>(); document.panelSettings = panel; var lifetime = host.AddComponent<CloudViewLifetime>();
-            document.rootVisualElement.Add(new Button { text = "Máy này" }); Assert.That(lifetime.Closed.IsCompleted, Is.False);
-            UnityEngine.Object.Destroy(host); yield return null;
-            Assert.That(lifetime.Closed.Result.Selection, Is.EqualTo(DataCloudSelection.Defer));
-            Assert.That(Resources.FindObjectsOfTypeAll<MonoBehaviour>().Count(value => value != null && value.GetType().FullName is "UnityEngine.EventSystems.EventSystem"), Is.EqualTo(before)); UnityEngine.Object.Destroy(panel);
-        }
-        [UnityTest] public IEnumerator EditorDialogUsesUIDocumentAndCancellationDefers() {
-            if (!Application.isEditor) Assert.Ignore("Editor simulation acceptance.");
+            var pending = DataCloudSdk.editorView(Conflict(Copy(), Copy()), cancellation.Token);
+            await UniTask.NextFrame();
+            var document = Resources.FindObjectsOfTypeAll<UIDocument>().Single(IsDialog);
+            Assert.That(document.panelSettings.sortingOrder, Is.EqualTo(31000));
+            Assert.That(document.rootVisualElement.Query<Label>().ToList().Any(value => value.text.Contains(DataCloudSdk.Text.unavailable)), Is.True);
+            Assert.That(document.rootVisualElement.Query<Button>().ToList().Count, Is.EqualTo(4));
+            cancellation.Cancel();
+            var (canceled, _) = await pending.SuppressCancellationThrow();
+            Assert.That(canceled, Is.True);
+            await UniTask.Delay(500, DelayType.Realtime);
+            Assert.That(Resources.FindObjectsOfTypeAll<UIDocument>().Any(IsDialog), Is.False);
+            static bool IsDialog(UIDocument value) => value.gameObject.name.StartsWith("Cloud conflict", StringComparison.Ordinal);
+        });
+
+        [UnityTest] public IEnumerator CustomViewReturnsTheChoiceAndIsDestroyed() => WithCustomView(async () => {
+            var pending = ConflictPresenter.ChooseAsync(null, Conflict(Copy()), default);
+            var view = CloudDecisionTestView.shown;
+            view.choice.TrySetResult(DataCloudChoice.ThisDevice);
+            Assert.That((await pending).IsThisDevice, Is.True);
+            await UniTask.NextFrame();
+            Assert.That(view == null, Is.True);
+        });
+        [UnityTest] public IEnumerator ViewTheGameDestroysMeansLaterAndCanBeShownAgain() => WithCustomView(async () => {
+            var pending = ConflictPresenter.ChooseAsync(null, Conflict(Copy()), default);
+            await UniTask.NextFrame();
+            Object.Destroy(CloudDecisionTestView.shown.gameObject);
+            Assert.That((await pending).IsLater, Is.True);
+            var again = ConflictPresenter.ChooseAsync(null, Conflict(Copy()), default);
+            CloudDecisionTestView.shown.choice.TrySetResult(DataCloudChoice.Cloud());
+            Assert.That((await again).CloudIndex, Is.Zero);
+        });
+        [UnityTest] public IEnumerator FailingViewIsDestroyedAndReported() => WithCustomView(async () => {
+            CloudDecisionTestView.broken = true;
+            Exception failure = null;
+            try { await ConflictPresenter.ChooseAsync(null, Conflict(Copy()), default); }
+            catch (InvalidOperationException error) { failure = error; }
+            Assert.That(failure, Is.Not.Null);
+            var view = CloudDecisionTestView.shown;
+            await UniTask.NextFrame();
+            Assert.That(view == null, Is.True);
+        });
+        [UnityTest] public IEnumerator CancelingDestroysTheCustomView() => WithCustomView(async () => {
+            using var cancellation = new CancellationTokenSource();
+            var pending = ConflictPresenter.ChooseAsync(null, Conflict(Copy()), cancellation.Token);
+            var view = CloudDecisionTestView.shown;
+            cancellation.Cancel();
+            var (canceled, _) = await pending.SuppressCancellationThrow();
+            Assert.That(canceled, Is.True);
+            await UniTask.NextFrame();
+            Assert.That(view == null, Is.True);
+        });
+
+        // The presenter reads the view from the settings asset, so these need the Editor to make one.
+        private static IEnumerator WithCustomView(Func<UniTask> scenario) => UniTask.ToCoroutine(async () => {
+#if UNITY_EDITOR
             var settings = DataCloudSettings.Current;
-            Assert.That(settings, Is.Not.Null, "Run CloudEvidence.Setup before PlayMode acceptance.");
-            using var cancellation = new CancellationTokenSource();
-            var conflict = new DataCloudConflict("Progress", new DataCloudCopy(DateTime.UtcNow, "This device", true), new[] { new DataCloudCopy(null, null, true), new DataCloudCopy(DateTime.UtcNow, "Another device", true) });
-            var pending = DataCloudSdk.editorView(conflict, cancellation.Token); yield return null;
-            var document = Resources.FindObjectsOfTypeAll<UIDocument>().Single(value => value.gameObject.name.StartsWith("Cloud conflict", StringComparison.Ordinal));
-            Assert.That(document.panelSettings.sortingOrder, Is.InRange(30000, 32767));
-            var labels = document.rootVisualElement.Query<Label>().ToList(); Assert.That(labels.Any(value => value.text.Contains("Không rõ")), Is.True); Assert.That(document.rootVisualElement.Query<Button>().ToList().Count, Is.EqualTo(4));
-            cancellation.Cancel(); while (!pending.IsCompleted) yield return null;
-            Assert.That(pending.Result.Selection, Is.EqualTo(DataCloudSelection.Defer));
-            yield return new WaitForSecondsRealtime(.25f);
-            Assert.That(Resources.FindObjectsOfTypeAll<UIDocument>().Any(value => value.gameObject.name.StartsWith("Cloud conflict", StringComparison.Ordinal)), Is.False);
-        }
+            var created = settings == null;
+            if (created) {
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(DataCloudSettings.AssetPath));
+                UnityEditor.AssetDatabase.Refresh();
+                UnityEditor.AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<DataCloudSettings>(), DataCloudSettings.AssetPath);
+                settings = DataCloudSettings.Current;
+            }
+            var previous = settings.conflictView;
+            var template = new GameObject("Cloud decision template").AddComponent<CloudDecisionTestView>();
+            try {
+                settings.conflictView = template;
+                CloudDecisionTestView.shown = null;
+                CloudDecisionTestView.broken = false;
+                await scenario();
+            } finally {
+                settings.conflictView = previous;
+                if (CloudDecisionTestView.shown != null) Object.Destroy(CloudDecisionTestView.shown.gameObject);
+                Object.Destroy(template.gameObject);
+                if (created) UnityEditor.AssetDatabase.DeleteAsset(DataCloudSettings.AssetPath);
+            }
+#else
+            await UniTask.CompletedTask;
+            Assert.Ignore("Needs a temporary settings asset.");
+#endif
+        });
     }
 }

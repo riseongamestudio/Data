@@ -44,6 +44,7 @@ static NSString *ROCReadCode(NSError *error) {
         }
     }
     NSError *underlying = error.userInfo[NSUnderlyingErrorKey];
+    if ([error.domain isEqualToString:GKErrorDomain] && (error.code == GKErrorNotAuthenticated || error.code == GKErrorUbiquityContainerUnavailable)) return @"NotSignedIn";
     return underlying && underlying != error ? ROCReadCode(underlying) : @"Unavailable";
 }
 static void ROCInvalidate(void) {
@@ -53,28 +54,11 @@ static void ROCInvalidate(void) {
     // Invalidate the live managed session before completing its old waiters.
     if (rocListener) rocListener(0, "{}");
     for (ROCCloudRequest *request in rocRequests.allValues) {
-        ROCFinish(request, nil, ROCError(@"iCloud identity changed."), request.dispatched ? @"UnknownOutcome" : @"StaleContext");
+        ROCFinish(request, nil, ROCError(@"iCloud identity changed."), @"SessionChanged");
     }
 }
-static NSString *ROCIdentity(NSError **error) {
-    id token = NSFileManager.defaultManager.ubiquityIdentityToken;
-    if (token == nil) { if (error) *error = ROCError(@"iCloud is unavailable or signed out."); return nil; }
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    NSDictionary<NSString *, NSData *> *bindings = [defaults dictionaryForKey:@"RiseOn.Data.Cloud.Identities"] ?: @{};
-    for (NSString *revision in bindings) {
-        NSKeyedUnarchiver *unarchiver = [[NSKeyedUnarchiver alloc] initForReadingFromData:bindings[revision] error:error];
-        if (unarchiver == nil) return nil;
-        unarchiver.requiresSecureCoding = NO;
-        id previous = [unarchiver decodeObjectForKey:NSKeyedArchiveRootObjectKey]; [unarchiver finishDecoding];
-        if (error && *error) return nil;
-        if ([previous isEqual:token]) return revision;
-    }
-    NSData *data = [NSKeyedArchiver archivedDataWithRootObject:token requiringSecureCoding:NO error:error]; if (data == nil) return nil;
-    NSString *revision = NSUUID.UUID.UUIDString; NSMutableDictionary *updated = [bindings mutableCopy]; updated[revision] = data;
-    // Opaque tokens stay local; stable revisions recognize an account that returns after a switch.
-    [defaults setObject:updated forKey:@"RiseOn.Data.Cloud.Identities"];
-    return revision;
-}
+// The token is only compared with nil: it tells whether the device is signed in to iCloud with iCloud Drive on.
+static BOOL ROCSignedInToICloud(void) { return NSFileManager.defaultManager.ubiquityIdentityToken != nil; }
 @interface ROCCloudListener : NSObject<GKLocalPlayerListener>
 @end
 @implementation ROCCloudListener
@@ -91,8 +75,8 @@ static void ROCRead(NSString *filename, ROCReadCompletion completed) {
         if (all == nil) { completed(nil, nil, ROCError(@"GameKit returned no enumeration provenance.")); return; }
         NSMutableArray<GKSavedGame *> *games = [NSMutableArray array];
         for (GKSavedGame *game in all) if ([game.name isEqualToString:filename]) [games addObject:game];
-        // Successful GameKit enumeration is the provenance; Apple does not expose network freshness.
-        if (games.count == 0) { completed(@{@"context": @"apple-enumerated-empty", @"missing": @YES, @"conflict": @NO, @"copies": @[]}, games, nil); return; }
+        // An empty list can also mean that iCloud has not caught up yet. GameKit then keeps both saves and reports a conflict.
+        if (games.count == 0) { completed(@{@"context": @"missing", @"copies": @[]}, games, nil); return; }
         dispatch_group_t group = dispatch_group_create(); NSMutableArray *copies = [NSMutableArray array]; __block NSError *loadError;
         for (GKSavedGame *game in games) {
             dispatch_group_enter(group);
@@ -114,7 +98,7 @@ static void ROCRead(NSString *filename, ROCReadCompletion completed) {
             [copies sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) { return [a[@"id"] compare:b[@"id"]]; }];
             NSMutableArray *ids = [NSMutableArray array]; for (NSDictionary *copy in copies) [ids addObject:copy[@"id"]];
             NSString *context = ROCHash([[ids componentsJoinedByString:@"|"] dataUsingEncoding:NSUTF8StringEncoding]);
-            completed(@{@"context": context, @"missing": @NO, @"conflict": @(games.count > 1), @"copies": copies}, games, nil);
+            completed(@{@"context": context, @"copies": copies}, games, nil);
         });
     }];
 }
@@ -134,7 +118,7 @@ static void ROCChoose(UIAlertController *dialog, ROCCloudRequest *request, NSStr
 }
 extern "C" void ROCCloudCloseView(void) { dispatch_async(dispatch_get_main_queue(), ^{
     if (rocDialog == nil) return;
-    ROCChoose(rocDialog, rocDialogRequest, @"defer");
+    ROCChoose(rocDialog, rocDialogRequest, @"later");
 }); }
 extern "C" void ROCCloudStop(void) {
     ++rocSession; ++rocGeneration; rocListener = nil;
@@ -147,7 +131,7 @@ extern "C" void ROCCloudStop(void) {
 extern "C" void ROCCloudRun(int operation, const char *name, const char *arguments, ROCCloudCallback callback) {
     NSString *method = [NSString stringWithUTF8String:name]; NSData *data = [[NSString stringWithUTF8String:arguments] dataUsingEncoding:NSUTF8StringEncoding];
     NSError *parseError; NSDictionary *input = [NSJSONSerialization JSONObjectWithData:data options:0 error:&parseError];
-    if (parseError) { ROCReply(operation, callback, nil, parseError, @"Configuration", NO); return; }
+    if (parseError) { ROCReply(operation, callback, nil, parseError, @"Unavailable", NO); return; }
     NSUInteger requestGeneration = rocGeneration; NSUInteger session = rocSession;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (session != rocSession) return;
@@ -159,62 +143,39 @@ extern "C" void ROCCloudRun(int operation, const char *name, const char *argumen
         if (rocRequests == nil) rocRequests = [NSMutableDictionary dictionary];
         ROCCloudRequest *request = [ROCCloudRequest new]; request.operation = operation; request.callback = callback;
         rocRequests[@(operation)] = request;
-        if (requestGeneration != rocGeneration) { ROCFinish(request, nil, ROCError(@"iCloud identity changed before dispatch."), @"StaleContext"); return; }
+        if (requestGeneration != rocGeneration) { ROCFinish(request, nil, ROCError(@"The iCloud account changed."), @"SessionChanged"); return; }
         if ([method isEqualToString:@"choose"]) {
             UIViewController *presenter = ROCPresenter();
             if (rocDialog || presenter == nil || [presenter isKindOfClass:UIAlertController.class]) { ROCFinish(request, nil, ROCError(@"Native dialog is busy or unavailable."), @"ViewError"); return; }
-            NSArray *clouds = input[@"cloud"]; __block NSInteger selected = NSNotFound;
-            void (^show)(void) = ^{
-                NSMutableString *message = [NSMutableString stringWithFormat:@"Máy này\n%@", input[@"local"]];
-                for (NSUInteger index = 0; index < clouds.count; index++) [message appendFormat:@"\n\nĐám mây %lu\n%@", (unsigned long)(index + 1), clouds[index][@"text"]];
-                UIAlertController *dialog = [UIAlertController alertControllerWithTitle:input[@"title"] message:message preferredStyle:UIAlertControllerStyleAlert]; rocDialog = dialog; rocDialogRequest = request; __weak UIAlertController *weakDialog = dialog;
-                UIAlertAction *local = [UIAlertAction actionWithTitle:@"Máy này" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { ROCChoose(weakDialog, request, @"local"); }]; local.enabled = [input[@"available"] boolValue]; [dialog addAction:local];
-                // Each cloud version is selectable; invalid versions remain visible with their issue.
-                for (NSUInteger index = 0; index < clouds.count; index++) {
-                    UIAlertAction *cloud = [UIAlertAction actionWithTitle:clouds.count == 1 ? @"Đám mây" : [NSString stringWithFormat:@"Đám mây %lu", (unsigned long)(index + 1)] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { selected = index; ROCChoose(weakDialog, request, [@(selected) stringValue]); }];
-                    cloud.enabled = [clouds[index][@"available"] boolValue]; [dialog addAction:cloud];
-                }
-                [dialog addAction:[UIAlertAction actionWithTitle:@"Để sau" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) { ROCChoose(weakDialog, request, @"defer"); }]];
-                [presenter presentViewController:dialog animated:YES completion:nil];
-            }; show(); return;
+            NSArray *clouds = input[@"cloud"]; NSDictionary *device = input[@"local"];
+            NSString *(^row)(NSDictionary *) = ^NSString *(NSDictionary *save) { return [save[@"detail"] length] ? [NSString stringWithFormat:@"%@ · %@", save[@"name"], save[@"detail"]] : save[@"name"]; };
+            UIAlertController *dialog = [UIAlertController alertControllerWithTitle:input[@"title"] message:input[@"message"] preferredStyle:UIAlertControllerStyleAlert]; rocDialog = dialog; rocDialogRequest = request; __weak UIAlertController *weakDialog = dialog;
+            UIAlertAction *local = [UIAlertAction actionWithTitle:row(device) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { ROCChoose(weakDialog, request, @"local"); }]; local.enabled = [device[@"available"] boolValue]; [dialog addAction:local];
+            for (NSUInteger index = 0; index < clouds.count; index++) {
+                UIAlertAction *cloud = [UIAlertAction actionWithTitle:row(clouds[index]) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { ROCChoose(weakDialog, request, [@(index) stringValue]); }];
+                cloud.enabled = [clouds[index][@"available"] boolValue]; [dialog addAction:cloud];
+            }
+            [dialog addAction:[UIAlertAction actionWithTitle:input[@"later"] style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) { ROCChoose(weakDialog, request, @"later"); }]];
+            [presenter presentViewController:dialog animated:YES completion:nil]; return;
         }
-        if ([method isEqualToString:@"identitySet"]) {
-            // ROCIdentity is a device-local UUID recognizing an opaque ubiquity token.
-            // It is useful for local switch fencing but is NOT a cross-device cloud principal.
-            // Do not put it in whole-save-set codec ownership or silently replace it by a player ID.
-            ROCFinish(request, nil, ROCError(@"A stable cross-device iCloud principal binding is not installed. Whole-save recovery is unsupported on this GameKit bridge."), @"Unsupported"); return;
-        }
-        NSError *identityError; NSString *identity = ROCIdentity(&identityError);
-        if (identity == nil) { ROCFinish(request, nil, identityError, @"Unavailable"); return; }
-        if ([method isEqualToString:@"identity"]) { ROCFinish(request, identity, nil, nil); return; }
-        NSString *player = GKLocalPlayer.localPlayer.gamePlayerID;
-        BOOL wholeSet = [method isEqualToString:@"readSet"];
-        if (wholeSet && (!GKLocalPlayer.localPlayer.isAuthenticated || ![player isEqualToString:input[@"player"]] || ![identity isEqualToString:input[@"principal"]])) {
-            ROCFinish(request, nil, ROCError(@"Native player or iCloud identity changed before read."), @"OwnerMismatch"); return;
-        }
-        NSUInteger generation = rocGeneration;
+        GKLocalPlayer *signedIn = GKLocalPlayer.localPlayer;
+        if (!signedIn.isAuthenticated) { ROCFinish(request, nil, ROCError(@"The player is not signed in to Game Center."), @"NotSignedIn"); return; }
+        if (!ROCSignedInToICloud()) { ROCFinish(request, nil, ROCError(@"The device is not signed in to iCloud, or iCloud Drive is off."), @"NotSignedIn"); return; }
+        if ([method isEqualToString:@"player"]) { ROCFinish(request, signedIn.gamePlayerID, nil, nil); return; }
+        BOOL (^same)(void) = ^BOOL { return GKLocalPlayer.localPlayer.isAuthenticated && [GKLocalPlayer.localPlayer.gamePlayerID isEqualToString:input[@"player"]]; };
+        if (!same()) { ROCFinish(request, nil, ROCError(@"The Game Center player changed."), @"SessionChanged"); return; }
+        // ROCInvalidate finishes every open request when the iCloud account changes, so a request that is still open belongs to the same account.
         ROCRead(input[@"filename"], ^(NSDictionary *remote, NSArray<GKSavedGame *> *games, NSError *error) { dispatch_async(dispatch_get_main_queue(), ^{
             if (rocRequests[@(operation)] != request) return;
             if (error) { ROCFinish(request, nil, error, ROCReadCode(error)); return; }
-            NSError *checkError; NSString *after = ROCIdentity(&checkError);
-            if (generation != rocGeneration || ![identity isEqualToString:after]) { ROCFinish(request, nil, checkError ?: ROCError(@"iCloud identity changed."), @"StaleContext"); return; }
-            if (wholeSet && (!GKLocalPlayer.localPlayer.isAuthenticated || ![player isEqualToString:GKLocalPlayer.localPlayer.gamePlayerID])) {
-                ROCFinish(request, nil, ROCError(@"Native player changed during read."), @"OwnerMismatch"); return;
-            }
-            if ([method isEqualToString:@"read"] || wholeSet) {
+            if (!same()) { ROCFinish(request, nil, ROCError(@"The Game Center player changed."), @"SessionChanged"); return; }
+            if ([method isEqualToString:@"read"]) {
                 NSString *json = [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:remote options:0 error:nil] encoding:NSUTF8StringEncoding]; ROCFinish(request, json, nil, nil); return;
             }
-            if (![method isEqualToString:@"write"]) { ROCFinish(request, nil, ROCError(@"Unknown operation."), @"Configuration"); return; }
-            NSString *owner = [@"IOS:" stringByAppendingString:GKLocalPlayer.localPlayer.gamePlayerID];
-            if (!GKLocalPlayer.localPlayer.isAuthenticated || ![owner isEqualToString:input[@"owner"]] || ![identity isEqualToString:input[@"identity"]]) { ROCFinish(request, nil, ROCError(@"Native player or iCloud identity changed."), @"OwnerMismatch"); return; }
-            if (![remote[@"context"] isEqualToString:input[@"context"]]) { ROCFinish(request, nil, ROCError(@"Remote context changed."), @"StaleContext"); return; }
+            if (![remote[@"context"] isEqualToString:input[@"context"]]) { ROCFinish(request, nil, ROCError(@"The cloud save changed before the write."), @"SessionChanged"); return; }
             NSData *payload = [[NSData alloc] initWithBase64EncodedString:input[@"data"] options:0];
-            if (payload == nil) { ROCFinish(request, nil, ROCError(@"Invalid remote bytes."), @"Configuration"); return; }
             void (^written)(NSError *) = ^(NSError *writeError) { dispatch_async(dispatch_get_main_queue(), ^{
-                if (rocRequests[@(operation)] != request) return;
-                NSError *finalError; NSString *finalIdentity = ROCIdentity(&finalError);
-                BOOL changed = generation != rocGeneration || ![identity isEqualToString:finalIdentity] || ![owner isEqualToString:[@"IOS:" stringByAppendingString:GKLocalPlayer.localPlayer.gamePlayerID]];
-                ROCFinish(request, @"accepted", writeError ?: finalError ?: (changed ? ROCError(@"Identity changed after dispatch.") : nil), writeError || changed ? @"UnknownOutcome" : nil);
+                ROCFinish(request, @"accepted", writeError, writeError ? ROCReadCode(writeError) : nil);
             }); };
             request.dispatched = YES;
             if (games.count > 1) [GKLocalPlayer.localPlayer resolveConflictingSavedGames:games withData:payload completionHandler:^(NSArray<GKSavedGame *> *resolved, NSError *resolveError) { written(resolveError); }];

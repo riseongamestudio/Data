@@ -1,4 +1,4 @@
-﻿using RiseOn.Core.TestSupport;
+using RiseOn.Core.TestSupport;
 using System;
 using System.IO;
 using System.Linq;
@@ -17,7 +17,7 @@ namespace RiseOn.Data.Cloud.Tests {
                 var settings = debug.GetType("RiseOn.Debug.Editor.DebugProjectSettings").GetMethod("Create", flags).Invoke(null, null);
                 debug.GetType("RiseOn.Debug.Editor.DebugCompiler").GetMethod("Apply", flags).Invoke(null, new[] { settings });
                 }
-                ActionTestUtility.Run(() => CloudSettingsProvider.CreateAsset()); ActionTestUtility.Run(() => CloudArtifacts.Apply(DataCloudSettings.Current)); AssetDatabase.SaveAssets(); File.WriteAllText(Path.Combine(Output, "setup.txt"), "Applied empty cloud binding fixture and configured Debug when installed.");
+                ActionTestUtility.Run(() => CloudSettingsProvider.CreateAsset()); AssetDatabase.SaveAssets(); File.WriteAllText(Path.Combine(Output, "setup.txt"), "Created Data.Cloud settings and configured Debug when installed.");
             }
             catch (Exception error) { UnityEngine.Debug.LogException(error); EditorApplication.Exit(1); }
         }

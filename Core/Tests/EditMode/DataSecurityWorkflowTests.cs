@@ -1,5 +1,4 @@
-﻿﻿using System;
-using System.Linq;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -70,14 +69,12 @@ namespace RiseOn.Data.Tests {
             Assert.Throws<InvalidOperationException>(() => action.Apply(plan, plan.revision));
             Assert.IsTrue(settings.bindToDevice);
         }
-        [Test] public void StatusAndSnapshotNeverContainRootMaterial() {
+        [Test] public void PlanAndSnapshotNeverContainRootMaterial() {
             settings.rootMaterialHex = Fixture;
-            var status = Action(DataSecurityAction.Status);
-            var plan = status.Preview("{}");
+            var plan = Action(DataSecurityAction.Fill).Preview("{}");
             StringAssert.DoesNotContain(Fixture, JsonConvert.SerializeObject(plan));
             StringAssert.DoesNotContain(Fixture, DataAuthoringReview.Snapshot(settings));
             StringAssert.DoesNotContain("rootMaterialHex", DataAuthoringReview.Snapshot(settings));
-            Assert.AreEqual("previewed", Apply(status, plan).status);
         }
         [Test] public void OldSnapshotMaterialIsRemovedWithoutRestoringIt() {
             var snapshot = "{\"rootMaterialHex\":\"" + Fixture + "\",\"saveBudget\":4096}";
@@ -93,64 +90,35 @@ namespace RiseOn.Data.Tests {
             StringAssert.DoesNotContain("fingerprint", safe);
             StringAssert.Contains("4096", safe);
         }
-        [Test] public void ProvisionRejectsInlineMaterialAndNeverReplacesInvalidExistingMaterial() {
-            var calls = 0;
-            using var source = DataSecurityProvisioning.Register(() => { calls++; return new byte[32]; });
-            var action = Action(DataSecurityAction.Provision);
-            Assert.Throws<ArgumentException>(() => action.Preview("{\"rootMaterialHex\":\"synthetic\"}"));
-            settings.rootMaterialHex = "invalid-existing-fixture";
-            Assert.AreEqual("alreadyProvisioned", Apply(action, action.Preview("{}")).status);
-            Assert.AreEqual("invalid-existing-fixture", settings.rootMaterialHex);
-            Assert.AreEqual(0, calls);
-        }
-        [Test] public void ProvisionRequiresApprovedSourceAndValidProfile() {
-            var action = Action(DataSecurityAction.Provision);
-            Assert.AreEqual("externalStepRequired", Apply(action, action.Preview("{}")).status);
-            var calls = 0;
-            using var source = DataSecurityProvisioning.Register(() => { calls++; return new byte[32]; });
-            settings.gameId = null;
-            Assert.AreEqual("invalidInput", Apply(action, action.Preview("{}")).status);
-            Assert.AreEqual(0, calls);
-        }
-        [Test] public void ProvisionIsExplicitOneTimeClearsSyntheticBufferAndSupportsUndo() {
-            var calls = 0; var bytes = Enumerable.Repeat((byte)0xaa, 32).ToArray();
-            using var source = DataSecurityProvisioning.Register(() => { calls++; return bytes; });
-            var action = Action(DataSecurityAction.Provision); var plan = action.Preview("{}");
-            Assert.AreEqual(0, calls); Assert.IsNull(settings.rootMaterialHex);
-            Assert.AreEqual("applied", Apply(action, plan).status);
-            Assert.AreEqual(1, calls); Assert.IsTrue(bytes.All(value => value == 0));
+        [Test] public void FillCreatesOnlyTheMissingValuesOnceAndSupportsUndo() {
+            var game = settings.gameId; var key = settings.keyId;
+            var action = Action(DataSecurityAction.Fill); var plan = action.Preview("{}");
+            Assert.IsNull(settings.rootMaterialHex);
+            var result = Apply(action, plan);
+            Assert.AreEqual("applied", result.status);
+            Assert.AreEqual(game, settings.gameId); Assert.AreEqual(key, settings.keyId); Assert.AreEqual(4096, settings.saveBudget);
             Assert.IsTrue(DataSecurityPolicy.Valid(settings.gameId, settings.keyId, settings.rootMaterialHex, settings.saveBudget));
-            StringAssert.DoesNotContain(Fixture, JsonConvert.SerializeObject(plan));
-            Assert.AreEqual("alreadyProvisioned", Apply(action, action.Preview("{}")).status);
-            Assert.AreEqual(1, calls);
+            var material = settings.rootMaterialHex;
+            Assert.IsFalse(JsonConvert.SerializeObject(result).Contains(material), "The result must not carry the key.");
+            Assert.IsFalse(JsonConvert.SerializeObject(action.Preview("{}")).Contains(material), "A plan must not carry the key.");
+            Assert.AreEqual("noOp", Apply(action, action.Preview("{}")).status);
+            Assert.IsTrue(material == settings.rootMaterialHex, "An existing key is never replaced.");
             Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
             Assert.IsTrue(string.IsNullOrEmpty(settings.rootMaterialHex));
         }
-        [Test] public void ProvisionFailuresAreRedactedAndClearInvalidBuffers() {
-            var action = Action(DataSecurityAction.Provision); var bytes = Enumerable.Repeat((byte)0xaa, 31).ToArray();
-            using (DataSecurityProvisioning.Register(() => bytes)) {
-                var result = Apply(action, action.Preview("{}"));
-                Assert.AreEqual("provisioningFailed", result.status);
-                Assert.IsTrue(bytes.All(value => value == 0)); Assert.IsNull(settings.rootMaterialHex);
-            }
-            using (DataSecurityProvisioning.Register(() => throw new Exception(Fixture))) {
-                var result = Apply(action, action.Preview("{}"));
-                Assert.AreEqual("provisioningFailed", result.status);
-                StringAssert.DoesNotContain(Fixture, JsonConvert.SerializeObject(result));
-                Assert.IsNull(settings.rootMaterialHex);
-            }
+        [Test] public void FillSetsEveryValueOfEmptySettings() {
+            settings.gameId = settings.keyId = null; settings.saveBudget = 0;
+            var action = Action(DataSecurityAction.Fill);
+            Assert.AreEqual("applied", Apply(action, action.Preview("{}")).status);
+            Assert.IsTrue(DataSecurityPolicy.Valid(settings.gameId, settings.keyId, settings.rootMaterialHex, settings.saveBudget));
+            Assert.AreEqual(DataSecurityPolicy.DefaultBudget, settings.saveBudget);
         }
-        [Test] public void ProviderReplacementAndCallbackMutationInvalidateProvisionReview() {
-            var action = Action(DataSecurityAction.Provision); ActionPlan plan;
-            using (DataSecurityProvisioning.Register(() => new byte[32])) plan = action.Preview("{}");
-            var calls = 0;
-            using (DataSecurityProvisioning.Register(() => { calls++; return new byte[32]; })) {
-                Assert.AreEqual("stalePlan", Apply(action, plan).status); Assert.AreEqual(0, calls);
-            }
-            using (DataSecurityProvisioning.Register(() => { settings.saveBudget++; return new byte[32]; })) {
-                Assert.AreEqual("stalePlan", Apply(action, action.Preview("{}")).status);
-                Assert.IsNull(settings.rootMaterialHex);
-            }
+        [Test] public void FillNeverReplacesInvalidExistingValuesAndTakesNoInput() {
+            var action = Action(DataSecurityAction.Fill);
+            Assert.Throws<ArgumentException>(() => action.Preview("{\"rootMaterialHex\":\"synthetic\"}"));
+            settings.rootMaterialHex = "invalid-existing-fixture";
+            Assert.AreEqual("noOp", Apply(action, action.Preview("{}")).status);
+            Assert.AreEqual("invalid-existing-fixture", settings.rootMaterialHex);
         }
         [Test] public void RevisionDriftInvalidatesProfilePlan() {
             var revision = "before";

@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.Linq;
 using System.Reflection;
 
@@ -31,7 +31,7 @@ namespace RiseOn.Data.Tests {
                 var catalog = DataCatalog.Provision();
                 var profile = DataProfileFactory.CreateFromSettings(location, settings, DataBindingMode.On);
                 return (profile.directory, profile.codec, catalog);
-            }, false);
+            });
         }
     }
 }

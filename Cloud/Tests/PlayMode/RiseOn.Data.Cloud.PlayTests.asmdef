@@ -5,7 +5,9 @@
     "RiseOn.Data.Cloud",
     "RiseOn.Data",
     "RiseOn.Auth",
-    "RiseOn.Bootstrap"
+    "RiseOn.Bootstrap",
+    "RiseOn.Core",
+    "UniTask"
   ],
   "includePlatforms": [],
   "defineConstraints": [

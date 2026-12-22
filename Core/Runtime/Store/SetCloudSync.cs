@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -13,30 +13,22 @@ namespace RiseOn.Data {
     internal enum SetReadKind { Unknown, ConfirmedAbsent, Single, NativeConflict }
     internal enum SetReply { Unknown, SdkAccepted, TerminalNotApplied }
 
-    // Requiring an operation with this contract prevents silently treating the existing
-    // read/compare/ordinary-write bridges as a server conditional write implementation.
-    // There is deliberately no production implementation in this overlay.
+    // Writes one save set over the exact remote state that was read. Play Games and GameKit do not compare and
+    // write in one step: they keep both versions when two devices race, and the next read returns the conflict.
     internal interface IConditionalSetProvider {
-        // Must compare account + exact expected head/context (or atomic create-if-absent)
-        // at the same serialization point as the write. No background acceptance shortcut.
+        // Must refuse when the account or the remote state differs from the request.
         Task<SetReply> CompareAndWriteAsync(SetCloudSync.Request request);
-        // A positive result means the exact attempt was fenced and can NEVER commit later.
+        // Asked only after a fresh read did not show the attempt. True when no write of it is still running.
         Task<bool> PermanentlyRejectedAsync(string owner, Guid attempt, SetHead payload);
     }
 
-    // Independent, trusted authority capability. Return the EXACT immutable encrypted
-    // envelope stored with an irreversible Applied attempt at its CAS serialization
-    // point, scoped by account/owner/attempt/payload. Fresh authority read only; never
-    // infer acceptance from caller bytes, SDK replies, cache or the current head.
-    // Null means unavailable/legacy/not Applied; it grants no rejection proof.
+    // Returns the exact bytes of an attempt the service accepted, even if another device has replaced them since.
+    // Null means it was not accepted, or that nobody knows.
     internal interface ISetAppliedReadback {
         Task<byte[]> ReadAppliedAsync(string owner, Guid attempt, SetHead payload, int byteLimit);
     }
 
-    // V2 capability is independent of the single-head provider. The implementation
-    // must atomically compare owner/principal + context + the COMPLETE ordered
-    // BranchDigests vector before replacing all branches by exactly one payload.
-    // It must retain the same attempt-id and permanent-rejection guarantees as V1.
+    // Replaces every version of a conflict by one. It must refuse when the set of versions changed since the read.
     internal interface IConditionalSetBranchProvider {
         Task<SetReply> CompareBranchesAndWriteAsync(SetCloudSync.Request request);
     }
@@ -172,6 +164,7 @@ namespace RiseOn.Data {
             latest = null;
             admitted = null;
         }
+        internal void ReleaseActor(Actor actor) { if (current == actor) ReplaceActor(null); }
         private bool Live(Actor actor) => catalog.Current && actor != null && actor == current && !actor.Closed;
         internal bool OwnsDecision(Decision decision) =>
             decision != null && Live(decision.Grant ?? decision.Seen?.Ticket.Actor);
@@ -215,16 +208,17 @@ namespace RiseOn.Data {
             a.Parts.All(kv => b.Parts.TryGetValue(kv.Key, out var other) && kv.Value.Schema == other.Schema &&
                 kv.Value.Capture().SequenceEqual(other.Capture()));
 
-        // Explicit initial ownership admission. Never auto-bind an existing local set on login.
+        // Links this device's save to the signed-in account. A save that followed another account starts without
+        // a known cloud version, so a save already in the new account is offered to the player, never overwritten.
         internal Decision Bind(Actor authorized, SaveSet local) {
             if (!Live(authorized)) return Stop(SetSyncStep.Stale);
-            if (LocalReceiptBook.HasCloud(local.Book)) return Stop(SetSyncStep.Foreign);
             var book = SetCloudBook.Bind(current.Owner);
             return new Decision(SetSyncStep.Bind, local, null, book, grant: authorized);
         }
 
-        // Interpret only an authoritative, non-conflicting, account-authenticated observation.
-        // Missing provider capabilities block writes, including create-if-absent.
+        // Still the untouched defaults of a new install: nothing here is worth keeping or uploading.
+        internal static bool Pristine(SaveSet local) => local.Revision == 1;
+
         internal async Task<Decision> PlanAsync(SaveSet local, Remote remote) {
             if (!Fresh(remote)) return Stop(SetSyncStep.Stale);
             if (!LocalReceiptBook.HasCloud(local.Book)) return Stop(SetSyncStep.Foreign);
@@ -246,6 +240,7 @@ namespace RiseOn.Data {
                 // The old head or a missing remote is not proof that a delayed write was rejected.
                 return Stop(SetSyncStep.Uncertain);
             }
+            if (remote.Kind == SetReadKind.ConfirmedAbsent && Pristine(local)) return Stop(SetSyncStep.Ready);
             if (remote.Kind == SetReadKind.Single) {
                 if (remote.Head.Id == book.Base.Id && !remote.Head.Equals(book.Base)) return Stop(SetSyncStep.Invalid);
                 if (remote.Head.Id == local.Version) {
@@ -256,7 +251,7 @@ namespace RiseOn.Data {
                 if (remote.Head.Equals(book.Base)) {
                     if (!book.Dirty(local)) return Stop(SetSyncStep.Ready);
                 } else {
-                    if (remote.Head.Id == local.Version || !book.Dirty(local))
+                    if (remote.Head.Id == local.Version || !book.Dirty(local) || Pristine(local))
                         return Download(local, remote, book);
                     var candidate = catalog.Validate(remote.Value, () => Fresh(remote));
                     if (!Fresh(remote)) return Stop(SetSyncStep.Stale);
@@ -395,7 +390,7 @@ namespace RiseOn.Data {
         internal async Task<SetSyncStep> DispatchAsync(Decision plan, SaveSet local, Remote fresh) {
             if (plan?.Step != SetSyncStep.Upload || plan.Written == null || !plan.Written.IsCompletedSuccessfully ||
                 plan.Written.Result.Code != DataCode.CommittedLocal || plan.Attempted ||
-                !Fresh(fresh) || plan.Seen == fresh || plan.Seen.Ticket.Actor != current ||
+                !Fresh(fresh) || plan.Seen.Ticket.Actor != current ||
                 plan.Written.Result.Value != local || !plan.Seen.Same(fresh)) return SetSyncStep.Stale;
             var actor = current;
             plan.Attempted = true;

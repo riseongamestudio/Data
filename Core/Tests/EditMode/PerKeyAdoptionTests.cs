@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -196,7 +196,7 @@ namespace RiseOn.Data.Tests {
                 DataTestFixture.ResetSession();
                 DataCatalog.RegisterConstructed(progress); DataCatalog.RegisterConstructed(awards);
                 DataCatalog.DeclareGenerated(DataCatalog.Signature(keys.Select(k => (k.Id, k.Name, k.CurrentSchema, k.ModelType, (Type)null))));
-                DataSdk.RegisterSaveSet(() => (current, DataTestFixture.PortableCodec(), DataCatalog.Provision()), false, () => old);
+                DataSdk.RegisterSaveSet(() => (current, DataTestFixture.PortableCodec(), DataCatalog.Provision()), () => old);
                 Assert.AreEqual(DataCode.UpgradeRequired, pump.Run(DataSdk.OpenAsync(CancellationToken.None)).Code);
                 Assert.IsNull(DataSdk.Active);
                 var adopted = pump.Run(DataSdk.AdoptPerKeyAsync(keys.Select(k => k.Id).ToArray()));
@@ -209,7 +209,7 @@ namespace RiseOn.Data.Tests {
                 Assert.AreEqual(DataCode.Loaded, pump.Run(DataSdk.OpenAsync(CancellationToken.None)).Code);
                 Assert.AreEqual(900, DataSdk.Load(progress).Value.Coins); Preserved();
             } finally {
-                if (DataSdk.BootIdentity != null) pump.Run(DataSdk.CloseSetAsync());
+                if (DataSdk.SessionOwner != null) pump.Run(DataSdk.CloseSetAsync());
                 DataTestFixture.ResetSession(); SynchronizationContext.SetSynchronizationContext(previousContext);
             }
         }

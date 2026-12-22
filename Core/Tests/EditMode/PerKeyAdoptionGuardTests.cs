@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -49,7 +49,7 @@ namespace RiseOn.Data.Tests {
             // Unity restores its context between fixture methods; owned objects retain the test pump.
             SynchronizationContext.SetSynchronizationContext(pump);
             try {
-                if (DataSdk.BootIdentity != null) pump.Run(DataSdk.CloseSetAsync());
+                if (DataSdk.SessionOwner != null) pump.Run(DataSdk.CloseSetAsync());
                 foreach (var b in boots) pump.Run(b.CloseAsync());
                 foreach (var s in stores) pump.Run(s.CloseAsync());
                 PlatformStorage.TestResolver = null;
@@ -62,8 +62,8 @@ namespace RiseOn.Data.Tests {
         }
         private SaveSetFile FileLayer(StoreFiles files = null, bool moved = true) =>
             new SaveSetFile(current, codec, files ?? new StoreFiles(), moved ? previous : null);
-        private SaveSetBoot Boot(bool cloud = false, StoreFiles files = null, Func<Model> defaults = null) {
-            var b = new SaveSetBoot(FileLayer(files), Catalog(defaults), cloud); boots.Add(b); return b;
+        private SaveSetBoot Boot(StoreFiles files = null, Func<Model> defaults = null) {
+            var b = new SaveSetBoot(FileLayer(files), Catalog(defaults)); boots.Add(b); return b;
         }
         private SaveSetStore Store(StoreFiles files = null) {
             var s = new SaveSetStore(FileLayer(files), Catalog()); stores.Add(s); return s;
@@ -182,20 +182,18 @@ namespace RiseOn.Data.Tests {
         [Test] public void DirectoryAtOldArtifactPathIsAlsoEvidence() {
             Directory.CreateDirectory(Path.Combine(previous, OldKey.ToString("N") + ".data")); Refused(Boot(), Snapshot());
         }
-        [TestCase(false)] [TestCase(true)]
-        public void EvidenceAppearingAfterInspectionBlocksBothRecoveryEntryPoints(bool bootRecovery) {
+        [Test] public void EvidenceAppearingAfterInspectionBlocksRecovery() {
             var s = Store(); Assert.AreEqual(DataCode.RecoveryRequired, pump.Run(s.OpenAsync()).Code); Old(); var before = Snapshot();
-            var r = pump.Run(bootRecovery ? s.RecoverForBootAsync(null, () => true, CancellationToken.None) : s.RecoverDefaultsAsync());
+            var r = pump.Run(s.RecoverDefaultsAsync());
             Assert.AreEqual(DataCode.UpgradeRequired, r.Code); Assert.IsFalse(s.Ready); Unchanged(before);
         }
-        [TestCase(false)] [TestCase(true)]
-        public void EvidenceAfterInspectionStopsRecoveryBeforeDefaultFactory(bool cloudRecovery) {
+        [Test] public void EvidenceAfterInspectionStopsRecoveryBeforeDefaultFactory() {
             int captures = 0;
             var catalog = Catalog(() => { ++captures; return new Model(); });
             var store = new SaveSetStore(FileLayer(), catalog); stores.Add(store);
             Assert.AreEqual(DataCode.RecoveryRequired, pump.Run(store.OpenAsync()).Code);
             Old(); var before = Snapshot();
-            var result = pump.Run(cloudRecovery ? store.RecoverForBootAsync(null, () => true, CancellationToken.None) : store.RecoverDefaultsAsync());
+            var result = pump.Run(store.RecoverDefaultsAsync());
             Assert.AreEqual(DataCode.UpgradeRequired, result.Code); Assert.AreEqual(0, captures);
             Assert.IsFalse(store.Ready); Unchanged(before);
         }
@@ -218,12 +216,11 @@ namespace RiseOn.Data.Tests {
             Assert.Throws<ArgumentException>(() => new SaveSetFile(current, codec, new StoreFiles(), "relative"));
             Assert.Throws<ArgumentException>(() => new DataStorageLocation(current, root, "fixture", false, "relative"));
         }
-        [TestCase(false)] [TestCase(true)]
-        public void PublicSdkNeverReleasesOldDataAsDefaults(bool cloud) {
+        [Test] public void PublicSdkNeverReleasesOldDataAsDefaults() {
             Reset(); Old(moved: false); DataCatalog.RegisterGenerated(key);
-            DataSdk.RegisterSaveSet(() => (current, Codec(), Catalog()), cloud);
+            DataSdk.RegisterSaveSet(() => (current, Codec(), Catalog()));
             var before = Snapshot(); Assert.AreEqual(DataCode.UpgradeRequired, pump.Run(DataSdk.OpenAsync(CancellationToken.None)).Code);
-            Assert.IsNull(DataSdk.Active); Assert.IsFalse(DataSdk.WaitingForCloud); Assert.AreEqual(DataCode.NotInitialized, DataSdk.Load(key).Code); Unchanged(before);
+            Assert.IsNull(DataSdk.Active); Assert.AreEqual(DataCode.NotInitialized, DataSdk.Load(key).Code); Unchanged(before);
         }
         [TestCase(false)] [TestCase(true)]
         public void BothGeneratedCompositionOverloadsProbePreviousStore(bool contextProfile) {
@@ -231,8 +228,8 @@ namespace RiseOn.Data.Tests {
             PlatformStorage.TestResolver = _ => location;
             DataCatalog.RegisterGenerated(key);
             DataCatalog.DeclareGenerated(DataCatalog.Signature(new[] { (key.Id, key.Name, key.CurrentSchema, key.ModelType, key.ContractType) }));
-            if (contextProfile) DataSdk.RegisterConfiguredSaveSet(l => (l.Directory, Codec()), false, DataBindingMode.Off);
-            else DataSdk.RegisterGeneratedSaveSet(() => (current, Codec()), false, DataBindingMode.Off);
+            if (contextProfile) DataSdk.RegisterConfiguredSaveSet(l => (l.Directory, Codec()), DataBindingMode.Off);
+            else DataSdk.RegisterGeneratedSaveSet(() => (current, Codec()), DataBindingMode.Off);
             var before = Snapshot(); Assert.AreEqual(DataCode.UpgradeRequired, pump.Run(DataSdk.OpenAsync(CancellationToken.None)).Code);
             Assert.IsNull(DataSdk.Active); Unchanged(before);
         }
@@ -242,8 +239,8 @@ namespace RiseOn.Data.Tests {
                 Reset(); PlatformStorage.TestResolver = _ => new DataStorageLocation(current, root, "fixture", false, previous);
                 DataCatalog.RegisterGenerated(key);
                 DataCatalog.DeclareGenerated(DataCatalog.Signature(new[] { (key.Id, key.Name, key.CurrentSchema, key.ModelType, key.ContractType) }));
-                if (contextProfile) DataSdk.RegisterConfiguredSaveSet(l => (l.Directory, Codec()), false, DataBindingMode.Off);
-                else DataSdk.RegisterGeneratedSaveSet(() => (current, Codec()), false, DataBindingMode.Off);
+                if (contextProfile) DataSdk.RegisterConfiguredSaveSet(l => (l.Directory, Codec()), DataBindingMode.Off);
+                else DataSdk.RegisterGeneratedSaveSet(() => (current, Codec()), DataBindingMode.Off);
             }
             Register(); Assert.IsTrue(pump.Run(DataSdk.OpenAsync(CancellationToken.None)).IsSuccess);
             var read = DataSdk.Load(key);

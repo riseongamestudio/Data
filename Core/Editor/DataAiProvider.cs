@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -13,14 +13,11 @@ namespace RiseOn.Data.Editor {
     internal static class DataAiRegistration {
         static DataAiRegistration() {
             var actions = new List<ICoreAction>();
-            Revision.RegisterContext("data.security.provisioning", () => DataSecurityProvisioning.Epoch.ToString());
             ProviderRegistry.Register<DataSecurityInput>(new DataSecurityAction(DataSecurityAction.Configure), actions);
-            ProviderRegistry.Register<EmptyActionInput>(new DataSecurityAction(DataSecurityAction.Provision), actions);
-            ProviderRegistry.Register<EmptyActionInput>(new DataSecurityAction(DataSecurityAction.Status), actions);
+            ProviderRegistry.Register<EmptyActionInput>(new DataSecurityAction(DataSecurityAction.Fill), actions);
             ProviderRegistry.Register<EmptyActionInput>(new DataCreateAction(), actions);
             ProviderRegistry.Register<EmptyActionInput>(new DataApplyAction(), actions);
             ProviderRegistry.Register<EmptyActionInput>(new DataNamedAction("data.settings.ensure"), actions);
-            ProviderRegistry.Register<EmptyActionInput>(new DataNamedAction("data.security.initialize"), actions);
             ProviderRegistry.Register<DataKeyInput>(new DataNamedAction("data.keys.set"), actions);
             ProviderRegistry.Register<DataRowInput>(new DataNamedAction("data.keys.add"), actions);
             ProviderRegistry.Register<DataRowInput>(new DataNamedAction("data.keys.update"), actions);
@@ -43,7 +40,7 @@ namespace RiseOn.Data.Editor {
     }
 
     sealed class DataCreateAction : ICoreAction {
-        public ActionDescriptor Descriptor { get; } = new() { id = "data.settings.create", description = "Create the Data settings asset", requiresRequestId = true, kind = ActionKind.Mutation, sideEffects = "Creates one Data settings asset", undo = true };
+        public ActionDescriptor Descriptor { get; } = new() { id = "data.settings.create", description = "Create the Data settings asset with its game ID, key ID, key and save size limit", requiresRequestId = true, kind = ActionKind.Mutation, sideEffects = "Creates one Data settings asset", undo = true };
         public ActionPlan Preview(string inputJson) => new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current() };
         public ActionResult Apply(ActionPlan plan, string expectedRevision) {
             if (plan.revision != expectedRevision) return new ActionResult { status = "stalePlan", errorCode = "stalePlan" };
@@ -71,7 +68,7 @@ namespace RiseOn.Data.Editor {
     sealed class DataNamedAction : ICoreAction {
         public ActionDescriptor Descriptor { get; }
         public DataNamedAction(string id) {
-            var mutation = id is "data.security.initialize" or "data.keys.add" or "data.keys.update" or "data.keys.remove" or "data.renames.undo" or "data.settings.ensure" or "data.keys.set" or "data.catalog.discard" or "data.renames.apply" or "data.catalog.apply";
+            var mutation = id is "data.keys.add" or "data.keys.update" or "data.keys.remove" or "data.renames.undo" or "data.settings.ensure" or "data.keys.set" or "data.catalog.discard" or "data.renames.apply" or "data.catalog.apply";
             Descriptor = new ActionDescriptor { id = id, requiresRequestId = id is "data.keys.add" or "data.settings.ensure", description = id is "data.catalog.preview" or "data.renames.preview" ? "Preview typed Data changes" : "Apply a typed Data catalog operation", kind = mutation ? ActionKind.Mutation : ActionKind.Edit, sideEffects = "Changes the Data catalog or generated preservation files", undo = mutation, requiresRecompile = id is "data.renames.apply" or "data.catalog.apply" };
         }
         public ActionPlan Preview(string inputJson) {
@@ -98,16 +95,6 @@ namespace RiseOn.Data.Editor {
             }
             var settings = DataSettings.Current;
             if (settings == null) return new ActionResult { status = "notFound", errorCode = "notFound", message = "Data settings asset is missing." };
-            if (id == "data.security.initialize") {
-                DataSecurityPolicy.RequireEmptyIds(settings.gameId, settings.keyId);
-                IssueService.RequireMutation();
-                Undo.RecordObject(settings, "Initialize Data security IDs");
-                settings.gameId = Guid.NewGuid().ToString();
-                settings.keyId = Guid.NewGuid().ToString();
-                EditorUtility.SetDirty(settings);
-                DeferredSave.Request(settings);
-                return new ActionResult { status = "applied", changed = true, undo = true };
-            }
             if (id == "data.keys.set") return SetKey(settings, plan.inputJson);
             if (id is "data.keys.add" or "data.keys.update" or "data.keys.remove") return EditRow(settings, id, plan.inputJson);
             if (id == "data.renames.undo") {

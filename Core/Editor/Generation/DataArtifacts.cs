@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -21,14 +21,16 @@ namespace RiseOn.Data.Editor {
             if (string.IsNullOrEmpty(settings.appliedAuthoring)) throw new InvalidOperationException("Apply the initial catalog before discarding edits.");
             var gameId = settings.gameId;
             var keyId = settings.keyId;
+            var saveBudget = settings.saveBudget;
             Undo.RecordObject(settings, "Discard unapplied authoring edits");
             // Older snapshots may contain root material. Never restore or retain that field.
             var authoring = DataAuthoringReview.WithoutMaterial(settings.appliedAuthoring);
             UnityEngine.JsonUtility.FromJsonOverwrite(authoring, settings);
             settings.appliedAuthoring = authoring;
-            // Once initialized, identity survives discarding other pending authoring edits.
+            // Once created, security values survive discarding other pending authoring edits.
             if (!string.IsNullOrEmpty(gameId)) settings.gameId = gameId;
             if (!string.IsNullOrEmpty(keyId)) settings.keyId = keyId;
+            if (settings.saveBudget == 0) settings.saveBudget = saveBudget;
             EditorUtility.SetDirty(settings); DeferredSave.Request(settings);
         }
         internal static IEnumerable<IssueDescriptor> Issues() { return Issues(DataSettings.Current); }
@@ -37,15 +39,16 @@ namespace RiseOn.Data.Editor {
 
         internal static IEnumerable<IssueDescriptor> Issues(DataSettings settings) {
             if (settings == null) { yield return new IssueDescriptor("data/settings/missing", "data.settings.missing", IssueSeverity.Error, true, "all", "Create Data settings, define keys, then Apply.", fixes: new[] { new IssueFix("data.settings.create", IssueFixKind.Mutation) }); yield break; }
+            if (!ValidSecurity(settings)) {
+                var missing = DataSecurityPolicy.Missing(settings);
+                yield return new IssueDescriptor("data/security/unconfigured", "data.security.unconfigured", IssueSeverity.Error, true, "all",
+                    missing ? "Security values are missing. Create the missing ones; existing values are kept." : "Security values are invalid. Restore the settings asset from version control, or raise the save size limit to at least 123 bytes.",
+                    edit: new IssueEditLocator("data/security", "security", "Project/RiseOn/Data"),
+                    fixes: new[] { missing ? new IssueFix(DataSecurityAction.Fill, IssueFixKind.Mutation) : new IssueFix(DataSecurityAction.Configure, IssueFixKind.EditRequired) });
+            }
             Exception failure = null; (byte[] source, byte[] link) output = default;
             try { output = Generate(settings); } catch (Exception error) { failure = error; }
             if (failure != null) { yield return new IssueDescriptor("data/settings/invalid", "data.settings.invalid", IssueSeverity.Error, true, "all", failure.Message, fixes: new[] { new IssueFix("data.settings.edit", IssueFixKind.ExternalStep) }); yield break; }
-            if (!ValidSecurity(settings))
-                yield return new IssueDescriptor("data/security/unconfigured", "data.security.unconfigured", IssueSeverity.Error, true, "all", "Security profile is missing or invalid. Initialize stable IDs, configure the whole-envelope budget and provision through the approved Editor source; Data fails closed until all fields are valid.", edit: new IssueEditLocator("data/security", "security", "Project/RiseOn/Data"), fixes: DataSecurityPolicy.ValidIds(settings.gameId, settings.keyId)
-                        ? new[] { new IssueFix(DataSecurityAction.Configure, IssueFixKind.EditRequired), new IssueFix(DataSecurityAction.Provision, IssueFixKind.EditRequired) }
-                        : string.IsNullOrEmpty(settings.gameId) && string.IsNullOrEmpty(settings.keyId)
-                            ? new[] { new IssueFix("data.security.initialize", IssueFixKind.Mutation) }
-                            : new[] { new IssueFix(DataSecurityAction.Status, IssueFixKind.ExternalStep) });
             if (HasPending(settings) || settings.keys.Any(x => x.appliedSymbol != x.symbol) || !Matches(SourcePath, output.source) || !Matches(LinkPath, output.link) || settings.fingerprint != Fingerprint(output)) yield return new IssueDescriptor("data/catalog/stale", "data.catalog.stale", IssueSeverity.Error, true, "all", "Data keys or preservation artifacts are stale. Preview renamed usages before Apply.", fixes: new[] { new IssueFix("data.settings.apply", IssueFixKind.Mutation) });
         }
         internal static void Apply(DataSettings settings) { IssueService.RequireMutation();

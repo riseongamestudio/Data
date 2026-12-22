@@ -1,50 +1,64 @@
-﻿﻿using System;
-using System.Threading.Tasks;
+using System;
+using System.IO;
+using Newtonsoft.Json;
 using RiseOn.Core.Editor;
 using UnityEditor;
 using UnityEngine;
 
 namespace RiseOn.Data.Cloud.Editor {
-    [Serializable] internal sealed class CloudSimulationInput { public string key; public string scenario; }
+    [Serializable] internal sealed class CloudScenarioInput {
+        [JsonProperty(Required = Required.Always)] public CloudScenario scenario;
+    }
+
     [InitializeOnLoad] internal static class CloudSimulationActions {
         static CloudSimulationActions() {
-            foreach (var name in new[] { "scenario", "seed", "identity", "sync", "reset" }) ProviderRegistry.Register<CloudSimulationInput>(new CloudSimulationAction(name));
-            Revision.RegisterContext("data.cloud.simulation", () => JsonUtility.ToJson(CloudSimulationSettings.instance) + Application.isPlaying + ":" + RiseOn.Auth.AuthSdk.State.Status + ":" + CloudSimulation.current?.Revision + ":" + DataCloudSdk.ObservationStamp);
+            ProviderRegistry.Register<CloudScenarioInput>(new CloudSimulationAction("scenario"));
+            foreach (var name in new[] { "newer", "conflict", "clear" }) ProviderRegistry.Register<EmptyActionInput>(new CloudSimulationAction(name));
+            Revision.RegisterContext("data.cloud.simulation", () => JsonUtility.ToJson(CloudSimulationSettings.instance) + Application.isPlaying);
         }
     }
-    internal sealed class CloudSimulationAction : IAsyncCoreAction {
-        readonly string operation;
+
+    internal sealed class CloudSimulationAction : ICoreAction {
+        private readonly string operation;
         public ActionDescriptor Descriptor { get; }
         internal CloudSimulationAction(string operation) {
             this.operation = operation;
-            Descriptor = new ActionDescriptor { id = "data.cloud.simulation." + operation, description = "Apply cloud simulation " + operation, kind = ActionKind.Mutation, asynchronous = operation != "scenario", sideEffects = "Changes only Editor simulation state" };
+            Descriptor = new ActionDescriptor {
+                id = "data.cloud.simulation." + operation, kind = ActionKind.Mutation,
+                description = operation switch {
+                    "scenario" => "Choose how the simulated cloud answers",
+                    "newer" => "In Play mode, put newer progress from another device in the simulated cloud",
+                    "conflict" => "In Play mode, make another device save at the same time, leaving a conflict",
+                    _ => "Outside Play mode, delete every save in the simulated cloud"
+                },
+                sideEffects = "Changes only the Editor cloud simulation"
+            };
         }
         public ActionPlan Preview(string inputJson) {
-            var input = ActionInput.Parse<CloudSimulationInput>(inputJson);
-            if (operation == "seed" && (!Guid.TryParseExact(input.key, "N", out var set) || set != Guid.Empty)) throw new ArgumentException("Whole-save-set simulation requires the empty GUID.");
-            if (operation == "scenario" && (!Enum.TryParse<CloudScenario>(input.scenario, out var value) || !Enum.IsDefined(typeof(CloudScenario), value))) throw new ArgumentException("Choose a known network outcome.");
-            return new ActionPlan { actionId = Descriptor.id, inputJson = inputJson, revision = Revision.Current() };
+            if (operation == "scenario") ActionInput.Parse<CloudScenarioInput>(inputJson);
+            else ActionInput.Parse<EmptyActionInput>(inputJson);
+            return new ActionPlan { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current() };
         }
         public ActionResult Apply(ActionPlan plan, string expectedRevision) {
-            if (operation != "scenario") return new ActionResult { status = "unsupportedMode", errorCode = "unsupportedMode", message = "Use asynchronous apply." };
-            if (plan.revision != expectedRevision || plan.revision != Revision.Current()) return new ActionResult { status = "stalePlan", errorCode = "stalePlan" };
-            var input = ActionInput.Parse<CloudSimulationInput>(plan.inputJson);
-            if (!Enum.TryParse<CloudScenario>(input.scenario, out var scenario) || !Enum.IsDefined(typeof(CloudScenario), scenario)) throw new ArgumentException("Unknown network outcome.");
-            var fixture = CloudSimulationSettings.instance;
-            if (fixture.scenario == scenario) return new ActionResult { status = "noOp" };
-            Undo.RecordObject(fixture, "Set cloud simulation outcome"); fixture.scenario = scenario; fixture.Store(); CloudSimulation.current?.NotifyReconnect(); return new ActionResult { status = "applied", changed = true };
-        }
-        public async Task<ActionResult> ApplyAsync(ActionPlan plan, string expectedRevision) {
-            if (plan.revision != expectedRevision || plan.revision != Revision.Current()) return new ActionResult { status = "stalePlan", errorCode = "stalePlan" };
-            if (operation == "scenario") return Apply(plan, expectedRevision);
-            if (operation == "reset") { CloudSimulation.Reset(); }
-            else {
-                if (!Application.isPlaying || CloudSimulation.current == null) return new ActionResult { status = "needsInput", errorCode = "needsInput", message = "Boot Editor simulation before this operation." };
-                if (operation == "seed") await CloudSimulation.SeedAsync(Guid.ParseExact(ActionInput.Parse<CloudSimulationInput>(plan.inputJson).key, "N"));
-                else if (operation == "identity") CloudSimulation.current.SwitchIdentity();
-                else if (operation == "sync") { var result = await DataCloudSdk.SyncAsync(); if (!result.Succeeded) return new ActionResult { status = "partialFailure", errorCode = "partialFailure", message = result.ToString() }; }
+            if (plan == null || plan.actionId != Descriptor.id || plan.revision != expectedRevision || plan.revision != Revision.Current())
+                return new ActionResult { status = "stalePlan", errorCode = "stalePlan" };
+            if (operation == "scenario") {
+                var picked = ActionInput.Parse<CloudScenarioInput>(plan.inputJson).scenario;
+                var fixture = CloudSimulationSettings.instance;
+                if (fixture.scenario == picked) return new ActionResult { status = "noOp" };
+                fixture.scenario = picked;
+                fixture.Store();
+                DataCloudSdk.sync?.CheckSoon();
+            } else if (operation == "clear") {
+                if (Application.isPlaying) return NeedsInput("Stop Play mode first.");
+                if (!Directory.Exists(SimulatedCloud.DefaultFolder)) return new ActionResult { status = "noOp" };
+                CloudSimulation.Clear();
+            } else {
+                try { CloudSimulation.PutFromOtherDevice(operation == "conflict"); }
+                catch (InvalidOperationException error) { return NeedsInput(error.Message); }
             }
             return new ActionResult { status = "applied", changed = true };
+            static ActionResult NeedsInput(string message) => new() { status = "needsInput", errorCode = "needsInput", message = message };
         }
     }
 }

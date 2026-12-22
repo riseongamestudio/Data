@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -61,30 +61,30 @@ namespace RiseOn.Data.Tests {
             StringAssert.DoesNotContain(FixtureRoot, Encoding.UTF8.GetString(generated.link));
         }
 
-        [Test] public void DiscardPreservesInitializedIdsAndTracksExplicitBindingOff() {
+        [Test] public void DiscardPreservesSecurityValuesAndTracksExplicitBindingOff() {
             settings.gameId = settings.keyId = null;
+            settings.saveBudget = 0;
             settings.appliedAuthoring = DataArtifacts.Authoring(settings);
             var game = settings.gameId = "11111111-1111-1111-1111-111111111111";
             var key = settings.keyId = "22222222-2222-2222-2222-222222222222";
+            settings.saveBudget = 4096;
             settings.bindToDevice = false;
             Assert.IsTrue(DataArtifacts.HasPending(settings));
             ActionTestUtility.Run(() => DataArtifacts.Discard(settings));
             Assert.AreEqual(game, settings.gameId);
             Assert.AreEqual(key, settings.keyId);
-            Assert.Throws<InvalidOperationException>(() => DataSecurityPolicy.RequireEmptyIds(settings.gameId, settings.keyId));
+            Assert.AreEqual(4096, settings.saveBudget);
         }
 
-        [Test] public void PassiveReviewDoesNotConstructGameDefaultsOrAcquireMaterial() {
+        [Test] public void PassiveReviewDoesNotConstructGameDefaultsOrCreateMaterial() {
             settings.keys[0].model = new SerType(typeof(PassiveSecurityModel));
+            settings.rootMaterialHex = null;
             PassiveSecurityModel.Constructions = 0;
-            var acquisitions = 0;
             var sourceBefore = Read(DataArtifacts.SourcePath); var linkBefore = Read(DataArtifacts.LinkPath);
-            using (DataSecurityProvisioning.Register(() => { acquisitions++; throw new InvalidOperationException("Fixture must not acquire during review."); })) {
-                DataArtifacts.Generate(settings);
-                DataArtifacts.Issues(settings).ToArray();
-                new DataSecurityAction(DataSecurityAction.Status, () => settings, () => "fixture").Preview("{}");
-            }
-            Assert.AreEqual(0, PassiveSecurityModel.Constructions); Assert.AreEqual(0, acquisitions);
+            DataArtifacts.Generate(settings);
+            DataArtifacts.Issues(settings).ToArray();
+            new DataSecurityAction(DataSecurityAction.Fill, () => settings, () => "fixture").Preview("{}");
+            Assert.AreEqual(0, PassiveSecurityModel.Constructions); Assert.IsNull(settings.rootMaterialHex);
             CollectionAssert.AreEqual(sourceBefore, Read(DataArtifacts.SourcePath)); CollectionAssert.AreEqual(linkBefore, Read(DataArtifacts.LinkPath));
         }
 

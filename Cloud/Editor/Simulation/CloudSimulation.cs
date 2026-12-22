@@ -1,47 +1,26 @@
-﻿﻿using System;
-using System.Threading.Tasks;
-using UnityEditor;
+using System;
 using RiseOn.Auth;
+using UnityEditor;
+using UnityEngine;
+
 namespace RiseOn.Data.Cloud.Editor {
-    internal enum CloudScenario { Online, Offline, Quota, UnknownAfterWrite }
     [InitializeOnLoad]
     internal static class CloudSimulation {
-        internal static SimulationCloud current;
+        private static SimulatedCloud current;
         static CloudSimulation() {
-            Install();
-            EditorApplication.playModeStateChanged += state => { if (state == PlayModeStateChange.ExitingPlayMode) Stop(); if (state == PlayModeStateChange.EnteredPlayMode) Install(); };
-            AssemblyReloadEvents.beforeAssemblyReload += Stop;
-            EditorApplication.quitting += Stop;
-        }
-        internal static void Install() {
-            DataCloudSdk.editorRecovery = state => (current ??= new SimulationCloud()).Bind(state);
+            DataCloudSdk.platformFactory = _ => current = new SimulatedCloud(() => AuthSdk.State.Self?.Id, () => CloudSimulationSettings.instance.scenario);
             DataCloudSdk.editorView = CloudSimulationView.ChooseAsync;
+            EditorApplication.playModeStateChanged += state => { if (state == PlayModeStateChange.ExitingPlayMode) { DataCloudSdk.Shutdown(); CloudSimulationView.Stop(); current = null; } };
         }
-        internal static void Stop() {
-            DataCloudSdk.Shutdown(); CloudSimulationView.Stop(); current?.Dispose(); current = null;
+        internal static void PutFromOtherDevice(bool racing) {
+            var sync = DataCloudSdk.sync;
+            if (!Application.isPlaying || sync == null || current == null) throw new InvalidOperationException("Enter Play mode, sign in and let the game boot first.");
+            var (filename, player, bytes) = sync.SealAsOtherDevice();
+            current.PutFromOtherDevice(filename, player, bytes, racing);
         }
-        internal static void Reset() {
-            if (UnityEngine.Application.isPlaying) throw new InvalidOperationException("Stop Play Mode before resetting cloud fixtures.");
-            current?.Dispose(); current = null;
+        internal static void Clear() {
+            if (Application.isPlaying) throw new InvalidOperationException("Stop Play mode before clearing the simulated cloud.");
+            SimulatedCloud.Clear();
         }
-        internal static Task SeedAsync(Guid id) {
-            if (id != Guid.Empty) throw new ArgumentException("Whole-save-set simulation uses the empty GUID, never a per-key remote.");
-            return current?.SeedAsync() ?? throw new InvalidOperationException("Boot whole-set simulation before seeding.");
-        }
-    }
-    internal sealed class SimulationCloud : IDisposable {
-        private readonly WholeSetSimulation endpoint = new(() => CloudSimulationSettings.instance.identity, () => CloudSimulationSettings.instance.scenario.ToString());
-        internal int writes => endpoint.Writes;
-        internal long Revision => endpoint.Revision;
-        internal RecoveryBinding Bind(AuthState state) => endpoint.BindConfigured(state);
-        internal Task SeedAsync() => endpoint.SeedCurrentAsync();
-        internal void SwitchIdentity() {
-            RiseOn.Core.Editor.IssueService.RequireMutation();
-            var fixture = CloudSimulationSettings.instance; fixture.identity = Guid.NewGuid().ToString("N"); fixture.Store();
-            // Active-owner validation revokes the old principal; it never rebinds local data.
-            DataCloudSdk.Reconnect();
-        }
-        internal void NotifyReconnect() => DataCloudSdk.Reconnect();
-        public void Dispose() => endpoint.Dispose();
     }
 }

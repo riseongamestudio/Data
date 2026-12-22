@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
@@ -9,7 +9,7 @@ using RiseOn.Data;
 
 namespace RiseOn.Data.Cloud.Tests {
     public sealed class CloudViewSnapshot { public int Value; }
-    // Data5 has no per-key boot fallback. Own a complete, device-bound save set
+    // Own a complete, device-bound save set
     // in a GUID directory; reflection is restricted to this Editor test composition.
     // Never register a production profile or change project settings for a test.
     internal sealed class CloudViewDataFixture {
@@ -41,10 +41,10 @@ namespace RiseOn.Data.Cloud.Tests {
             };
             var factory = Expression.Lambda(factoryType,
                 Expression.Convert(Expression.Invoke(Expression.Constant(create)), tupleType)).Compile();
-            register.Invoke(null, new object[] { factory, true, null });
+            register.Invoke(null, new object[] { factory, null });
             var boot = await DataSdk.Boot.ExecuteAsync(null, default);
             Assert.IsTrue(boot.AllowsDependents, boot.ToString());
-            Assert.That(DataSdk.Load(key).Code, Is.EqualTo(DataCode.NotInitialized), "Core must retain the real save set until Auth and Cloud finish recovery.");
+            Assert.That(DataSdk.Load(key).Code, Is.EqualTo(DataCode.Loaded), "The local save opens without Auth or the cloud.");
         }
 
         internal async Task CloseAsync() {

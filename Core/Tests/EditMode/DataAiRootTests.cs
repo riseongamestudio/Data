@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -35,6 +35,14 @@ namespace RiseOn.Data.Tests {
                 Assert.That(batch.Select(pair => (pair.from, pair.to)), Is.EqualTo(single.Select(pair => (pair.from, pair.to))), json);
                 foreach (var id in new[] { "data.renames.preview", "data.renames.apply" }) Assert.DoesNotThrow(() => IssueService.Preview(id, json), json);
             }
+        }
+        [Test] public void CreatedSettingsAreReadyToApply() {
+            if (DataSettings.Current != null) Assert.Ignore("The test project already has Data settings.");
+            using var guard = new FileGuard(DataSettings.AssetPath);
+            ActionTestUtility.Run(() => DataSettingsProvider.CreateAsset());
+            Assert.IsTrue(DataArtifacts.ValidSecurity(DataSettings.Current));
+            Assert.AreEqual(DataSecurityPolicy.DefaultBudget, DataSettings.Current.saveBudget);
+            Assert.IsFalse(DataArtifacts.HasPending(DataSettings.Current));
         }
         [Test] public void GeneratedByteDriftIsARealChangeAndSecondApplyDoesNotRewrite() {
             using var guard = new FileGuard(DataSettings.AssetPath, DataArtifacts.SourcePath, DataArtifacts.LinkPath);

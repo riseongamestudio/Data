@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,29 +11,12 @@ namespace RiseOn.Data {
         internal static DataStore Store => null;
         private static Func<(string directory, SaveSetCodec codec, SaveSetCatalog catalog)> open;
         private static Func<string> previousStore;
-        private static bool withCloud, generatedCloudRequired, acceptingGeneratedComposition = true, busy, revoked, stopRequested;
+        private static bool busy, revoked, stopRequested;
         private static SaveSetBoot gate;
         private static object registration;
         private static bool OwnsRoster => !revoked && DataCatalog.Owns(registration);
-        // A principal check may pump the owner context, even across a complete reboot.
-        // Reject recursive access to this host without blocking an independent replacement.
-        private static SaveSetBoot checking;
-        private static bool CurrentSession(SaveSetBoot host) => CheckPrincipal(host, current);
-        // Auth notifications may also start a provider probe outside a Core call.
-        // Share the same per-host recursion fence for both entry points.
-        internal static bool CheckPrincipal(object identity, Func<bool> validate) {
-            var host = gate;
-            if (host == null || host != identity || !host.OnOwner || !OwnsRoster || host == checking || actor?.Closed == true) return false;
-            if (validate == null) return true;
-            var prior = checking;
-            checking = host;
-            try { return validate() && gate == host && OwnsRoster && actor?.Closed != true; }
-            catch (Exception error) when (!(error is OutOfMemoryException)) { return false; }
-            finally { checking = prior; }
-        }
+        private static bool CurrentSession(SaveSetBoot host) => host != null && gate == host && host.OnOwner && OwnsRoster;
         private static SaveSetCodec codec;
-        private static SetCloudSync.Actor actor;
-        private static Func<bool> current;
         private static Task<DataResult> drain;
         private static bool ending, destroying;
         private static SaveSetBoot priorFence;
@@ -86,16 +69,15 @@ namespace RiseOn.Data {
             if (busy && startup != null && drain == null && !host.Interrupted) {
                 var completed = idle.Task;
                 host.InterruptStartup();
-                drain = CloseInterrupted(host, completed, actor, codec);
+                drain = CloseInterrupted(host, completed, codec);
             }
             if ((!busy || host.Interrupted) && drain != null) host.Owner.ReleaseAtDestruction();
             } finally { destroying = false; }
         }
-        private static async Task<DataResult> CloseInterrupted(SaveSetBoot host, Task completed,
-            SetCloudSync.Actor owner, SaveSetCodec local) {
+        private static async Task<DataResult> CloseInterrupted(SaveSetBoot host, Task completed, SaveSetCodec local) {
             // Never touch keys until the original IO and the startup state machine unwind.
             await host.Owner.Wait(completed);
-            return await host.Owner.Wait(DrainAsync(host, owner, local));
+            return await host.Owner.Wait(DrainAsync(host, local));
         }
         private static bool FinishDestroyed() {
             var host = gate;
@@ -108,19 +90,14 @@ namespace RiseOn.Data {
 
         // Trusted composition supplies fresh device material and the complete generated
         // catalog. A missing profile must never select the old per-key implementation.
-        internal static void RegisterSaveSet(Func<(string, SaveSetCodec, SaveSetCatalog)> factory, bool requireCloud, Func<string> previousStoreDirectory = null) {
+        internal static void RegisterSaveSet(Func<(string, SaveSetCodec, SaveSetCatalog)> factory, Func<string> previousStoreDirectory = null) {
             if (open != null || (busy && !PriorLifecycle) || (gate != null && !revoked)) throw new InvalidOperationException("Data is already registered.");
             open = factory ?? throw new ArgumentNullException(nameof(factory));
             previousStore = previousStoreDirectory;
-            withCloud = requireCloud;
-        }
-        internal static void RequireCloudRecovery() {
-            if (!acceptingGeneratedComposition || ending || destroying) throw new InvalidOperationException("Cloud recovery must be declared before Data boot.");
-            generatedCloudRequired = true;
         }
         // Resolve generated registrations at boot, after all assembly callbacks. Never open
         // a platform profile for an incomplete catalog or synthesize a portable fallback.
-        internal static void RegisterGeneratedSaveSet(Func<(string directory, SaveSetCodec codec)> profile, bool requireCloud, DataBindingMode binding = DataBindingMode.On) {
+        internal static void RegisterGeneratedSaveSet(Func<(string directory, SaveSetCodec codec)> profile, DataBindingMode binding = DataBindingMode.On) {
             if (profile == null) throw new ArgumentNullException(nameof(profile));
             DataStorageLocation location = null;
             RegisterSaveSet(() => {
@@ -129,12 +106,12 @@ namespace RiseOn.Data {
                 var local = profile();
                 if (!string.Equals(local.directory, location.Directory, StringComparison.Ordinal)) { local.codec.Dispose(); throw new InvalidOperationException("Generated Data profile directory disagrees with platform storage resolver."); }
                 return (location.Directory, local.codec, catalog);
-            }, requireCloud, () => location.PreviousStoreDirectory);
+            }, () => location.PreviousStoreDirectory);
         }
         // New generated registrations receive the resolved platform context so
         // the envelope layer can bind local codecs. Cloud account scope is
         // independent of local device binding and is selected by its codec.
-        internal static void RegisterGeneratedSaveSet(Func<DataStorageLocation, (string directory, SaveSetCodec codec)> profile, bool requireCloud, DataBindingMode binding) {
+        internal static void RegisterGeneratedSaveSet(Func<DataStorageLocation, (string directory, SaveSetCodec codec)> profile, DataBindingMode binding) {
             if (profile == null) throw new ArgumentNullException(nameof(profile));
             DataStorageLocation location = null;
             RegisterSaveSet(() => {
@@ -142,21 +119,20 @@ namespace RiseOn.Data {
                 var local = profile(location);
                 if (!string.Equals(local.directory, location.Directory, StringComparison.Ordinal)) { local.codec.Dispose(); throw new InvalidOperationException("Generated Data profile directory disagrees with platform storage resolver."); }
                 return (location.Directory, local.codec, DataCatalog.Provision());
-            }, requireCloud, () => location.PreviousStoreDirectory);
+            }, () => location.PreviousStoreDirectory);
         }
-        internal static void RegisterConfiguredSaveSet(Func<DataStorageLocation, (string directory, SaveSetCodec codec)> profile, bool requireCloud, DataBindingMode binding = DataBindingMode.On) {
-            RegisterGeneratedSaveSet(profile, requireCloud, binding);
+        internal static void RegisterConfiguredSaveSet(Func<DataStorageLocation, (string directory, SaveSetCodec codec)> profile, DataBindingMode binding = DataBindingMode.On) {
+            RegisterGeneratedSaveSet(profile, binding);
         }
-        internal static void RegisterConfiguredFromSettings(bool requireCloud = false) {
+        internal static void RegisterConfiguredFromSettings() {
             var settings = DataSettings.Current ?? throw new InvalidOperationException("RiseOn Data settings asset is missing.");
             var mode = settings.bindToDevice ? DataBindingMode.On : DataBindingMode.Off;
-            RegisterConfiguredSaveSet(location => DataProfileFactory.CreateFromSettings(location, settings, mode), requireCloud, mode);
+            RegisterConfiguredSaveSet(location => DataProfileFactory.CreateFromSettings(location, settings, mode), mode);
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
         private static void RegisterConfiguredAtBoot() {
             if (DataSettings.Current != null) RegisterConfiguredFromSettings();
         }
-        internal static object BootIdentity => gate;
         // False while the pack is only installed: no settings asset and no registered profile.
         internal static bool Configured => open != null;
         // Retirement must start on the context that owns the writer. A completed
@@ -164,13 +140,10 @@ namespace RiseOn.Data {
         private static bool CanRetire => gate == null || (gate.Owner.Released
             ? gate.Owner.Settled && drain?.Status == TaskStatus.RanToCompletion
             : gate.OnOwner || drain?.Status == TaskStatus.RanToCompletion);
-        internal static bool WaitingForCloud => !busy && OwnsRoster && (withCloud || generatedCloudRequired) && gate != null && gate.OnOwner &&
-            !gate.Ready && gate.Path == SetBootPath.WaitingForAuth;
-        internal static bool HasValidatedLocalForCloud => WaitingForCloud && gate.ValidatedLocal;
         internal static SaveSetStore Active {
             get {
                 var host = gate;
-                if (host == null || !host.OnOwner || busy || revoked || host == checking) return null;
+                if (host == null || !host.OnOwner || busy || revoked) return null;
                 if (CurrentSession(host)) return host.Store;
                 if (gate == host && !busy) Revoke();
                 return null;
@@ -186,26 +159,23 @@ namespace RiseOn.Data {
             if (revoked) return;
             revoked = true;
             if (gate == null) return;
-            if (busy) {
-                if (current != null && !gate.Ready) gate.InvalidateSession();
-            } else drain = DrainAsync(gate, actor, codec);
+            if (!busy) drain = DrainAsync(gate, codec);
         }
         // A revoked host may never be opened again. Retain its fence result for a
         // later close, but destroy only its own keys as soon as its writer drains.
-        private static Task<DataResult> DrainAsync(SaveSetBoot host, SetCloudSync.Actor owner, SaveSetCodec local) =>
-            FinishDrainAsync(host.Owner, host.CloseAsync(), owner, local);
-        private static async Task<DataResult> FinishDrainAsync(SaveSetOwner loop, Task<DataResult> fence, SetCloudSync.Actor owner, SaveSetCodec local) {
+        private static Task<DataResult> DrainAsync(SaveSetBoot host, SaveSetCodec local) =>
+            FinishDrainAsync(host.Owner, host.CloseAsync(), local);
+        private static async Task<DataResult> FinishDrainAsync(SaveSetOwner loop, Task<DataResult> fence, SaveSetCodec local) {
             var result = await loop.Wait(fence);
-            owner?.Dispose();
             local.Dispose();
             return result;
         }
         private static async Task<DataResult> RetireAsync() {
             if (gate == null) return new DataResult(DataCode.Success, DataPhase.Flush);
             revoked = true;
-            var result = await gate.Owner.Wait(drain ?? DrainAsync(gate, actor, codec));
-            actor = null; codec = null;
-            gate = null; current = null; drain = null; priorFence = null;
+            var result = await gate.Owner.Wait(drain ?? DrainAsync(gate, codec));
+            codec = null;
+            gate = null; drain = null; priorFence = null;
             return result;
         }
         internal static async Task<DataResult> CloseSetAsync() {
@@ -228,7 +198,6 @@ namespace RiseOn.Data {
             if (!CanRetire) return Fail(DataCode.ExternalChange, "Retire Data on its owning context before changing context.");
             if (busy) return Fail(DataCode.ExternalChange, "Data boot is busy.");
             if (open == null) return Fail(DataCode.NotInitialized, "No save-set profile was registered.");
-            acceptingGeneratedComposition = false;
             Begin();
             try {
                 var result = await SaveSetOwner.Track(SessionOwner, RetireAsync());
@@ -242,7 +211,7 @@ namespace RiseOn.Data {
                 try {
                     if (!OwnsRoster) throw new InvalidOperationException("Retired while opening profile.");
                     profile.catalog.RequireExact(DataCatalog.Keys);
-                    var host = new SaveSetBoot(new SaveSetFile(profile.directory, codec, new StoreFiles(), previousStore?.Invoke()), profile.catalog, withCloud || generatedCloudRequired);
+                    var host = new SaveSetBoot(new SaveSetFile(profile.directory, codec, new StoreFiles(), previousStore?.Invoke()), profile.catalog);
                     profile.catalog.Guard(() => CurrentSession(host));
                     gate = host;
                 } catch { codec.Dispose(); codec = null; throw; }
@@ -261,42 +230,6 @@ namespace RiseOn.Data {
                 return new DataResult(DataCode.NotInitialized, DataPhase.Catalog, error:e, detail:"Could not initialize save-set profile.");
             } finally { End(); }
         }
-        internal static async Task<DataResult> CompleteSetAsync(SetCloudSync.Actor signed, ISetRecoverySource source,
-            Func<bool> valid, CancellationToken token, bool localContinuation = false,
-            Func<string[], CancellationToken, Task<int>> choose = null) {
-            var pending = gate;
-            // Do not dispose a binding already transferred by another caller, including
-            // one that reentered while the first principal check was executing.
-            bool accepted = false;
-            try {
-                accepted = WaitingForCloud && valid != null && (!localContinuation || (signed == null && source == null && HasValidatedLocalForCloud)) && signed?.Claimed != true &&
-                    valid() && WaitingForCloud && pending == gate && signed?.Claimed != true && signed?.Closed != true;
-            } finally {
-                if (!accepted && signed != null && !signed.Claimed) signed.Dispose();
-            }
-            if (!accepted) return Fail(DataCode.NotInitialized, "Missing Core prerequisite or stale session.");
-            Begin();
-            try {
-                actor = signed;
-                gate.Session(signed, source);
-                current = valid;
-                bool Authorized() => CurrentSession(pending);
-                var result = await gate.Owner.Wait(startup = gate.CompleteAsync(token, Authorized, localContinuation, choose));
-                startup = null;
-                if (gate.Interrupted) return result.IsSuccess ? Fail(DataCode.ExternalChange, "Startup interrupted.") : result;
-                if (!result.IsSuccess || !Authorized() || token.IsCancellationRequested || !gate.Ready) {
-                    var closed = await SaveSetOwner.Track(SessionOwner, RetireAsync());
-                    if (!closed.IsSuccess) return closed;
-                    return token.IsCancellationRequested ? Fail(DataCode.Canceled, "Canceled during recovery.") :
-                        !result.IsSuccess ? result : Fail(DataCode.ExternalChange, "Recovery session changed.");
-                }
-                return result;
-            } catch {
-                if (!pending.Interrupted) await SaveSetOwner.Track(SessionOwner, RetireAsync());
-                throw;
-            } finally { End(); }
-        }
-
         public static LocalRead<T> Load<T>(DataKey<T> key) where T : class {
             var store = Active;
             if (store == null) return new LocalRead<T>(NotReady(key), default, default, default);
@@ -363,8 +296,6 @@ namespace RiseOn.Data {
             if (FinishDestroyed()) Revoke();
             priorFence = gate?.Owner.Released == true ? gate : null;
             ending = false;
-            acceptingGeneratedComposition = true;
-            generatedCloudRequired = false;
             open = null;
             previousStore = null;
             DataCatalog.Clear();

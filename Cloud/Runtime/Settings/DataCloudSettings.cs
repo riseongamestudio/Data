@@ -1,26 +1,14 @@
-﻿﻿using System;
-using System.Collections.Generic;
-using RiseOn.Bootstrap;
 using UnityEngine;
+
 namespace RiseOn.Data.Cloud {
-    [Serializable]
-    internal sealed class CloudSlotSettings {
-        [SerializeField] internal string key;
-        // Budgets are explicit project decisions, measured over the entire remote envelope.
-        [SerializeField] internal int budget;
-    }
     internal sealed class DataCloudSettings : ScriptableObject {
         internal const string ResourceName = "RiseOnDataCloudSettings";
         internal const string AssetPath = "Assets/RiseOn/Data.Cloud/Resources/RiseOnDataCloudSettings.asset";
-        [SerializeField] internal List<CloudSlotSettings> keys = new();
-        [SerializeField] internal GameObject conflictViewPrefab;
-        [SerializeField] internal int viewSortingOrder = 32760;
-        [SerializeField] internal int simulationSortingOrder = 31000;
-        [SerializeField] internal float debounceSeconds;
-        [SerializeField] internal float maximumWaitSeconds;
-        [SerializeField, HideInInspector] internal string fingerprint;
-        [SerializeField, HideInInspector] internal string appliedAuthoring;
+        [SerializeField, Tooltip("Your own conflict dialog. Leave empty to use the platform's native dialog.")] internal DataCloudConflictView conflictView;
+        [SerializeField] internal DataCloudText text = new();
+        [SerializeField, Min(1), Tooltip("Progress uploads this many seconds after the last save.")] internal float uploadDelay = 10;
+        [SerializeField, Min(1), Tooltip("A game that saves all the time still uploads at least this often, in seconds.")] internal float maximumUploadDelay = 60;
+        // The pack works without this asset. It exists only when a project changes a default.
         internal static DataCloudSettings Current => Resources.Load<DataCloudSettings>(ResourceName);
-
     }
 }

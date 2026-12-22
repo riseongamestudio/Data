@@ -2,6 +2,7 @@
   "name": "RiseOn.Data",
   "rootNamespace": "RiseOn.Data",
   "references": [
+    "UniTask",
     "RiseOn.Bootstrap",
     "RiseOn.Core",
     "RiseOn.Serialization"

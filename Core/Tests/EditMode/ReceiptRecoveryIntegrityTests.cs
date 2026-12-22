@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -202,7 +202,7 @@ namespace RiseOn.Data.Tests {
             var store = new SaveSetStore(new SaveSetFile(root, codec, files), Catalog(addKey)); stores.Add(store); return store;
         }
         private SaveSetBoot Boot() {
-            var boot = new SaveSetBoot(new SaveSetFile(root, codec, files), Catalog(), true); boots.Add(boot); return boot;
+            var boot = new SaveSetBoot(new SaveSetFile(root, codec, files), Catalog()); boots.Add(boot); return boot;
         }
         private SetCloudSync.Actor Actor(string account = "synthetic/account-A") {
             var actor = new SetCloudSync.Actor(Encoding.UTF8.GetBytes(account), DataTestFixture.SyntheticMaterial(),
@@ -299,65 +299,69 @@ namespace RiseOn.Data.Tests {
             Assert.That(defaults, Is.Zero);
         }
 
-        [Test] public void BadBackupReceiptStopsBootBeforeCloudCanAdmitOrDefault() {
+        [Test] public void BadBackupReceiptStopsBootBeforeDefaults() {
             Write(Set(-1)); Write(Set(7, BadBook("truncated")), ".bak");
             var before = Snapshot(); var boot = Boot();
             Assert.That(context.Complete(boot.InitializeAsync()).Code, Is.EqualTo(DataCode.UnsupportedSchema));
             Assert.That(boot.Path, Is.EqualTo(SetBootPath.Failed)); Assert.That(boot.Ready, Is.False);
-            boot.Session(Actor(), null);
-            Assert.Throws<InvalidOperationException>(() => context.Complete(boot.CompleteAsync()));
             Unchanged(before);
         }
 
-        [TestCase("matching"), TestCase("foreign"), TestCase("guest"), TestCase("continuation")]
-        public void RecoveredPendingCloudReceiptKeepsItsAccountBoundary(string session) {
+        [Test] public void RecoveredPendingCloudReceiptOpensAndKeepsItsAccountBoundary() {
             var owner = Actor();
             var book = SetCloudBook.Bind(owner.Owner).Prepare(new SetHead(Version, SetHead.Hash(new byte[] { 9 })));
             Write(Set(-1)); Write(Set(7, book.Encode()), ".bak");
-            var boot = Boot(); Assert.That(context.Complete(boot.InitializeAsync()).IsSuccess, Is.True);
-            Assert.That(boot.ValidatedLocal, Is.True); Assert.That(boot.Ready, Is.False);
-            var before = Snapshot(); writes = 0;
-            boot.Session(session == "matching" ? owner : session == "foreign" ? Actor("synthetic/account-B") : null, null);
-            var result = context.Complete(boot.CompleteAsync(localContinuation: session == "continuation"));
-            bool admitted = session == "matching" || session == "continuation";
-            Assert.That(result.Code, Is.EqualTo(admitted ? DataCode.Recovered : DataCode.ExternalChange));
-            Assert.That(boot.Ready, Is.EqualTo(admitted));
-            if (admitted) CollectionAssert.AreEqual(book.Encode(), boot.Store.Current.Book);
-            else Assert.That(boot.Path, Is.EqualTo(SetBootPath.Foreign));
-            Unchanged(before);
+            var boot = Boot(); Assert.That(context.Complete(boot.InitializeAsync()).Code, Is.EqualTo(DataCode.Recovered));
+            Assert.That(boot.Path, Is.EqualTo(SetBootPath.Backup));
+            CollectionAssert.AreEqual(book.Encode(), boot.Store.Current.Book);
+            boot.Store.Cloud.ReplaceActor(Actor("synthetic/account-B"));
+            var remote = context.Complete(boot.Store.Cloud.FinishReadAsync(boot.Store.Cloud.BeginRead(), SetReadKind.ConfirmedAbsent, "synthetic-read"));
+            Assert.That(context.Complete(boot.Store.Cloud.PlanAsync(boot.Store.Current, remote)).Step, Is.EqualTo(SetSyncStep.Foreign));
         }
 
-        [Test] public void CloudWireCannotCarryAnInvalidLocalReceiptIntoRecovery() {
-            var actor = Actor(); var store = Store();
-            Assert.That(context.Complete(store.OpenAsync()).Code, Is.EqualTo(DataCode.RecoveryRequired));
-            store.Cloud.ReplaceActor(actor);
+        [Test] public void CloudWireCannotCarryAnInvalidLocalReceiptIntoTheStore() {
+            var store = Recovered(); var actor = Actor(); store.Cloud.ReplaceActor(actor);
+            Commit(store, store.Cloud.Bind(actor, store.Current));
             var wire = actor.Codec.Seal(Set(23, BadBook("truncated")));
             var remote = context.Complete(store.Cloud.FinishReadAsync(store.Cloud.BeginRead(), SetReadKind.Single, "synthetic-read", wire));
             Assert.That(remote.Value.Book, Is.Empty, "Cloud envelopes must exclude local receipts.");
-            Assert.That(context.Complete(store.RecoverForBootAsync(remote, () => true, default)).Code, Is.EqualTo(DataCode.Imported));
-            Assert.That(store.Load(key).Value.Coins, Is.EqualTo(23)); Assert.That(defaults, Is.Zero);
+            var plan = context.Complete(store.Cloud.PlanAsync(store.Current, remote));
+            Assert.That(plan.Step, Is.EqualTo(SetSyncStep.Download)); Commit(store, plan);
+            Assert.That(store.Load(key).Value.Coins, Is.EqualTo(23));
             var receipt = SetCloudBook.Read(store.Current.Book);
             Assert.That(receipt.Owner, Is.EqualTo(actor.Owner)); Assert.That(receipt.Base, Is.EqualTo(remote.Head));
             Assert.That(receipt.Pending.Empty, Is.True); Assert.That(receipt.Acknowledged, Is.EqualTo(Version));
         }
 
-        [Test] public void RetiredCloudObservationCannotPromoteRecovery() {
-            var store = Store(); Assert.That(context.Complete(store.OpenAsync()).Code, Is.EqualTo(DataCode.RecoveryRequired));
-            var actor = Actor(); store.Cloud.ReplaceActor(actor);
+        [Test] public void RetiredCloudObservationCannotReplaceTheSave() {
+            var store = Recovered(); var actor = Actor(); store.Cloud.ReplaceActor(actor);
+            Commit(store, store.Cloud.Bind(actor, store.Current));
             var remote = context.Complete(store.Cloud.FinishReadAsync(store.Cloud.BeginRead(), SetReadKind.Single, "synthetic-read", actor.Codec.Seal(Set(23))));
             store.Cloud.ReplaceActor(Actor("synthetic/account-B"));
-            var before = Snapshot();
-            Assert.That(context.Complete(store.RecoverForBootAsync(remote, () => true, default)).Code, Is.EqualTo(DataCode.ExternalChange));
-            Assert.That(store.Ready, Is.False); Unchanged(before);
+            var before = Snapshot(); writes = 0;
+            Assert.That(context.Complete(store.Cloud.PlanAsync(store.Current, remote)).Step, Is.EqualTo(SetSyncStep.Stale));
+            Assert.That(writes, Is.Zero);
+            CollectionAssert.AreEqual(before["save-set.data"], File.ReadAllBytes(path));
         }
 
-        [Test] public void ChangedRecoveryFilesCannotBeReplacedByCloud() {
-            var store = Store(); Assert.That(context.Complete(store.OpenAsync()).Code, Is.EqualTo(DataCode.RecoveryRequired));
-            var actor = Actor(); store.Cloud.ReplaceActor(actor);
+        [Test] public void ChangedFilesCannotBeReplacedByCloud() {
+            var store = Recovered(); var actor = Actor(); store.Cloud.ReplaceActor(actor);
+            Commit(store, store.Cloud.Bind(actor, store.Current));
             var remote = context.Complete(store.Cloud.FinishReadAsync(store.Cloud.BeginRead(), SetReadKind.Single, "synthetic-read", actor.Codec.Seal(Set(23))));
-            File.WriteAllBytes(path, new byte[] { 5 }); var before = Snapshot();
-            Assert.That(context.Complete(store.RecoverForBootAsync(remote, () => true, default)).IsSuccess, Is.False);
-            Assert.That(store.Ready, Is.False); Unchanged(before);
+            var plan = context.Complete(store.Cloud.PlanAsync(store.Current, remote));
+            Assert.That(plan.Step, Is.EqualTo(SetSyncStep.Download));
+            File.WriteAllBytes(path, new byte[] { 5 });
+            Assert.That(context.Complete(store.ApplyCloudAsync(plan)).IsSuccess, Is.False);
+            CollectionAssert.AreEqual(new byte[] { 5 }, File.ReadAllBytes(path));
         }
+
+        // A store that started from defaults because it had no save yet.
+        private SaveSetStore Recovered() {
+            var store = Store(); Assert.That(context.Complete(store.OpenAsync()).Code, Is.EqualTo(DataCode.RecoveryRequired));
+            Assert.That(context.Complete(store.RecoverDefaultsAsync()).IsSuccess, Is.True);
+            return store;
+        }
+        private void Commit(SaveSetStore store, SetCloudSync.Decision decision) =>
+            Assert.That(context.Complete(store.ApplyCloudAsync(decision)).IsSuccess, Is.True);
     }
 }

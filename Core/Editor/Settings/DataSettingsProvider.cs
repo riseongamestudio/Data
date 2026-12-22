@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -32,7 +32,7 @@ namespace RiseOn.Data.Editor {
         internal static void CreateAsset() { IssueService.RequireMutation();
             if (DataSettings.Current != null) return;
             Directory.CreateDirectory(Path.GetDirectoryName(DataSettings.AssetPath));
-            var settings = ScriptableObject.CreateInstance<DataSettings>(); settings.appliedAuthoring = DataArtifacts.Authoring(settings); AssetDatabase.CreateAsset(settings, DataSettings.AssetPath); AssetDatabase.SaveAssets();
+            var settings = ScriptableObject.CreateInstance<DataSettings>(); DataSecurityPolicy.Fill(settings); settings.appliedAuthoring = DataArtifacts.Authoring(settings); AssetDatabase.CreateAsset(settings, DataSettings.AssetPath); AssetDatabase.SaveAssets();
         }
         public override void OnDeactivate() {
             AssemblyReloadEvents.beforeAssemblyReload -= Reloading;
@@ -51,7 +51,8 @@ namespace RiseOn.Data.Editor {
             using var page = SettingsPage.Begin();
             DebugModule.DrawIssues();
             if (message != null) EditorGUILayout.HelpBox(message, MessageType.Info);
-            foreach (var issue in DataArtifacts.Issues()) issue.Draw();
+            if (settings == null) { if (GUILayout.Button("Create settings")) Run(() => ApplyAiAction("data.settings.create")); }
+            else foreach (var issue in DataArtifacts.Issues()) issue.Draw();
             if (settings != null) {
                 using (var section = Section.Foldout("Data.Boot", "Bootstrap", "Gameplay requires DataSdk.Boot. No Auth or network dependency.")) { if (section.Open && GUILayout.Button("Open Bootstrap")) { SettingsService.OpenProjectSettings("Project/RiseOn/Bootstrap"); GUIUtility.ExitGUI(); } }
             }
@@ -117,27 +118,13 @@ namespace RiseOn.Data.Editor {
                     });
                 }
             }
-            using (var section = Section.Foldout("Data.Security", "Security", "The whole-save-set profile. Binding is ON by default; root material is provisioned externally and is never generated or printed here.")) {
+            using (var section = Section.Foldout("Data.Security", "Security", "How local saves are protected. Binding to the device is on by default.")) {
                 if (section.Open) {
                     EditorGUI.BeginChangeCheck();
-                    var bindToDevice = EditorGUILayout.Toggle(new GUIContent("Bind to device", "ON uses the platform identity in the local MAC; OFF keeps encryption/MAC but uses the portable local domain."), settings.bindToDevice);
-                    var saveBudget = EditorGUILayout.DelayedIntField(new GUIContent("Save budget (bytes)", "Whole-set envelope ceiling, minimum 123 bytes, including metadata and authentication overhead."), settings.saveBudget);
-                    EditorGUILayout.LabelField("Game ID", string.IsNullOrEmpty(settings.gameId) ? "Not configured" : settings.gameId, EditorStyles.miniLabel);
-                    EditorGUILayout.LabelField("Key ID", string.IsNullOrEmpty(settings.keyId) ? "Not configured" : settings.keyId, EditorStyles.miniLabel);
-                    using (new EditorGUI.DisabledScope(true)) EditorGUILayout.PasswordField("Root material", string.IsNullOrEmpty(settings.rootMaterialHex) ? "Not provisioned" : "Configured (hidden)");
+                    var bindToDevice = EditorGUILayout.Toggle(new GUIContent("Bind to device", "On: a save file copied to another device cannot be opened there."), settings.bindToDevice);
+                    var saveBudget = EditorGUILayout.DelayedIntField(new GUIContent("Save size limit (bytes)", "Largest size of the whole encrypted save, at least 123."), settings.saveBudget);
                     if (EditorGUI.EndChangeCheck()) Run(() => ApplyAiAction(DataSecurityAction.Configure, JsonUtility.ToJson(new DataSecurityInput { bindToDevice = bindToDevice, saveBudget = saveBudget })));
-                    if (GUILayout.Button("Initialize security IDs")) Run(() => {
-                        ApplyAiAction("data.security.initialize");
-                        message = "Security IDs initialized. Root material still requires approved external provisioning; it was not generated or logged.";
-                    });
-                    using (new EditorGUI.DisabledScope(!DataSecurityProvisioning.Available || !string.IsNullOrEmpty(settings.rootMaterialHex) || !DataSecurityPolicy.ValidIds(settings.gameId, settings.keyId) || settings.saveBudget < DataSecurityPolicy.MinimumBudget)) {
-                        if (GUILayout.Button("Provision from approved Editor source")) Run(() => {
-                            ApplyAiAction(DataSecurityAction.Provision);
-                            message = "Root material provisioned (hidden). Review the profile, then apply the catalog.";
-                        });
-                    }
-                    if (!DataSecurityProvisioning.Available && string.IsNullOrEmpty(settings.rootMaterialHex)) EditorGUILayout.HelpBox("Register an approved Editor provisioning source through DataSecurityProvisioning.Register, then Preview/Apply data.security.provision. No root values are accepted in AI input.", MessageType.Info);
-                    if (!string.IsNullOrEmpty(settings.rootMaterialHex)) EditorGUILayout.HelpBox("Root material is hidden. Replacing it can make existing data unreadable; use the approved provisioning/recovery process.", MessageType.Warning);
+                    EditorGUILayout.HelpBox("This asset holds the key that opens this game's saves. Keep it in version control and never recreate it.", MessageType.Info);
                 }
             }
             using (var section = Section.Foldout("Data.Simulation", "Simulation", "Explicit Library/RiseOn/DataSimulation store; never falls back from player data.")) {

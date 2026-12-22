@@ -7,6 +7,8 @@
     "RiseOn.Data",
     "RiseOn.Auth",
     "RiseOn.Bootstrap",
+    "RiseOn.Core",
+    "UniTask",
     "RiseOn.Core.Editor",
     "RiseOn.Core.TestSupport"
   ],

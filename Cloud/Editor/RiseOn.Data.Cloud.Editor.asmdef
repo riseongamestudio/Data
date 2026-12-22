@@ -8,6 +8,7 @@
     "RiseOn.Bootstrap",
     "RiseOn.Core",
     "RiseOn.Core.Editor",
+    "UniTask",
     "Google.Play.Games",
     "Google.Play.Games.Editor"
   ],

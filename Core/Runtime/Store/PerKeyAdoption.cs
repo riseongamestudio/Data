@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -121,7 +121,8 @@ namespace RiseOn.Data {
                 foreach (var entry in selected.metadata)
                     book = LocalReceiptBook.Read(book).Update(key.Id, entry.Key, entry.Value.Bytes, entry.Value.Version);
             }
-            return new SaveSet(Guid.NewGuid(), 1, parts, book);
+            // Revision 1 means untouched defaults. This is the player's progress.
+            return new SaveSet(Guid.NewGuid(), 2, parts, book);
         }
         // IO worker: all callbacks already completed. New output is authenticated by the exact current profile.
         internal void Publish(SaveSet set, CancellationToken token) {
