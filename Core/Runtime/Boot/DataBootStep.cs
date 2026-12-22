@@ -11,6 +11,12 @@ namespace RiseOn.Data {
         public override void Declare(BootDeclaration declaration) { declaration.Stages<Stage>(); }
         public override async Task<BootResult> ExecuteAsync(BootContext context, CancellationToken token) {
             context?.Begin(Stage.LoadLocal);
+            if (!DataSdk.Configured) {
+                const string problem = "Data is not configured. Create settings and Apply in Project Settings > RiseOn > Data.";
+                // In the Editor PlayCheck reports this once. The build guard keeps it out of players, so there it is a real fault.
+                if (!Application.isEditor) UnityEngine.Debug.LogError(problem);
+                return BootResult.NotApplicable(problem, postcondition: true);
+            }
             var result = await DataSdk.OpenAsync(token);
             if (result.Code is DataCode.Canceled) return BootResult.Canceled("Local Data boot canceled.");
             if (!result.IsSuccess) return BootResult.Failed(new BootFailure("RiseOn.Data", result.Code.ToString(), result.Phase.ToString(), "Local data could not be opened", result.ToString(), Array.Empty<BootAction>(), result.Slot.ToString("N"), result.Error));

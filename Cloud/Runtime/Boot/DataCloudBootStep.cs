@@ -24,6 +24,7 @@ namespace RiseOn.Data.Cloud {
         }
         public override async Task<BootResult> ExecuteAsync(BootContext context, CancellationToken token) {
             if (token.IsCancellationRequested) return BootResult.Canceled("Cloud recovery canceled before opening.");
+            if (!DataSdk.Configured) return BootResult.NotApplicable("Data is not configured, so there is nothing to synchronize.", postcondition: true);
             try {
                 context?.Begin(Stage.Sync);
                 context?.Indeterminate();

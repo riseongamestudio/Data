@@ -157,6 +157,8 @@ namespace RiseOn.Data {
             if (DataSettings.Current != null) RegisterConfiguredFromSettings();
         }
         internal static object BootIdentity => gate;
+        // False while the pack is only installed: no settings asset and no registered profile.
+        internal static bool Configured => open != null;
         // Retirement must start on the context that owns the writer. A completed
         // drain is just a receipt and can safely be consumed on the next context.
         private static bool CanRetire => gate == null || (gate.Owner.Released

@@ -189,6 +189,10 @@ namespace RiseOn.Data.Editor {
         private static bool Matches(string path, byte[] bytes) { return File.Exists(path) && File.ReadAllBytes(path).SequenceEqual(bytes); }
         private static string Fingerprint((byte[] source, byte[] link) output) { return Envelope.HashText(output.source.Concat(output.link).ToArray()); }
     }
+    [UnityEditor.InitializeOnLoad]
+    internal static class DataPlayCheck {
+        static DataPlayCheck() { PlayCheck.Register("Data", "Project/RiseOn/Data", () => DataArtifacts.Issues().Where(x => x.blocking).Select(x => x.message)); }
+    }
     internal sealed class DataBuildGuard : IPreprocessBuildWithReport {
         public int callbackOrder => 0;
         public void OnPreprocessBuild(BuildReport report) { Validate(DataSettings.Current); }
