@@ -1,4 +1,4 @@
-﻿﻿#if UNITY_IOS && !UNITY_EDITOR
+﻿#if UNITY_IOS && !UNITY_EDITOR
 using System;
 using System.IO;
 using System.Runtime.InteropServices;

@@ -1,4 +1,4 @@
-﻿﻿using System;
+﻿using System;
 using System.Reflection;
 using RiseOn.Bootstrap;
 using UnityEditor;

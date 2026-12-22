@@ -1,4 +1,4 @@
-﻿﻿using System;
+﻿using System;
 
 namespace RiseOn.Data {
     // Generated/bootstrap code supplies the configured per-game root and stable

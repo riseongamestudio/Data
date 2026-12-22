@@ -1,4 +1,4 @@
-﻿﻿#pragma warning disable RODA001 // Editor source artifacts, not player saves.
+﻿#pragma warning disable RODA001 // Editor source artifacts, not player saves.
 using System;
 using RiseOn.Core.Editor;
 using System.IO;

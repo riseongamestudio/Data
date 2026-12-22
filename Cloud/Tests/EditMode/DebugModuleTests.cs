@@ -1,4 +1,4 @@
-﻿﻿using NUnit.Framework;
+﻿using NUnit.Framework;
 namespace RiseOn.Data.Cloud.Tests {
     public sealed class DebugModuleTests {
         [TestCase("5.0.0", true)]

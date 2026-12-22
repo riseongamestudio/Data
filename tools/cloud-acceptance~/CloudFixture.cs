@@ -1,4 +1,4 @@
-﻿﻿using RiseOn.Data;
+﻿using RiseOn.Data;
 using UnityEngine;
 using UnityEngine.UIElements;
 using System.Threading;

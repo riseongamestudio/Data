@@ -1,4 +1,4 @@
-﻿﻿using System;
+﻿using System;
 using RiseOn.Core;
 using System.Collections.Generic;
 using System.IO;
