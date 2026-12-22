@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The preview of `data.settings.create` lists the asset it creates.
 - **Breaking:** `DataSdk.ObserveChanges(keys, observer)` -> the `DataSdk.Changed` event. It does not replay the current data on subscribe and works before boot. `DataChange.Slot` -> `Key`; `DataChange.Code` is removed.
 - **Breaking:** `DataCode.NotInitialized` -> `NotReady`.
 - **Breaking:** `DataResult` / `DataResult<T>` -> `RiseOn.Core.Result<DataCode>` / `Result<T, DataCode>`. `Phase`, `Slot`, `Detail` and the exception `Error` -> `Error.Message` (starts with the step) and `Error.Exception`. `DataPhase` is internal. `LocalRead<T>` and `CommittedSnapshot` expose `Code` and `ResultError Error`; `LocalRead<T>.Value` throws when the read failed.

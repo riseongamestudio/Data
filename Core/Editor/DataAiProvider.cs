@@ -41,7 +41,7 @@ namespace RiseOn.Data.Editor {
 
     sealed class DataCreateAction : ICoreAction {
         public ActionDescriptor Descriptor { get; } = new() { id = "data.settings.create", description = "Create the Data settings asset with its game ID, key ID, key and save size limit", requiresRequestId = true, kind = ActionKind.Mutation, sideEffects = "Creates one Data settings asset", undo = true };
-        public ActionPlan Preview(string inputJson) => new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current() };
+        public ActionPlan Preview(string inputJson) => new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current(), changes = DataSettings.Current != null ? new() : new() { new FileChange(DataSettings.AssetPath, "", "", "create") } };
         public ActionResult Apply(ActionPlan plan, string expectedRevision) {
             if (plan.revision != expectedRevision) return new ActionResult { status = "stalePlan", errorCode = "stalePlan" };
             if (DataSettings.Current != null) return new ActionResult { status = "noOp", changed = false };
