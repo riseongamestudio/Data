@@ -22,6 +22,7 @@ namespace RiseOn.Data.Editor {
             ProviderRegistry.Register<DataRowInput>(new DataNamedAction("data.keys.add"), actions);
             ProviderRegistry.Register<DataRowInput>(new DataNamedAction("data.keys.update"), actions);
             ProviderRegistry.Register<DataRemoveInput>(new DataNamedAction("data.keys.remove"), actions);
+            ProviderRegistry.Register<DataMoveInput>(new DataNamedAction("data.keys.move"), actions);
             ProviderRegistry.Register<EmptyActionInput>(new DataNamedAction("data.renames.undo"), actions);
             ProviderRegistry.Register<EmptyActionInput>(new DataNamedAction("data.catalog.preview"), actions);
             ProviderRegistry.Register<EmptyActionInput>(new DataNamedAction("data.catalog.discard"), actions);
@@ -62,19 +63,21 @@ namespace RiseOn.Data.Editor {
     }
     [Serializable] sealed class DataKeyInput { [JsonProperty(Required = Required.Always)] public string key; [JsonProperty(Required = Required.Always)] public string symbol; [JsonProperty(Required = Required.Always)] public int schema; }
     [Serializable] sealed class DataRemoveInput { [JsonProperty(Required = Required.Always)] public string key; }
+    [Serializable] sealed class DataMoveInput { [JsonProperty(Required = Required.Always)] public string key; [JsonProperty(Required = Required.Always)] public int index; }
     [Serializable] internal sealed class DataRenameInput { public string from; public string to; public DataRenamePair[] items; }
     [Serializable] internal sealed class DataRenamePair { [JsonProperty(Required = Required.Always)] public string from; [JsonProperty(Required = Required.Always)] public string to; }
 
     sealed class DataNamedAction : ICoreAction {
         public ActionDescriptor Descriptor { get; }
         public DataNamedAction(string id) {
-            var mutation = id is "data.keys.add" or "data.keys.update" or "data.keys.remove" or "data.renames.undo" or "data.settings.ensure" or "data.keys.set" or "data.catalog.discard" or "data.renames.apply" or "data.catalog.apply";
+            var mutation = id is "data.keys.add" or "data.keys.update" or "data.keys.remove" or "data.keys.move" or "data.renames.undo" or "data.settings.ensure" or "data.keys.set" or "data.catalog.discard" or "data.renames.apply" or "data.catalog.apply";
             Descriptor = new ActionDescriptor { id = id, requiresRequestId = id is "data.keys.add" or "data.settings.ensure", description = id is "data.catalog.preview" or "data.renames.preview" ? "Preview typed Data changes" : "Apply a typed Data catalog operation", kind = mutation ? ActionKind.Mutation : ActionKind.Edit, sideEffects = "Changes the Data catalog or generated preservation files", undo = mutation, requiresRecompile = id is "data.renames.apply" or "data.catalog.apply" };
         }
         public ActionPlan Preview(string inputJson) {
             if (Descriptor.id == "data.keys.set") ActionInput.Parse<DataKeyInput>(inputJson);
             else if (Descriptor.id is "data.keys.add" or "data.keys.update") ActionInput.Parse<DataRowInput>(inputJson);
             else if (Descriptor.id == "data.keys.remove") ActionInput.Parse<DataRemoveInput>(inputJson);
+            else if (Descriptor.id == "data.keys.move") ActionInput.Parse<DataMoveInput>(inputJson);
             var plan = new ActionPlan { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current(), requiresRecompile = Descriptor.requiresRecompile };
             if (Descriptor.id is "data.renames.preview" or "data.renames.apply") ParseRename(inputJson);
             var settings = DataSettings.Current;
@@ -97,6 +100,7 @@ namespace RiseOn.Data.Editor {
             if (settings == null) return new ActionResult { status = "notFound", errorCode = "notFound", message = "Data settings asset is missing." };
             if (id == "data.keys.set") return SetKey(settings, plan.inputJson);
             if (id is "data.keys.add" or "data.keys.update" or "data.keys.remove") return EditRow(settings, id, plan.inputJson);
+            if (id == "data.keys.move") return MoveKey(settings, plan.inputJson);
             if (id == "data.renames.undo") {
                 var pairs = settings.keys.Where(key => !string.IsNullOrEmpty(key.previousSymbol) && key.previousSymbol != key.appliedSymbol).Select(key => (key.appliedSymbol, key.previousSymbol)).ToArray();
                 if (pairs.Length == 0) return new ActionResult { status = "noOp" };
@@ -144,6 +148,21 @@ namespace RiseOn.Data.Editor {
             }
             EditorUtility.SetDirty(settings); AssetDatabase.SaveAssetIfDirty(settings); return new ActionResult { status = "applied", changed = true, undo = true };
             static Type Resolve(string name) => string.IsNullOrEmpty(name) ? null : Type.GetType(name, true);
+        }
+
+        internal static ActionResult MoveKey(DataSettings settings, string json) {
+            var input = ActionInput.Parse<DataMoveInput>(json);
+            int from = settings.keys.FindIndex(value => value.guid == input.key);
+            if (from < 0) return new ActionResult { status = "notFound", errorCode = "notFound", message = input.key };
+            if (input.index < 0 || input.index >= settings.keys.Count) return new ActionResult { status = "invalidInput", errorCode = "invalidInput", message = "index must be from 0 to " + (settings.keys.Count - 1) + "." };
+            if (input.index == from) return new ActionResult { status = "noOp" };
+            Undo.RecordObject(settings, "Reorder Data keys");
+            var row = settings.keys[from];
+            settings.keys.RemoveAt(from);
+            settings.keys.Insert(input.index, row);
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssetIfDirty(settings);
+            return new ActionResult { status = "applied", changed = true, undo = true };
         }
 
         static ActionResult SetKey(DataSettings settings, string json) {

@@ -195,7 +195,7 @@ public sealed class SaveTest  {
 
 ## Command line
 
-Everything on the settings page is also a RiseOn action: `data.settings.create`, `data.keys.add`, `data.keys.update`, `data.keys.remove`, `data.security.configure`, `data.catalog.preview`, `data.catalog.apply`. See the [Core README](https://github.com/riseongamestudio/Core#readme) for running actions without opening the Editor window.
+Everything on the settings page is also a RiseOn action: `data.settings.create`, `data.keys.add`, `data.keys.update`, `data.keys.remove`, `data.keys.move`, `data.security.configure`, `data.catalog.preview`, `data.catalog.apply`. See the [Core README](https://github.com/riseongamestudio/Core#readme) for running actions without opening the Editor window.
 
 ## FAQ
 

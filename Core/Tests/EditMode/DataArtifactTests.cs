@@ -26,6 +26,17 @@ namespace RiseOn.Data.Tests {
             settings.keys[0].model = new SerType(typeof(UnsupportedModel)); Assert.Throws<InvalidOperationException>(() => DataArtifacts.Generate(settings));
             settings.keys[0].model = new SerType(typeof(Progress)); settings.keys.Add(new DataSlotSettings { guid = settings.keys[0].guid, symbol = "Other", model = new SerType(typeof(Progress)) }); Assert.Throws<InvalidOperationException>(() => DataArtifacts.Generate(settings));
         }
+        [Test] public void MoveKeyPutsTheKeyAtTheIndexAndRejectsUnknownKeysAndPlaces() {
+            settings.keys.Clear();
+            var ids = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid().ToString("N")).ToArray();
+            foreach (string id in ids) settings.keys.Add(new DataSlotSettings { guid = id, symbol = "Key" + id });
+            Assert.That(Move(ids[0], 2), Is.EqualTo("applied"));
+            Assert.That(settings.keys.Select(key => key.guid), Is.EqualTo(new[] { ids[1], ids[2], ids[0] }));
+            Assert.That(Move(ids[0], 2), Is.EqualTo("noOp"));
+            Assert.That(Move(ids[0], 3), Is.EqualTo("invalidInput"));
+            Assert.That(Move(Guid.NewGuid().ToString("N"), 0), Is.EqualTo("notFound"));
+            string Move(string key, int index) => DataNamedAction.MoveKey(settings, JsonUtility.ToJson(new DataMoveInput { key = key, index = index })).status;
+        }
         [Test] public void CatalogAllowsConcreteBaseGraph() {
             settings.keys[0].model = new SerType(typeof(ConcreteGraph)); DataArtifacts.Generate(settings);
         }

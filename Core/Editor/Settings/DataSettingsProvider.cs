@@ -98,7 +98,7 @@ namespace RiseOn.Data.Editor {
                                 EditorGUILayout.SelectableLabel(key.guid, EditorStyles.miniLabel, GUILayout.Height(18));
                             }
                         }
-                    }, "Add a key, then choose its concrete model type.", (from, to) => Run(() => Move(this, settings, from, to)), i => {
+                    }, "Add a key, then choose its concrete model type.", (from, to) => Run(() => { ApplyAiAction("data.keys.move", JsonUtility.ToJson(new DataMoveInput { key = keys[from].guid, index = to })); Changed(settings); }), i => {
                         var index = settings.keys.IndexOf(keys[i]);
                         if (index >= 0) Remove(this, settings, index);
                     }, removeTooltip: "Remove key after checking usages", marksFirstRow: true);
@@ -132,16 +132,6 @@ namespace RiseOn.Data.Editor {
             }
 
             static (string From, string To)[] Renames(DataSettings settings) { return settings.keys.Where(x => !string.IsNullOrEmpty(x.appliedSymbol) && x.appliedSymbol != x.symbol).Select(x => (x.appliedSymbol, x.symbol)).ToArray(); }
-            static void Move(DataSettingsProvider context, DataSettings settings, int from, int to) {
-                IssueService.RequireMutation();
-                Undo.RecordObject(settings, "Reorder Data keys");
-                var moved = settings.keys[from];
-                settings.keys.RemoveAt(from);
-                settings.keys.Insert(to, moved);
-                EditorUtility.SetDirty(settings);
-                DeferredSave.Request(settings);
-                context.Changed(settings);
-            }
             static void Remove(DataSettingsProvider context, DataSettings settings, int index) {
                 context.Run(() => {
                     var key = settings.keys[index];
