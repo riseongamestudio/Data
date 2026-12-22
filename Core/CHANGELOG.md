@@ -1,6 +1,6 @@
 # Change log
 
-## [Unreleased]
+## [6.0.0] - 2026-12-23
 
 - Settings: keys are reordered by dragging, or with the action `data.keys.move`; the rename, apply, discard and undo buttons are below the Keys section.
 - The preview of `data.settings.create` lists the asset it creates.

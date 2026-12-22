@@ -1,6 +1,6 @@
 # Change log
 
-## [Unreleased]
+## [6.0.0] - 2026-12-23
 
 - **Breaking:** the conflict view setting is **Custom Conflict View** (`customConflictView`, also the input name of the settings action); assign it again.
 - **Breaking:** needs the RiseOn.Auth release with `UniTask`, `Result` and the `AuthSdk.StateChanged` event.
