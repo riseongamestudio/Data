@@ -2,6 +2,21 @@
 
 Saves the game's objects on the device: encrypted, with a backup, and written so that a crash or a full disk cannot damage the last good save. `com.riseon.data.cloud` adds Play Games and iCloud on top.
 
+## Contents
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Overview](#overview)
+- [Quick start](#quick-start)
+- [Common tasks](#common-tasks)
+- [Settings](#settings)
+- [Result codes](#result-codes)
+- [Command line](#command-line)
+- [FAQ](#faq)
+- [Components](#components)
+- [Change log](#change-log)
+- [License](#license)
+
 ## Requirements
 
 | Dependency | Installation | Purpose |
@@ -36,6 +51,12 @@ Git: in Package Manager, choose **Add package from git URL** and enter `https://
 
 Local: set the dependency to a `file:` path, `"com.riseon.data": "file:D:/path/to/Data/Core"`. Keep the registries above: the dependencies come from them.
 
+## Overview
+
+- Each saved object is a plain C# class with a key in **Project Settings > RiseOn > Data**. The key's generated name, `DataKeys.Progress`, carries the class, so a call cannot mix up two objects.
+- The boot step opens the save. After it, `Load` reads from memory and `UpdateAsync` changes and saves in one call.
+- A save writes a new file and keeps the last good one as the backup. A damaged save opens from the backup and answers `Recovered`.
+
 ## Quick start
 
 1. Write a plain class. Public fields and properties are saved; no attributes are needed.
@@ -58,7 +79,7 @@ using RiseOn.Data.Generated;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
-public sealed class LevelUp  {
+public sealed class LevelUp {
     // DataKeys.Progress is a key of your Data settings, typed PlayerProgress.
     public static async UniTask LevelUpAsync() {
         var saved = await DataSdk.UpdateAsync(DataKeys.Progress, progress => progress.Level++);
@@ -183,6 +204,20 @@ Everything on the settings page is also a RiseOn action: `data.settings.create`,
 **When should I save?** When the player would be upset to lose it. There is no autosave timer.
 
 **Can I edit a save in the Editor?** Yes, with `com.riseon.debug` installed.
+
+## Components
+
+| Component | Job | Detail |
+|---|---|---|
+| `DataSdk` | Load, update, reset and import; the `Changed` event | [Common tasks](#common-tasks) |
+| `DataKeys` (generated) | One typed key for each object of the settings page | [Quick start](#quick-start) |
+| `DataSdk.Boot` | The boot step that opens the save | [Quick start](#quick-start) |
+| `DataCode` | What a call answered | [Result codes](#result-codes) |
+| Settings page | Keys, size limit, device binding, generated code | [Settings](#settings) |
+
+## Change log
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

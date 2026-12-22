@@ -2,6 +2,23 @@
 
 Keeps the player's `com.riseon.data` saves in Google Play Games (Android) and iCloud (iOS). The game keeps saving with `DataSdk`; this package uploads by itself, and asks the player when two devices have different progress.
 
+## Contents
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Overview](#overview)
+- [Quick start](#quick-start)
+- [While the game runs](#while-the-game-runs)
+- [When two devices have different progress](#when-two-devices-have-different-progress)
+- [Settings](#settings)
+- [Platform setup](#platform-setup)
+- [Test in the Editor](#test-in-the-editor)
+- [Result codes](#result-codes)
+- [FAQ](#faq)
+- [Components](#components)
+- [Change log](#change-log)
+- [License](#license)
+
 ## Requirements
 
 | Dependency | Installation | Purpose |
@@ -41,6 +58,13 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
 Git: in Package Manager, choose **Add package from git URL** and enter `https://github.com/riseongamestudio/Data.git?path=/Cloud`. Keep the registries above: the dependencies come from them.
 
 Local: set the dependency to a `file:` path, `"com.riseon.data.cloud": "file:D:/path/to/Data/Cloud"`. Keep the registries above: the dependencies come from them.
+
+## Overview
+
+- The game does not change how it saves: this package watches `DataSdk` and uploads what changed.
+- The boot step brings a new device up to date before the steps that require it.
+- While the game runs, newer progress from another device is only announced (`NeedsSync`); the game decides when to take it.
+- When both devices have progress of their own, the player chooses. Neither copy is dropped without an answer.
 
 ## Quick start
 
@@ -179,6 +203,21 @@ The Editor uses a simulated cloud with the platforms' conflict rules. On the set
 **Another player signs in on the same phone?** If that player already has a cloud save, the pack asks which progress to keep. The first player's cloud save is not touched.
 
 **Can I keep the best of both saves?** Not automatically. Read both copies in a custom view and let the player choose.
+
+## Components
+
+| Component | Job | Detail |
+|---|---|---|
+| `DataCloudSdk` | `SyncAsync`, `State` and `StateChanged` | [While the game runs](#while-the-game-runs) |
+| `DataCloudSdk.Boot` | The boot step that runs the first sync | [Quick start](#quick-start) |
+| `DataCloudConflictView` | Base class of the game's own conflict screen | [When two devices have different progress](#when-two-devices-have-different-progress) |
+| `DataCloudText` | The words of the conflict dialog | [When two devices have different progress](#when-two-devices-have-different-progress) |
+| `DataCloudCode` | What a sync answered | [Result codes](#result-codes) |
+| Simulation | Tries the cloud in the Editor | [Test in the Editor](#test-in-the-editor) |
+
+## Change log
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
