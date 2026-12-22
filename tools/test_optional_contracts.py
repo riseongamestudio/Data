@@ -14,12 +14,12 @@ def read(path):
 
 class OptionalModuleTests(unittest.TestCase):
     def test_debug_activation_and_dependencies(self):
-        for directory, owner, symbol in MODULES:
+        for directory, owner, symbol, extra in MODULES:
             with self.subTest(owner=owner):
                 module = read(f"{directory}/Runtime/Debug/{owner}.Debug.asmdef")
                 self.assertEqual(module["name"], owner + ".Debug")
                 self.assertCountEqual(module["references"], [
-                    owner, "RiseOn.Debug", "RiseOn.Debug.Tools",
+                    owner, "RiseOn.Debug", "RiseOn.Debug.Tools", *extra,
                 ])
                 self.assertCountEqual(module["defineConstraints"], [
                     "ODIN_INSPECTOR_4_1", symbol, "UNITY_EDITOR || DEBUG_TOOLS",
@@ -32,7 +32,7 @@ class OptionalModuleTests(unittest.TestCase):
                 self.assertFalse(module.get("excludePlatforms"))
 
     def test_base_assemblies_can_load_without_debug(self):
-        for directory, owner, _ in MODULES:
+        for directory, owner, *_ in MODULES:
             with self.subTest(owner=owner):
                 manifest = read(f"{directory}/package.json")
                 self.assertEqual(manifest["unity"], "6000.7")
@@ -43,17 +43,12 @@ class OptionalModuleTests(unittest.TestCase):
                     for ref in assembly["references"]:
                         self.assertFalse(ref.startswith("RiseOn.Debug") or ref.endswith(".Debug"), ref)
 
-    def test_cloud_packages_private_grant_screen(self):
+    def test_cloud_android_library_adds_no_component(self):
         library = ROOT / "Cloud/Runtime/Platforms/Android/RiseOnDataCloud.androidlib"
         gradle = (library / "build.gradle").read_text(encoding="utf-8-sig")
         self.assertIn("manifest.srcFile 'AndroidManifest.xml'", gradle)
         manifest = ET.parse(library / "AndroidManifest.xml")
-        android = "{http://schemas.android.com/apk/res/android}"
-        grants = [a for a in manifest.findall("./application/activity")
-                  if a.get(android + "name") == "com.riseon.datacloud.CloudBridge$GrantActivity"]
-        self.assertEqual(len(grants), 1)
-        self.assertEqual(grants[0].get(android + "exported"), "false")
-        self.assertIsNone(grants[0].find("intent-filter"))
+        self.assertEqual(len(manifest.getroot()), 0)
 
     def test_cloud_requires_auth_and_the_current_data_release(self):
         core = read("Core/package.json")
@@ -64,8 +59,8 @@ class OptionalModuleTests(unittest.TestCase):
 
 
 MODULES = (
-    ("Core", "RiseOn.Data", "DATA_SUPPORT_DEBUG"),
-    ("Cloud", "RiseOn.Data.Cloud", "DATA_CLOUD_SUPPORT_DEBUG"),
+    ("Core", "RiseOn.Data", "DATA_SUPPORT_DEBUG", ()),
+    ("Cloud", "RiseOn.Data.Cloud", "DATA_CLOUD_SUPPORT_DEBUG", ("RiseOn.Core", "UniTask")),
 )
 
 

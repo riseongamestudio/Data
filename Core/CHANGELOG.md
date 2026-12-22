@@ -1,5 +1,9 @@
 # Change log
 
+## [6.0.1] - 2026-12-23
+
+- Same package content as 6.0.0; the repository contract checks now match it.
+
 ## [6.0.0] - 2026-12-23
 
 - Settings: keys are reordered by dragging, or with the action `data.keys.move`; the rename, apply, discard and undo buttons are below the Keys section.

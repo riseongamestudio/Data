@@ -9,7 +9,7 @@
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.data": "6.0.0",
+    "com.riseon.data": "6.0.1",
     "com.riseon.auth": "6.0.0",
     "com.riseon.bootstrap": "7.0.0",
     "com.riseon.core": "8.1.0",
