@@ -58,10 +58,9 @@ namespace RiseOn.Data.Cloud.Tests {
             ++generation;
             var self = id == null ? null : AuthPlayer.FromPlatformId(AuthPlatform.Android, id, generation);
             var state = (AuthState)Activator.CreateInstance(typeof(AuthState), BindingFlags.NonPublic | BindingFlags.Instance, null,
-                new object[] { id == null ? AuthStatus.LocalOnly : AuthStatus.SignedIn, AuthPlatform.Android, self, null, generation, generation }, null);
+                new object[] { id == null ? AuthStatus.LocalOnly : AuthStatus.SignedIn, AuthPlatform.Android, self, AuthCode.Success, null, generation, generation }, null);
             AuthField("initial").SetValue(null, state);
-            foreach (var subscription in ((IEnumerable)AuthField("subscriptions").GetValue(null)).Cast<object>().ToArray())
-                subscription.GetType().GetMethod("Deliver", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(subscription, new object[] { state });
+            typeof(AuthSdk).GetMethod("Raise", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { state });
         }
         // Starts the game on a device. A new name is a fresh install.
         private async Task Launch(string device) {

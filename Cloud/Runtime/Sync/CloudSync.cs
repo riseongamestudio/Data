@@ -24,7 +24,7 @@ namespace RiseOn.Data.Cloud {
         private readonly float uploadDelay, maximumUploadDelay;
         private readonly CancellationTokenSource lifetime = new();
         internal Func<DataSettings> settings = () => DataSettings.Current;
-        private readonly IDisposable auth;
+        private readonly Action<AuthState> auth;
         private CloudAccount account;
         private SaveSetStore observed;
         private Task tail = Task.CompletedTask;
@@ -39,7 +39,8 @@ namespace RiseOn.Data.Cloud {
             this.openPlatform = openPlatform; this.clock = clock; this.uploadDelay = uploadDelay; this.maximumUploadDelay = Math.Max(uploadDelay, maximumUploadDelay);
             Observe();
             Publish();
-            auth = AuthSdk.ObserveState(_ => AuthChanged());
+            auth = _ => AuthChanged();
+            AuthSdk.StateChanged += auth; AuthChanged();
         }
         private void AuthChanged() {
             if (disposed || account == null && !SignedIn) { if (!disposed) Publish(); return; }
@@ -264,7 +265,7 @@ namespace RiseOn.Data.Cloud {
         public void Dispose() {
             if (disposed) return;
             disposed = true;
-            auth?.Dispose();
+            AuthSdk.StateChanged -= auth;
             if (observed != null) observed.Changed -= Saved;
             lifetime.Cancel();
             if (!syncing) Release();

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Breaking:** needs the RiseOn.Auth release with `UniTask`, `Result` and the `AuthSdk.StateChanged` event.
 - The link to Bootstrap is the shared one, in the same place on every settings page.
 - **Breaking:** the pack now uses the conflict handling of Play Games and GameKit. Progress uploads by itself on Android and iOS; the earlier 5.x versions could not upload.
 - **Breaking:** the cloud never blocks startup. The game starts offline, without sign-in and on a first install.
