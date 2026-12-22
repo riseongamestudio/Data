@@ -94,7 +94,7 @@ namespace RiseOn.Data {
                         phase = DataPhase.Repair;
                         view = await Owner.Wait(Task.Run(() => file.Repair(view)));
                     }
-                    if (!Owner.Recovering) Bind(view, repair ? DataCode.Recovered : DataCode.Loaded);
+                    if (!Owner.Recovering) Bind(view);
                     return DataResults.Of(repair ? DataCode.Recovered : DataCode.Loaded, repair ? DataPhase.Repair : DataPhase.Read);
                 }
                 Check();
@@ -128,18 +128,17 @@ namespace RiseOn.Data {
                 if (token.IsCancellationRequested) return DataResults.Of(DataCode.Canceled, phase);
                 phase = DataPhase.Repair;
                 var view = await Owner.Wait(Task.Run(() => file.Commit(source, set)));
-                if (!Owner.Recovering) Bind(view, DataCode.Recovered);
+                if (!Owner.Recovering) Bind(view);
                 return DataResults.Of(DataCode.Recovered, phase);
             } catch (Exception error) {
                 return Failure(error, phase, phase == DataPhase.Capture ? DataCode.InvalidModel : DataCode.WriteFailed);
             } finally { opening = false; }
         }
-        private void Bind(SaveSetFile.View view, DataCode code) {
+        private void Bind(SaveSetFile.View view) {
             Check();
             writer = new SaveSetWriter(file, view, context);
             unresolved = null;
             Install(view.Value);
-            foreach (var id in live.Parts.Keys) provenance[id] = (string.Empty, code);
         }
         private void Install(SaveSet next) {
             foreach (var part in next.Parts.Values) {
@@ -284,7 +283,6 @@ namespace RiseOn.Data {
             live = null;
             unresolved = null;
             versions.Clear();
-            ReleaseSubscriptions();
             Cloud.ReplaceActor(null);
             Changed = null;
             ObserverError = null;

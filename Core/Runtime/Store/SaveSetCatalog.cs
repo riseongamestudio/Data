@@ -36,6 +36,7 @@ namespace RiseOn.Data {
         }
         internal void Freeze() => frozen = true;
         internal bool Has(DataKey key) => key != null && entries.TryGetValue(key.Id, out var item) && ReferenceEquals(item.Key, key);
+        internal DataKey Key(Guid id) => entries.TryGetValue(id, out var item) ? item.Key : null;
         internal SavePart Capture(DataKey key, object snapshot) {
             if (!Has(key)) throw new ArgumentException("Unknown key.");
             RequireCurrent();

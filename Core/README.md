@@ -63,7 +63,13 @@ read.Value.Level = 10;
 var saved = await DataSdk.SaveAsync(DataKeys.Progress, read.Value, read.Version);
 ```
 
-**Know when a save changed:** `DataSdk.ObserveChanges(new[] { DataKeys.Progress }, change => Refresh())`. Dispose the result to stop.
+**Know when a save changed:** subscribe to `DataSdk.Changed`. It is raised once for each changed key, and you unsubscribe with `-=`.
+
+```csharp
+DataSdk.Changed += change => {
+    if (change.Key == DataKeys.Progress) Refresh();
+};
+```
 
 **Start over:** `DataSdk.ResetAsync(DataKeys.Progress, read.Version)`.
 

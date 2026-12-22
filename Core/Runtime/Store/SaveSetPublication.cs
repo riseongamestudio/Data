@@ -9,106 +9,15 @@ namespace RiseOn.Data {
     // The host owns authentication lifecycle. This bridge never creates a provider.
     internal sealed partial class SaveSetStore {
         internal SetCloudSync Cloud { get; }
-        private readonly Dictionary<Guid, (string cause, DataCode code)> provenance = new();
-        private readonly List<Watch> watchers = new();
-
-        private sealed class Watch : IDisposable {
-            private SaveSetStore owner;
-            private readonly Action<DataChange> observer;
-            internal readonly List<Guid> Keys;
-            private readonly Func<SaveSetStore, bool> authorized;
-            internal Watch(SaveSetStore owner, List<Guid> keys, Action<DataChange> observer, Func<SaveSetStore, bool> authorized) {
-                this.owner = owner;
-                this.authorized = authorized;
-                Keys = keys;
-                this.observer = observer;
-            }
-            // The principal predicate itself can pump callbacks, including disposal.
-            private bool Attached() {
-                var store = owner;
-                if (store != null && (authorized == null || authorized(store)) && owner == store) return true;
-                Dispose();
-                return false;
-            }
-            internal bool Deliver(DataChange change) {
-                if (!Attached()) return false;
-                var store = owner;
-                try { observer(change); }
-                catch (Exception error) { store.ReportObserver(change.Slot, error); }
-                return Attached();
-            }
-            internal void Detach() => owner = null;
-            public void Dispose() {
-                if (owner == null) return;
-                owner.Check();
-                owner.watchers.Remove(this);
-                Detach();
-            }
-        }
-        private void ReleaseSubscriptions() {
-            foreach (var watch in watchers) watch.Detach();
-            watchers.Clear();
-            provenance.Clear();
-        }
-        private void ReportObserver(Guid id, Exception error) {
-            var handlers = ObserverError;
-            if (handlers == null) return;
-            var issue = DataResults.Of(DataCode.InvalidModel, DataPhase.Observer, id, error);
-            foreach (Action<Result<DataCode>> handler in handlers.GetInvocationList()) {
-                try { handler(issue); }
-                catch (Exception) { /* A failed reporter cannot roll back a commit. */ }
-            }
-        }
-        private DataChange Change(Guid id) {
-            var last = provenance[id];
-            return new DataChange(id, versions[id], live.Version, last.cause, last.code);
-        }
-        internal IDisposable ObserveChanges(IEnumerable<DataKey> keys, Action<DataChange> observer) =>
-            ObserveChanges(keys, observer, null);
-        internal IDisposable ObserveChanges(IEnumerable<DataKey> keys, Action<DataChange> observer, Func<SaveSetStore, bool> authorized) {
-            Check();
-            if (!Ready) throw new InvalidOperationException("Boot Data before observing changes.");
-            if (keys == null || observer == null) throw new ArgumentNullException();
-            var ids = new List<Guid>();
-            var seen = new HashSet<Guid>();
-            foreach (var key in keys) {
-                if (!catalog.Has(key)) throw new ArgumentException("Unknown catalog key.");
-                if (seen.Add(key.Id)) ids.Add(key.Id);
-            }
-            // Caller-supplied enumeration may run arbitrary code, including shutdown.
-            if ((authorized != null && !authorized(this)) || !Ready)
-                throw new InvalidOperationException("Data session changed during registration.");
-            var watch = new Watch(this, ids, observer, authorized);
-            watchers.Add(watch);
-            // Synchronous replay is one immutable view. Any write admitted by a replay
-            // callback must publish after the complete replay, even on synchronous IO.
-            var replay = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            published = Task.WhenAll(published, replay.Task);
-            try {
-                foreach (var id in ids)
-                    if (!watch.Deliver(Change(id))) throw new InvalidOperationException("Data session changed during replay.");
-                return watch;
-            } catch {
-                watch.Dispose();
-                throw;
-            } finally { replay.TrySetResult(true); }
-        }
-
         private void PublishChanges(SaveSet previous, IReadOnlyDictionary<Guid, string> causes, string replacementCause) {
-            var changes = new Dictionary<Guid, DataChange>();
+            var changes = new List<DataChange>();
             foreach (var row in live.Parts) {
                 if (previous.Parts.TryGetValue(row.Key, out var prior) && ReferenceEquals(row.Value, prior)) continue;
-                var cause = replacementCause ?? causes[row.Key];
-                provenance[row.Key] = (cause, DataCode.Loaded);
-                changes.Add(row.Key, Change(row.Key));
+                var key = catalog.Key(row.Key);
+                if (key != null) changes.Add(new DataChange(key, versions[row.Key], live.Version, replacementCause ?? causes[row.Key]));
             }
-            // Capture membership before user code. A new subscription receives a replay
-            // of this generation, never an additional notification for that generation.
-            var listeners = watchers.ToArray();
             Notify();
-            foreach (var watch in listeners)
-                foreach (var id in watch.Keys)
-                    if (changes.TryGetValue(id, out var change)) watch.Deliver(change);
+            foreach (var change in changes) DataSdk.Raise(this, change);
         }
 
         internal async Task<Result<DataCode>> ApplyCloudAsync(SetCloudSync.Decision plan, CancellationToken token = default) {

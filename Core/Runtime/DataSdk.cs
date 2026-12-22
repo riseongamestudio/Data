@@ -284,9 +284,16 @@ namespace RiseOn.Data {
             if (store == null) return NotReady(null, nameof(FlushAsync));
             return await store.FlushAsync().AsUniTask().AttachExternalCancellation(token);
         }
-        public static IDisposable ObserveChanges(IEnumerable<DataKey> keys, Action<DataChange> observer) {
-            var store = Active ?? throw new InvalidOperationException("Boot Data before observing changes.");
-            return store.ObserveChanges(keys, observer, StillActive);
+        /// <summary>Raised on the main thread after a saved object changed on this device: a save, reset, import or cloud download.
+        /// Once per changed key. Read the data with <see cref="Load{T}"/>.</summary>
+        public static event Action<DataChange> Changed;
+        internal static void Raise(SaveSetStore store, DataChange change) {
+            if (Changed is not { } handlers) return;
+            foreach (Action<DataChange> handler in handlers.GetInvocationList()) {
+                // A handler may close the save; nobody is told about a save that is no longer open.
+                if (!StillActive(store)) return;
+                try { handler(change); } catch (Exception error) { UnityEngine.Debug.LogException(error); }
+            }
         }
         public static CommittedSnapshot ReadCommittedBytes(DataKey key, LocalVersion expected) =>
             Active?.Snapshot(key, expected) ?? new CommittedSnapshot(NotReady(key, nameof(ReadCommittedBytes)), null);
@@ -323,6 +330,9 @@ namespace RiseOn.Data {
             DataResults.Of(DataCode.NotReady, DataPhase.Catalog, key?.Id ?? default, operation: operation);
         private static Result<T, DataCode> NotReady<T>(DataKey key, string operation) =>
             DataResults.With<T>(DataCode.NotReady, DataPhase.Catalog, key?.Id ?? default, operation: operation);
+        // Apart from ResetSession, which tests also call to restart Data while their subscriptions stay.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearSubscribers() => Changed = null;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         internal static void ResetSession() {
             // Cancellation and detach callbacks run on the dying owner. They may

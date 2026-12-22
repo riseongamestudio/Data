@@ -95,16 +95,15 @@ namespace RiseOn.Data {
             metadata = new System.Collections.ObjectModel.ReadOnlyDictionary<string, DataMetadata>(copy);
         }
     }
+    /// <summary>One saved object changed on this device.</summary>
     public sealed class DataChange {
-        public Guid Slot { get; }
+        public DataKey Key { get; }
         public LocalVersion Version { get; }
         public Guid Checkpoint { get; }
-        public DataCode Code { get; }
         public string Cause { get; }
-        internal DataChange(Guid slot, LocalVersion version, Guid checkpoint, string cause, DataCode code) {
-            Slot = slot; Version = version; Checkpoint = checkpoint; Cause = cause; Code = code;
+        internal DataChange(DataKey key, LocalVersion version, Guid checkpoint, string cause) {
+            Key = key; Version = version; Checkpoint = checkpoint; Cause = cause;
         }
-        internal DataChange(Guid slot, Envelope value, DataCode code) { Slot = slot; Version = value.version; Checkpoint = value.checkpoint; Cause = value.cause; Code = code; }
     }
     // Turns a code and the step it was reached in into the public result. The message starts with the step.
     internal static class DataResults {
