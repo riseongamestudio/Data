@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 namespace RiseOn.Data {
@@ -249,6 +250,20 @@ namespace RiseOn.Data {
         public static Task<DataResult<DataCommit>> SaveAsync<T>(DataKey<T> key, T snapshot, LocalVersion expected, CancellationToken token = default) where T : class {
             var store = Active;
             return store == null ? NotReadyTask<DataCommit>(key) : Receipt(store, store.SaveAsync(key, snapshot, expected, token));
+        }
+        /// <summary>Loads, changes and saves one object: <c>await DataSdk.UpdateAsync(DataKeys.Progress, p => p.Level++);</c>
+        /// If another save of the same key finishes first, the change runs again on the newer data, so it must only touch the object it gets.</summary>
+        public static async UniTask<DataResult<DataCommit>> UpdateAsync<T>(DataKey<T> key, Action<T> change, CancellationToken token = default) where T : class {
+            if (key == null) throw new ArgumentNullException(nameof(key));
+            if (change == null) throw new ArgumentNullException(nameof(change));
+            while (true) {
+                var read = Load(key);
+                if (!read.IsSuccess) return new DataResult<DataCommit>(read.Code, read.Phase, read.Slot, error: read.Error, detail: read.Detail);
+                var model = read.Value;
+                change(model);
+                var saved = await SaveAsync(key, model, read.Version, token);
+                if (saved.Code != DataCode.StaleLocal) return saved;
+            }
         }
         public static Task<DataResult> FlushAsync(CancellationToken token = default) {
             if (token.IsCancellationRequested) return Task.FromResult(Fail(DataCode.Canceled, "Flush waiter canceled."));

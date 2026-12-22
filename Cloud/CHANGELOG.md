@@ -1,5 +1,14 @@
 # Change log
 
+## [Unreleased]
+
+- **Breaking:** the pack now uses the conflict handling of Play Games and GameKit. Progress uploads by itself on Android and iOS; the earlier 5.x versions could not upload.
+- **Breaking:** the cloud never blocks startup. The game starts offline, without sign-in and on a first install.
+- **Breaking:** `SyncAsync` returns one `Result<DataCloudCode>`. Per-key bindings, `Reconnect`, `PauseAsync` and `IDataCloudConflictView` are gone. A custom dialog derives from `DataCloudConflictView`.
+- Google Drive permission is no longer requested.
+- Dialog words can be translated with `DataCloudSdk.Text`.
+- The Editor simulation follows the platforms' conflict rules and can act as a second device.
+
 ## [5.1.6] - 2026-12-22
 
 - Surface Data 5.2.1 local budget failures as `TooLarge` during sync preflight. Stop before dispatch and retain the last local checkpoint.

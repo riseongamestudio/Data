@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using RiseOn.Auth;
 using RiseOn.Core;
@@ -105,6 +106,12 @@ namespace RiseOn.Data.Cloud.Tests {
             await Frame(2);
             Assert.That(sync.State.HasUnsyncedProgress, Is.False); Assert.That(cloud.Writes, Is.EqualTo(1));
             Assert.That(await CloudLevel(), Is.EqualTo(5));
+        }
+        [Test] public async Task OverlappingUpdatesAreAllKept() {
+            SignIn(null); await Launch("phone");
+            var first = DataSdk.UpdateAsync(key, progress => ++progress.Level).AsTask(); var second = DataSdk.UpdateAsync(key, progress => ++progress.Level).AsTask();
+            Assert.That((await first).IsSuccess && (await second).IsSuccess);
+            Assert.That(Level, Is.EqualTo(2));
         }
         [Test] public async Task ConstantSavingDoesNotPostponeTheUploadForever() {
             SignIn("a"); await Launch("phone");

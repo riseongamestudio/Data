@@ -1,5 +1,11 @@
 # Change log
 
+## [Unreleased]
+
+- Add `DataSdk.UpdateAsync`, which loads, changes and saves in one line.
+- **Breaking:** the local save opens at once. Data no longer waits for an account or the cloud, and `requireCloud` and the cloud recovery contracts are gone.
+- **Create settings** makes the game's save key and a 1 MB size limit, so a new project can apply its keys at once. Existing values are never replaced.
+
 ## [5.2.1] - 2026-12-22
 
 - Report a whole-save size failure as `DataCode.BudgetExceeded` with required and configured byte counts. Preserve the original primary, backup, version and pending flush result.
