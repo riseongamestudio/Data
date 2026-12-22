@@ -41,6 +41,8 @@ Local: set the dependency to a `file:` path, `"com.riseon.data": "file:D:/path/t
 1. Write a plain class. Public fields and properties are saved; no attributes are needed.
 
 ```csharp
+using System.Collections.Generic;
+
 public sealed class PlayerProgress {
     public int Level;
     public Dictionary<string, int> Items = new();
@@ -53,9 +55,16 @@ public sealed class PlayerProgress {
 ```csharp
 using RiseOn.Data;
 using RiseOn.Data.Generated;
+using Cysharp.Threading.Tasks;
+using UnityEngine;
 
-var saved = await DataSdk.UpdateAsync(DataKeys.Progress, progress => progress.Level++);
-if (!saved.IsSuccess) Debug.LogError(saved);
+public sealed class LevelUp  {
+    // DataKeys.Progress is a key of your Data settings, typed PlayerProgress.
+    public static async UniTask LevelUpAsync() {
+        var saved = await DataSdk.UpdateAsync(DataKeys.Progress, progress => progress.Level++);
+        if (!saved.IsSuccess) Debug.LogError(saved);
+    }
+}
 ```
 
 Awaitable calls return `UniTask<Result<…, DataCode>>` (`RiseOn.Core`). A call made before the boot step has opened Data waits for it. Canceling the token throws `OperationCanceledException`; a save that already started still finishes.
@@ -67,8 +76,16 @@ A boot step that needs the save declares `declaration.Requires(DataSdk.Boot)`.
 **Read**
 
 ```csharp
-var read = DataSdk.Load(DataKeys.Progress);
-if (read.IsSuccess) levelText.text = "Level " + read.Value.Level;
+using RiseOn.Data;
+using RiseOn.Data.Generated;
+using UnityEngine.UI;
+
+public sealed class LevelLabel  {
+    public static void Show(Text levelText) {
+        var read = DataSdk.Load(DataKeys.Progress);
+        if (read.IsSuccess) levelText.text = "Level " + read.Value.Level;
+    }
+}
 ```
 
 `Value` is a copy. Changing it changes nothing until you save. Reading `Value` of a failed result throws.
@@ -76,17 +93,33 @@ if (read.IsSuccess) levelText.text = "Level " + read.Value.Level;
 **Save a value you read earlier.** `SaveAsync` takes the version you read and returns `StaleLocal` if something else saved in between, so that you can decide what to do:
 
 ```csharp
-var read = DataSdk.Load(DataKeys.Progress);
-read.Value.Level = 10;
-var saved = await DataSdk.SaveAsync(DataKeys.Progress, read.Value, read.Version);
+using RiseOn.Data;
+using RiseOn.Data.Generated;
+using Cysharp.Threading.Tasks;
+using UnityEngine;
+
+public sealed class SetLevel  {
+    public static async UniTask SetLevelAsync(int level) {
+        var read = DataSdk.Load(DataKeys.Progress);
+        read.Value.Level = level;
+        var saved = await DataSdk.SaveAsync(DataKeys.Progress, read.Value, read.Version);
+    }
+}
 ```
 
 **Know when a save changed:** subscribe to `DataSdk.Changed`. It is raised once for each changed key, and you unsubscribe with `-=`.
 
 ```csharp
-DataSdk.Changed += change => {
-    if (change.Key == DataKeys.Progress) Refresh();
-};
+using RiseOn.Data;
+using RiseOn.Data.Generated;
+
+public sealed class Watcher  {
+    public static void Watch() {
+        DataSdk.Changed += change => {
+            if (change.Key == DataKeys.Progress) { /* redraw */ }
+        };
+    }
+}
 ```
 
 **Start over:** `DataSdk.ResetAsync(DataKeys.Progress, read.Version)`.
@@ -96,9 +129,18 @@ DataSdk.Changed += change => {
 **Test code that saves:** reference `RiseOn.Data.TestSupport` from your test assembly. The test gets an empty save of its own and the real one is not touched:
 
 ```csharp
-await using var save = await TestSave.OpenAsync(DataKeys.Progress);
-await DataSdk.UpdateAsync(DataKeys.Progress, progress => progress.Level++);
-await save.ReopenAsync(); // Reads the file again, like a restart.
+using RiseOn.Data;
+using RiseOn.Data.Generated;
+using RiseOn.Data.TestSupport;
+using Cysharp.Threading.Tasks;
+
+public sealed class SaveTest  {
+    public static async UniTask LevelSurvivesRestartAsync() {
+        await using var save = await TestSave.OpenAsync(DataKeys.Progress);
+        await DataSdk.UpdateAsync(DataKeys.Progress, progress => progress.Level++);
+        await save.ReopenAsync();   // reads the file again, like a restart
+    }
+}
 ```
 
 **Rename a field or change its type:** raise **Schema** of the key and add a migration for the old number in the class's data contract. Old saves are converted on load. A save from a newer schema is never overwritten.

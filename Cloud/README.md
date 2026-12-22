@@ -49,7 +49,20 @@ There is nothing to call for uploads. The boot step runs after Data and Auth. Pr
 Boot steps that read the player's progress go after the cloud, so that a new phone starts with the old phone's progress:
 
 ```csharp
-public override void Declare(BootDeclaration declaration) => declaration.Requires(DataCloudSdk.Boot);
+using RiseOn.Bootstrap;
+using RiseOn.Data.Cloud;
+using Cysharp.Threading.Tasks;
+using System.Threading;
+
+public sealed class GameStep : BootStep {
+    public override BootStepSettings CreateDefaults() => new();
+
+    // The game step waits for the first sync.
+    public override void Declare(BootDeclaration declaration) => declaration.Requires(DataCloudSdk.Boot);
+
+    public override UniTask<BootResult> ExecuteAsync(BootContext context, CancellationToken token) =>
+        UniTask.FromResult(BootResult.Succeeded());
+}
 ```
 
 The cloud never blocks the game. Offline, not signed in or not set up, the game starts with the progress on the device and synchronizes later.
@@ -59,10 +72,16 @@ The cloud never blocks the game. Offline, not signed in or not set up, the game 
 If another device saved newer progress, the pack does not replace data under a running game. It sets `NeedsSync`. Call `SyncAsync` where the game can reload, such as the main menu:
 
 ```csharp
-if (DataCloudSdk.State.NeedsSync) {
-    var result = await DataCloudSdk.SyncAsync(destroyCancellationToken);
-    if (result.IsSuccess) ReloadProgress(); // Read your models from DataSdk again.
-    else Debug.Log(result);
+using RiseOn.Data.Cloud;
+using UnityEngine;
+
+public sealed class SyncButton : MonoBehaviour {
+    public async void SyncNow() {
+        if (!DataCloudSdk.State.NeedsSync) return;
+        var result = await DataCloudSdk.SyncAsync(destroyCancellationToken);
+        if (result.IsSuccess) Debug.Log("Read your models from DataSdk again.");
+        else Debug.Log(result);
+    }
 }
 ```
 
@@ -75,14 +94,28 @@ The player chooses between this device and the cloud in a native dialog. "Later"
 Tell the player what each save holds, so the choice is easy. Set this before the boot steps run, because the dialog can open there:
 
 ```csharp
-[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-private static void DescribeSaves() =>
-    DataCloudSdk.DescribeSave = copy => copy.TryRead(DataKeys.Progress, out var progress) ? "Level " + progress.Level : null;
+using RiseOn.Data.Cloud;
+using RiseOn.Data.Generated;
+using UnityEngine;
+
+public sealed class SaveDescription  {
+    // DataKeys.Progress is a key of your Data settings, with a model that has a Level field.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void DescribeSaves() =>
+        DataCloudSdk.DescribeSave = copy => copy.TryRead(DataKeys.Progress, out var progress) ? "Level " + progress.Level : null;
+}
 ```
 
 To show your own dialog, put a script like this on a prefab and select the prefab under **Custom Conflict View**:
 
 ```csharp
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using RiseOn.Data.Cloud;
+using RiseOn.Data.Generated;
+using UnityEngine;
+using UnityEngine.UI;
+
 public sealed class ConflictView : DataCloudConflictView {
     [SerializeField] private Text device, cloud;
     [SerializeField] private Button keepDevice, useCloud;
