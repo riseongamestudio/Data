@@ -36,15 +36,17 @@ namespace RiseOn.Data.TestSupport {
         public async UniTask<Result<DataCode>> ReopenAsync() => await DataSdk.OpenAsync(default);
 
         public async UniTask DisposeAsync() {
-            await CloseAsync();
+            // Throwing here would hide why the test body failed. The logged error still fails the test.
+            try { await CloseAsync(); }
+            catch (InvalidOperationException error) { Debug.LogException(error); }
             if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
         private static async UniTask CloseAsync() {
-            if (DataSdk.Active != null) {
+            try {
+                if (DataSdk.Active == null) return;
                 var closed = await DataSdk.CloseSetAsync();
                 if (!closed.IsSuccess) throw new InvalidOperationException(closed.ToString());
-            }
-            DataSdk.ResetSession();
+            } finally { DataSdk.ResetSession(); }
         }
     }
 }
