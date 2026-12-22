@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Cysharp.Threading.Tasks;
+using RiseOn.Core;
 using UnityEngine;
 
 namespace RiseOn.Data.TestSupport {
@@ -32,7 +33,7 @@ namespace RiseOn.Data.TestSupport {
             static SaveSetCodec Codec() => SaveSetCodec.Portable(Enumerable.Range(1, 32).Select(value => (byte)value).ToArray(), new Guid(1, 0, 0, new byte[8]), new Guid(2, 0, 0, new byte[8]), 1024 * 1024);
         }
         /// <summary>Closes the save and reads the same file again, as a restart of the game does.</summary>
-        public async UniTask<DataResult> ReopenAsync() => await DataSdk.OpenAsync(default);
+        public async UniTask<Result<DataCode>> ReopenAsync() => await DataSdk.OpenAsync(default);
 
         public async UniTask DisposeAsync() {
             await CloseAsync();

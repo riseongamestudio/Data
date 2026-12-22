@@ -123,10 +123,10 @@ namespace RiseOn.Data.Editor {
 
         private CommittedSnapshot Read(DataKey key) {
             if (choice == StoreChoice.Simulation) return simulation == null
-                ? new CommittedSnapshot(new DataResult(DataCode.NotInitialized, DataPhase.Catalog, key.Id), null)
+                ? new CommittedSnapshot(DataResults.Of(DataCode.NotInitialized, DataPhase.Catalog, key.Id), null)
                 : simulation.Read(key);
             if (runtimeLease == null || !runtimeLease.IsCurrent)
-                return new CommittedSnapshot(new DataResult(DataCode.ExternalChange, DataPhase.Version, key.Id, detail: "Runtime owner changed; reacquire the read lease."), null);
+                return new CommittedSnapshot(DataResults.Of(DataCode.ExternalChange, DataPhase.Version, key.Id, detail: "Runtime owner changed; reacquire the read lease."), null);
             return runtimeLease.Read(key);
         }
 

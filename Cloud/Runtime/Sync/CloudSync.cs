@@ -221,10 +221,10 @@ namespace RiseOn.Data.Cloud {
             return Result<DataCloudCode>.Success(DataCloudCode.UploadPending);
         }
         // The game saved in between, or the account changed. The next pass sees which.
-        private static bool Stale(DataResult result) => result.Code is DataCode.StaleLocal or DataCode.StaleMetadata or DataCode.ExternalChange;
-        private static Result<DataCloudCode> Local(DataResult result) => result.Code == DataCode.BudgetExceeded
+        private static bool Stale(Result<DataCode> result) => result.Code is DataCode.StaleLocal or DataCode.StaleMetadata or DataCode.ExternalChange;
+        private static Result<DataCloudCode> Local(Result<DataCode> result) => result.Code == DataCode.BudgetExceeded
             ? Fail(DataCloudCode.TooLarge, "The save is larger than the limit in Data settings.")
-            : Result<DataCloudCode>.Failure(DataCloudCode.LocalError, new ResultError(nameof(SyncAsync), result.ToString(), exception: result.Error));
+            : Result<DataCloudCode>.Failure(DataCloudCode.LocalError, new ResultError(nameof(SyncAsync), result.ToString(), exception: result.Error.Exception));
 
         private static async Task<SetCloudSync.Decision> AskAsync(CloudAccount account, SetCloudSync.Decision conflict, SetCloudSync.Remote remote,
             Func<CancellationToken, UniTask<IDisposable>> beforeDialog, CancellationToken token) {

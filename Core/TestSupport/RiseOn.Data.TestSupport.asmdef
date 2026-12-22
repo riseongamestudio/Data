@@ -1,7 +1,7 @@
 {
     "name": "RiseOn.Data.TestSupport",
     "rootNamespace": "RiseOn.Data.TestSupport",
-    "references": ["RiseOn.Data", "UniTask"],
+    "references": ["RiseOn.Core", "RiseOn.Data", "UniTask"],
     "includePlatforms": [],
     "defineConstraints": ["ODIN_INSPECTOR_4_1", "UNITY_INCLUDE_TESTS"],
     "autoReferenced": false

@@ -1,4 +1,5 @@
 ﻿﻿using System;
+using RiseOn.Core;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -52,8 +53,8 @@ namespace RiseOn.Data {
         private void ReportObserver(Guid id, Exception error) {
             var handlers = ObserverError;
             if (handlers == null) return;
-            var issue = new DataResult(DataCode.InvalidModel, DataPhase.Observer, id, error);
-            foreach (Action<DataResult> handler in handlers.GetInvocationList()) {
+            var issue = DataResults.Of(DataCode.InvalidModel, DataPhase.Observer, id, error);
+            foreach (Action<Result<DataCode>> handler in handlers.GetInvocationList()) {
                 try { handler(issue); }
                 catch (Exception) { /* A failed reporter cannot roll back a commit. */ }
             }
@@ -110,32 +111,29 @@ namespace RiseOn.Data {
                     if (changes.TryGetValue(id, out var change)) watch.Deliver(change);
         }
 
-        internal async Task<DataResult> ApplyCloudAsync(SetCloudSync.Decision plan, CancellationToken token = default) {
+        internal async Task<Result<DataCode>> ApplyCloudAsync(SetCloudSync.Decision plan, CancellationToken token = default) {
             Check();
-            if (!Ready) return new DataResult(DataCode.NotInitialized, DataPhase.Catalog);
+            if (!Ready) return DataResults.Of(DataCode.NotInitialized, DataPhase.Catalog);
             if (plan == null || plan.Book == null || plan.Local == null || plan.Step == SetSyncStep.Conflict)
-                return new DataResult(DataCode.InvalidModel, DataPhase.Metadata);
+                return DataResults.Of(DataCode.InvalidModel, DataPhase.Metadata);
             var content = plan.Replacement != null;
             var phase = content ? DataPhase.Promote : DataPhase.Metadata;
             var stale = content ? DataCode.StaleLocal : DataCode.StaleMetadata;
-            if (token.IsCancellationRequested) return new DataResult(DataCode.Canceled, phase);
-            if (plan.Local != live || plan.Written != null || !Cloud.OwnsDecision(plan)) return new DataResult(stale, phase);
+            if (token.IsCancellationRequested) return DataResults.Of(DataCode.Canceled, phase);
+            if (plan.Local != live || plan.Written != null || !Cloud.OwnsDecision(plan)) return DataResults.Of(stale, phase);
             string cause = plan.Step switch {
                 SetSyncStep.Download => "Data.Cloud.Import",
                 SetSyncStep.Merge => "Data.Cloud.Merge",
                 _ => null
             };
-            if (content != (cause != null)) return new DataResult(DataCode.InvalidModel, phase);
+            if (content != (cause != null)) return DataResults.Of(DataCode.InvalidModel, phase);
             Task<SaveSetWriter.Outcome> accepted;
             try { accepted = Cloud.Persist(plan, writer); }
-            catch (InvalidOperationException error) { return new DataResult(stale, phase, error: error); }
+            catch (InvalidOperationException error) { return DataResults.Of(stale, phase, error: error); }
             // Once admitted, track the actual disk result even if the caller cancels or
             // the actor changes. Never suppress a durable snapshot or transfer its owner.
             var result = await PublishInOrder(accepted, Guid.Empty, cause);
             Check();
-            if (result.Code == DataCode.CommittedLocal && !Cloud.OwnsDecision(plan))
-                return new DataResult(result.Code, result.Phase,
-                    detail: "Committed locally for the prior session. Reconcile before any further cloud action.");
             return result;
         }
 

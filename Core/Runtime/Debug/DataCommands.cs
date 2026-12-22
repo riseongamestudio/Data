@@ -42,7 +42,7 @@ namespace RiseOn.Data {
                         var detached = lease.Read(key);
                         var description = detached.IsSuccess && detached.Bytes != null
                             ? key.Describe(detached.Schema, detached.Bytes) + "\nDigest: " + detached.Digest
-                            : detached.Code + " / " + detached.Phase;
+                            : detached.ToString();
                         if (lease.IsCurrent) {
                             displayedLease = lease;
                             snapshot.value = description;

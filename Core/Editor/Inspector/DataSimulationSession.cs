@@ -2,6 +2,7 @@
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using RiseOn.Core;
 
 namespace RiseOn.Data.Editor {
     internal enum DataSimulationFault { None, DiskFull, ReadDenied, InterruptPromotion }
@@ -14,7 +15,7 @@ namespace RiseOn.Data.Editor {
         private readonly StoreFiles files;
         private SaveSetCodec codec;
         private SaveSetStore store;
-        private Task<DataResult> opening;
+        private Task<Result<DataCode>> opening;
         private Task closing;
 
         internal DataSimulationSession(DataSimulationFault fault) {
@@ -26,11 +27,11 @@ namespace RiseOn.Data.Editor {
             } };
         }
 
-        internal Task<DataResult> OpenAsync(CancellationToken token = default) {
+        internal Task<Result<DataCode>> OpenAsync(CancellationToken token = default) {
             if (closing != null) throw new InvalidOperationException("The simulation session is closing.");
             return opening ??= OpenCoreAsync(token);
         }
-        private async Task<DataResult> OpenCoreAsync(CancellationToken token) {
+        private async Task<Result<DataCode>> OpenCoreAsync(CancellationToken token) {
             Directory.CreateDirectory(root);
             codec = SaveSetCodec.Portable(new byte[32], GameId, KeyId, Budget);
             var catalog = DataCatalog.Provision();
@@ -41,13 +42,13 @@ namespace RiseOn.Data.Editor {
         }
 
         internal CommittedSnapshot Read(DataKey key) => store == null || !store.Ready
-            ? new CommittedSnapshot(new DataResult(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default), null)
+            ? new CommittedSnapshot(DataResults.Of(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default), null)
             : store.SnapshotCurrent(key);
 
-        internal Task<DataResult<DataCommit>> Save(DataKey key, object model, LocalVersion expected) =>
+        internal Task<Result<DataCommit, DataCode>> Save(DataKey key, object model, LocalVersion expected) =>
             store.ImportPart(key, key.CurrentSchema, key.Encode(model), expected, "InspectorSimulation", CancellationToken.None);
 
-        internal Task<DataResult<DataCommit>> Reset(DataKey key, LocalVersion expected) {
+        internal Task<Result<DataCommit, DataCode>> Reset(DataKey key, LocalVersion expected) {
             var receipt = Guid.NewGuid().ToString("N");
             foreach (var suffix in new[] { "", ".bak" }) {
                 var source = PathFor(suffix);
@@ -55,7 +56,7 @@ namespace RiseOn.Data.Editor {
             }
             return store.ResetAsync(key, expected);
         }
-        internal Task<DataResult> FlushAsync() => store.FlushAsync();
+        internal Task<Result<DataCode>> FlushAsync() => store.FlushAsync();
         internal Task CloseAsync() => closing ??= CloseCoreAsync();
         private async Task CloseCoreAsync() {
             // Window teardown may arrive while Open/Recovery is awaiting IO. Drain it first.

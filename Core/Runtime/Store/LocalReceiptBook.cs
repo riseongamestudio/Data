@@ -1,4 +1,5 @@
 ﻿﻿using System;
+using RiseOn.Core;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -105,12 +106,12 @@ namespace RiseOn.Data {
         // An authenticated local receipt transaction shares the whole-set writer.
         // The namespace token prevents overwriting a receipt read before a competing
         // receipt; the exact SaveSet reference also fences intervening content writes.
-        internal async Task<DataResult<MetadataVersion>> UpdateReceiptAsync(DataKey key, string name,
+        internal async Task<Result<MetadataVersion, DataCode>> UpdateReceiptAsync(DataKey key, string name,
             byte[] bytes, MetadataVersion expected, Func<bool> current, CancellationToken token) {
             Check();
             var slot = key?.Id ?? Guid.Empty;
-            DataResult<MetadataVersion> Deny(DataCode code, string detail = null) =>
-                new DataResult<MetadataVersion>(code, DataPhase.Metadata, slot, detail: detail);
+            Result<MetadataVersion, DataCode> Deny(DataCode code, string detail = null) =>
+                DataResults.With<MetadataVersion>(code, DataPhase.Metadata, slot, detail: detail, operation: "UpdateMetadataAsync");
             if (current == null || !current() || !Ready || !catalog.Current) return Deny(DataCode.ExternalChange);
             if (!catalog.Has(key)) return Deny(DataCode.InvalidKey);
             if (!LocalReceiptBook.ValidName(name) || bytes == null) return Deny(DataCode.InvalidModel);
@@ -124,9 +125,9 @@ namespace RiseOn.Data {
             if (token.IsCancellationRequested) return Deny(DataCode.Canceled);
             // Cancellation after this admission does not erase a durable transaction.
             var result = await Owner.Wait(UpdateBookAsync(basis, encoded));
-            if (!result.IsSuccess) return new DataResult<MetadataVersion>(result.Code, result.Phase, slot, error: result.Error);
+            if (!result.IsSuccess) return Result<MetadataVersion, DataCode>.Failure(result.Code, result.Error);
             if (!current()) return Deny(DataCode.ExternalChange, "Receipt committed for a retired session. Reload before continuing.");
-            return new DataResult<MetadataVersion>(result.Code, DataPhase.Metadata, slot, next);
+            return Result<MetadataVersion, DataCode>.Success(next, result.Code);
         }
     }
 }

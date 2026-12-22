@@ -1,4 +1,5 @@
 ﻿﻿using System;
+using RiseOn.Core;
 using UnityEngine;
 
 namespace RiseOn.Data {
@@ -30,8 +31,8 @@ namespace RiseOn.Data {
             if (current != null) current.StopSession();
         }
 #endif
-        private static void Report(DataResult result) {
-            if (!result.IsSuccess) UnityEngine.Debug.LogError("Data lifecycle " + result.Code + " / " + result.Phase);
+        private static void Report(Result<DataCode> result) {
+            if (!result.IsSuccess) UnityEngine.Debug.LogError("Data lifecycle " + result);
         }
         private void OnApplicationPause(bool paused) {
             if (paused && ReferenceEquals(current, this)) Report(DataSdk.PauseOwned(PauseBudgetMs));

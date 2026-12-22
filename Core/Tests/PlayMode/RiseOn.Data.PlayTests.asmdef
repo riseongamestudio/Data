@@ -1,6 +1,7 @@
 {
   "name": "RiseOn.Data.PlayTests",
   "references": [
+    "RiseOn.Core",
     "RiseOn.Data",
     "RiseOn.Data.TestSupport",
     "UniTask"

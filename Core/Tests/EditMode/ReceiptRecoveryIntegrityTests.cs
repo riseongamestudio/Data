@@ -108,9 +108,9 @@ namespace RiseOn.Data.Tests {
             var update = new Model { Coins = 10 };
             var rejected = context.Complete(first.SaveAsync(key, update, version));
             Assert.AreEqual(DataCode.BudgetExceeded, rejected.Code);
-            Assert.AreEqual(DataPhase.Envelope, rejected.Phase);
+            StringAssert.StartsWith("Envelope: ", rejected.Error.Message);
             Assert.IsFalse(rejected.IsSuccess);
-            var error = (SaveBudgetExceededException)rejected.Error;
+            var error = (SaveBudgetExceededException)rejected.Error.Exception;
             Assert.AreEqual(4107L, error.RequiredBytes);
             Assert.AreEqual(4096, error.LimitBytes);
             Assert.AreEqual(DataCode.BudgetExceeded, context.Complete(first.FlushAsync()).Code);
@@ -142,8 +142,8 @@ namespace RiseOn.Data.Tests {
             stores.Add(store);
             var result = context.Complete(store.OpenAsync());
             Assert.AreEqual(DataCode.BudgetExceeded, result.Code);
-            Assert.AreEqual(DataPhase.Read, result.Phase);
-            Assert.AreEqual(primary.Length, ((SaveBudgetExceededException)result.Error).RequiredBytes);
+            StringAssert.StartsWith("Read: ", result.Error.Message);
+            Assert.AreEqual(primary.Length, ((SaveBudgetExceededException)result.Error.Exception).RequiredBytes);
             Assert.IsFalse(store.Ready);
             Assert.IsNull(store.RecoveryOrigin);
             Assert.AreEqual(0, writes);
@@ -160,8 +160,8 @@ namespace RiseOn.Data.Tests {
             var before = store.Current;
             var result = context.Complete(store.UpdateReceiptAsync(key, "probe", new byte[4096], default, () => true, default));
             Assert.AreEqual(DataCode.BudgetExceeded, result.Code);
-            Assert.AreEqual(DataPhase.Envelope, result.Phase);
-            Assert.Greater(((SaveBudgetExceededException)result.Error).RequiredBytes, 4096);
+            StringAssert.StartsWith("Envelope: ", result.Error.Message);
+            Assert.Greater(((SaveBudgetExceededException)result.Error.Exception).RequiredBytes, 4096);
             Assert.AreEqual(0, writes);
             Assert.AreSame(before, store.Current);
             Assert.AreEqual(DataCode.BudgetExceeded, context.Complete(store.FlushAsync()).Code);
@@ -241,7 +241,7 @@ namespace RiseOn.Data.Tests {
             var before = Snapshot(); var store = Store();
             var result = context.Complete(store.OpenAsync());
             Assert.That(result.Code, Is.EqualTo(DataCode.UnsupportedSchema), result.ToString());
-            Assert.That(result.Phase, Is.EqualTo(DataPhase.Read));
+            Assert.That(result.Error.Message, Does.StartWith("Read: "));
             Assert.That(store.Ready, Is.False); Assert.That(store.Current, Is.Null);
             Assert.That(contract.Validations, Is.EqualTo(route == 2 ? 1 : 0), "Rejected receipt reached a game contract.");
             Unchanged(before);

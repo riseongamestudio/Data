@@ -5,6 +5,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
+using RiseOn.Core;
 using RiseOn.Data;
 
 namespace RiseOn.Data.Cloud.Tests {
@@ -61,7 +62,7 @@ namespace RiseOn.Data.Cloud.Tests {
         }
 
         private static async Task CloseOwnerAsync() {
-            var close = (Task<DataResult>)typeof(DataSdk).GetMethod("CloseSetAsync", HiddenStatic).Invoke(null, null);
+            var close = (Task<Result<DataCode>>)typeof(DataSdk).GetMethod("CloseSetAsync", HiddenStatic).Invoke(null, null);
             var result = await close;
             Assert.IsTrue(result.IsSuccess, result.ToString());
         }

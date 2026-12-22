@@ -1,3 +1,4 @@
+using Cysharp.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -199,12 +200,12 @@ namespace RiseOn.Data.Tests {
                 DataSdk.RegisterSaveSet(() => (current, DataTestFixture.PortableCodec(), DataCatalog.Provision()), () => old);
                 Assert.AreEqual(DataCode.UpgradeRequired, pump.Run(DataSdk.OpenAsync(CancellationToken.None)).Code);
                 Assert.IsNull(DataSdk.Active);
-                var adopted = pump.Run(DataSdk.AdoptPerKeyAsync(keys.Select(k => k.Id).ToArray()));
+                var adopted = pump.Run(DataSdk.AdoptPerKeyAsync(keys.Select(k => k.Id).ToArray()).AsTask());
                 Assert.AreEqual(DataCode.Imported, adopted.Code, adopted.Error?.ToString() ?? adopted.ToString());
                 Assert.IsNull(DataSdk.Active); Preserved();
                 Assert.AreEqual(DataCode.Loaded, pump.Run(DataSdk.OpenAsync(CancellationToken.None)).Code);
                 Assert.AreEqual(900, DataSdk.Load(progress).Value.Coins); Assert.AreEqual(9, DataSdk.Load(awards).Value.Unlocked);
-                Assert.AreEqual(DataCode.ExternalChange, pump.Run(DataSdk.AdoptPerKeyAsync(keys.Select(k => k.Id).ToArray())).Code);
+                Assert.AreEqual(DataCode.ExternalChange, pump.Run(DataSdk.AdoptPerKeyAsync(keys.Select(k => k.Id).ToArray()).AsTask()).Code);
                 Assert.IsTrue(pump.Run(DataSdk.CloseSetAsync()).IsSuccess);
                 Assert.AreEqual(DataCode.Loaded, pump.Run(DataSdk.OpenAsync(CancellationToken.None)).Code);
                 Assert.AreEqual(900, DataSdk.Load(progress).Value.Coins); Preserved();

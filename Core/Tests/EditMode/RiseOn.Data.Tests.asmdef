@@ -1,6 +1,8 @@
 {
   "name": "RiseOn.Data.Tests",
   "references": [
+    "RiseOn.Core",
+    "UniTask",
     "RiseOn.Data",
     "RiseOn.Data.Editor",
     "RiseOn.Core.Editor",

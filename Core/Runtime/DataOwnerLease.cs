@@ -22,9 +22,9 @@ namespace RiseOn.Data {
 
         /// <summary>Reads detached authenticated model bytes without opening a writer.</summary>
         public CommittedSnapshot Read(DataKey key) {
-            if (!IsCurrent) return new CommittedSnapshot(new DataResult(DataCode.ExternalChange, DataPhase.Version, key?.Id ?? default), null);
+            if (!IsCurrent) return new CommittedSnapshot(DataResults.Of(DataCode.ExternalChange, DataPhase.Version, key?.Id ?? default), null);
             var snapshot = store.SnapshotCurrent(key);
-            return IsCurrent ? snapshot : new CommittedSnapshot(new DataResult(DataCode.ExternalChange, DataPhase.Version, key?.Id ?? default), null);
+            return IsCurrent ? snapshot : new CommittedSnapshot(DataResults.Of(DataCode.ExternalChange, DataPhase.Version, key?.Id ?? default), null);
         }
 
         public void Dispose() { disposed = true; }

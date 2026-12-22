@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
+using RiseOn.Core;
 using UnityEngine;
 
 namespace RiseOn.Data {
@@ -17,14 +19,14 @@ namespace RiseOn.Data {
         private static bool OwnsRoster => !revoked && DataCatalog.Owns(registration);
         private static bool CurrentSession(SaveSetBoot host) => host != null && gate == host && host.OnOwner && OwnsRoster;
         private static SaveSetCodec codec;
-        private static Task<DataResult> drain;
+        private static Task<Result<DataCode>> drain;
         private static bool ending, destroying;
         private static SaveSetBoot priorFence;
         private static bool PriorLifecycle => gate != null && ReferenceEquals(priorFence, gate)
             && gate.Owner.OriginalThread && !gate.Owner.Recovering && gate.Owner.Released;
-        private static DataResult ObservePrior() => gate.Owner.Settled && drain?.Status == TaskStatus.RanToCompletion
+        private static Result<DataCode> ObservePrior() => gate.Owner.Settled && drain?.Status == TaskStatus.RanToCompletion
             ? drain.GetAwaiter().GetResult()
-            : new DataResult(DataCode.ExternalChange, DataPhase.Flush, detail: "Prior retirement pending.");
+            : DataResults.Of(DataCode.ExternalChange, DataPhase.Flush, detail: "Prior retirement pending.", operation: "FlushAsync");
         internal static SaveSetOwner SessionOwner => gate?.Owner;
 
         public static DataOwnerLease AcquireOwnerLease() {
@@ -34,16 +36,16 @@ namespace RiseOn.Data {
         }
 
         // No Auth callbacks here. A pause only seals already admitted local edits.
-        internal static DataResult PauseOwned(int milliseconds) {
+        internal static Result<DataCode> PauseOwned(int milliseconds) {
             if (milliseconds < 0) throw new ArgumentOutOfRangeException(nameof(milliseconds));
             if (PriorLifecycle) return ObservePrior();
             if (gate != null && !gate.OnOwner) throw new InvalidOperationException("Pause Data on its owning context.");
-            if (ending || gate?.Store == null) return new DataResult(DataCode.Success, DataPhase.Flush);
+            if (ending || gate?.Store == null) return DataResults.Of(DataCode.Success, DataPhase.Flush);
             return gate.Pause(milliseconds);
         }
         // Retire while the original context is still valid. Never start a new boot
         // from late game callbacks before the next SubsystemRegistration.
-        internal static DataResult RetireOwned(int milliseconds) {
+        internal static Result<DataCode> RetireOwned(int milliseconds) {
             if (milliseconds < 0) throw new ArgumentOutOfRangeException(nameof(milliseconds));
             if (PriorLifecycle) {
                 ending = true;
@@ -55,12 +57,12 @@ namespace RiseOn.Data {
             ending = true;
             Revoke();
             if ((host != null && !host.Owner.Drain(milliseconds)) || busy || (gate != null && drain?.IsCompleted != true))
-                return new DataResult(DataCode.ExternalChange, DataPhase.Flush, detail: "Retirement incomplete. Preserve owner and retry.");
+                return DataResults.Of(DataCode.ExternalChange, DataPhase.Flush, detail: "Retirement incomplete. Preserve owner and retry.");
             return RetireAsync().GetAwaiter().GetResult();
         }
         // The awaited stage is published only after it has returned to its caller.
         // Do not surrender a profile factory, an ordinary close or an active user callback.
-        private static Task<DataResult> startup;
+        private static Task<Result<DataCode>> startup;
         internal static void OwnerDestroyed() {
             var host = gate;
             if (!ending || !revoked || destroying || host == null || !host.OnOwner || host.Owner.Released) return;
@@ -74,7 +76,7 @@ namespace RiseOn.Data {
             if ((!busy || host.Interrupted) && drain != null) host.Owner.ReleaseAtDestruction();
             } finally { destroying = false; }
         }
-        private static async Task<DataResult> CloseInterrupted(SaveSetBoot host, Task completed, SaveSetCodec local) {
+        private static async Task<Result<DataCode>> CloseInterrupted(SaveSetBoot host, Task completed, SaveSetCodec local) {
             // Never touch keys until the original IO and the startup state machine unwind.
             await host.Owner.Wait(completed);
             return await host.Owner.Wait(DrainAsync(host, local));
@@ -149,7 +151,8 @@ namespace RiseOn.Data {
                 return null;
             }
         }
-        private static DataResult Fail(DataCode code, string reason) => new DataResult(code, DataPhase.Catalog, detail: reason);
+        private static Result<DataCode> Fail(DataCode code, string reason, [CallerMemberName] string operation = null) =>
+            DataResults.Of(code, DataPhase.Catalog, detail: reason, operation: operation);
         private static void Begin() { stopRequested = false; busy = true; idle = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously); }
         private static void End() { startup = null; busy = false; idle.TrySetResult(true); }
         internal static void Revoke() {
@@ -163,22 +166,22 @@ namespace RiseOn.Data {
         }
         // A revoked host may never be opened again. Retain its fence result for a
         // later close, but destroy only its own keys as soon as its writer drains.
-        private static Task<DataResult> DrainAsync(SaveSetBoot host, SaveSetCodec local) =>
+        private static Task<Result<DataCode>> DrainAsync(SaveSetBoot host, SaveSetCodec local) =>
             FinishDrainAsync(host.Owner, host.CloseAsync(), local);
-        private static async Task<DataResult> FinishDrainAsync(SaveSetOwner loop, Task<DataResult> fence, SaveSetCodec local) {
+        private static async Task<Result<DataCode>> FinishDrainAsync(SaveSetOwner loop, Task<Result<DataCode>> fence, SaveSetCodec local) {
             var result = await loop.Wait(fence);
             local.Dispose();
             return result;
         }
-        private static async Task<DataResult> RetireAsync() {
-            if (gate == null) return new DataResult(DataCode.Success, DataPhase.Flush);
+        private static async Task<Result<DataCode>> RetireAsync() {
+            if (gate == null) return DataResults.Of(DataCode.Success, DataPhase.Flush);
             revoked = true;
             var result = await gate.Owner.Wait(drain ?? DrainAsync(gate, codec));
             codec = null;
             gate = null; drain = null; priorFence = null;
             return result;
         }
-        internal static async Task<DataResult> CloseSetAsync() {
+        internal static async Task<Result<DataCode>> CloseSetAsync() {
             var host = gate;
             if (destroying || host?.Owner.Released == true)
                 return Fail(DataCode.ExternalChange, "Prior retirement must finish before closing.");
@@ -190,7 +193,7 @@ namespace RiseOn.Data {
             Begin();
             try { return await SaveSetOwner.Track(SessionOwner, RetireAsync()); } finally { End(); }
         }
-        internal static async Task<DataResult> OpenAsync(CancellationToken token) {
+        internal static async Task<Result<DataCode>> OpenAsync(CancellationToken token) {
             if (ending) return Fail(DataCode.ExternalChange, "Data is exiting.");
             if (gate?.Owner.Released == true && (!gate.Owner.OriginalThread || gate.Owner.Recovering || (busy && !PriorLifecycle)))
                 return Fail(DataCode.ExternalChange, "The original thread must finish the sealed retirement.");
@@ -227,79 +230,99 @@ namespace RiseOn.Data {
                 return result;
             } catch (Exception e) when (!(e is OutOfMemoryException)) {
                 if (gate != null && !gate.Interrupted) await SaveSetOwner.Track(SessionOwner, RetireAsync());
-                return new DataResult(DataCode.NotInitialized, DataPhase.Catalog, error:e, detail:"Could not initialize save-set profile.");
+                return DataResults.Of(DataCode.NotInitialized, DataPhase.Catalog, error: e, detail: "Could not initialize the save-set profile: " + e.Message);
             } finally { End(); }
         }
         public static LocalRead<T> Load<T>(DataKey<T> key) where T : class {
             var store = Active;
-            if (store == null) return new LocalRead<T>(NotReady(key), default, default, default);
+            if (store == null) return Missed(key);
             var result = store.Load(key);
-            return StillActive(store) ? result : new LocalRead<T>(NotReady(key), default, default, default);
+            return StillActive(store) ? result : Missed(key);
+
+            static LocalRead<T> Missed(DataKey<T> key) => new(NotReady(key, nameof(Load)), default, default, default);
         }
         internal static bool StillActive(SaveSetStore store) =>
             !busy && !revoked && gate?.Store == store && store == Active;
-        // A committed write remains a durable fact even if its host was retired while
-        // publication was queued. Its version belongs only to that original store.
-        private static async Task<DataResult<DataCommit>> Receipt(SaveSetStore store, Task<DataResult<DataCommit>> write) {
-            var result = await store.Owner.Wait(write);
-            if (result.Code != DataCode.CommittedLocal || StillActive(store)) return result;
-            return new DataResult<DataCommit>(result.Code, result.Phase, result.Slot, result.Value,
-                detail: "Committed locally for the prior session. Reload before using the current profile.");
+        // A call made before Data is open waits for the boot step. A boot that did not open Data leaves NotInitialized.
+        private static async UniTask WaitForBootAsync(CancellationToken token) {
+            token.ThrowIfCancellationRequested();
+            if (Active != null || Boot.Result != null) return;
+            try { await Boot.WhenReady(token); }
+            catch (InvalidOperationException) { } // The running boot has no Data step.
         }
-        public static Task<DataResult<DataCommit>> SaveAsync<T>(DataKey<T> key, T snapshot, LocalVersion expected, CancellationToken token = default) where T : class {
+        public static async UniTask<Result<DataCommit, DataCode>> SaveAsync<T>(DataKey<T> key, T snapshot, LocalVersion expected, CancellationToken token = default) where T : class {
+            await WaitForBootAsync(token);
             var store = Active;
-            return store == null ? NotReadyTask<DataCommit>(key) : Receipt(store, store.SaveAsync(key, snapshot, expected, token));
+            if (store == null) return NotReady<DataCommit>(key, nameof(SaveAsync));
+            // A committed write stays a fact even if its session was retired while publication was queued.
+            return Canceled(await store.Owner.Wait(store.SaveAsync(key, snapshot, expected, token)), token);
+        }
+        // Cancellation is an exception on the public surface. A write already accepted still completes.
+        private static TResult Canceled<TResult>(TResult result, CancellationToken token) where TResult : Result<DataCode> {
+            if (result.Code == DataCode.Canceled) token.ThrowIfCancellationRequested();
+            return result;
         }
         /// <summary>Loads, changes and saves one object: <c>await DataSdk.UpdateAsync(DataKeys.Progress, p => p.Level++);</c>
         /// If another save of the same key finishes first, the change runs again on the newer data, so it must only touch the object it gets.</summary>
-        public static async UniTask<DataResult<DataCommit>> UpdateAsync<T>(DataKey<T> key, Action<T> change, CancellationToken token = default) where T : class {
+        public static async UniTask<Result<DataCommit, DataCode>> UpdateAsync<T>(DataKey<T> key, Action<T> change, CancellationToken token = default) where T : class {
             if (key == null) throw new ArgumentNullException(nameof(key));
             if (change == null) throw new ArgumentNullException(nameof(change));
+            await WaitForBootAsync(token);
             while (true) {
                 var read = Load(key);
-                if (!read.IsSuccess) return new DataResult<DataCommit>(read.Code, read.Phase, read.Slot, error: read.Error, detail: read.Detail);
+                if (!read.IsSuccess) return Result<DataCommit, DataCode>.Failure(read.Code, read.Error);
                 var model = read.Value;
                 change(model);
                 var saved = await SaveAsync(key, model, read.Version, token);
                 if (saved.Code != DataCode.StaleLocal) return saved;
             }
         }
-        public static Task<DataResult> FlushAsync(CancellationToken token = default) {
-            if (token.IsCancellationRequested) return Task.FromResult(Fail(DataCode.Canceled, "Flush waiter canceled."));
-            return Active?.FlushAsync() ?? Task.FromResult(NotReady(null));
+        /// <summary>Completes when every save accepted so far is on disk. Canceling stops only the wait.</summary>
+        public static async UniTask<Result<DataCode>> FlushAsync(CancellationToken token = default) {
+            await WaitForBootAsync(token);
+            var store = Active;
+            if (store == null) return NotReady(null, nameof(FlushAsync));
+            return await store.FlushAsync().AsUniTask().AttachExternalCancellation(token);
         }
         public static IDisposable ObserveChanges(IEnumerable<DataKey> keys, Action<DataChange> observer) {
             var store = Active ?? throw new InvalidOperationException("Boot Data before observing changes.");
             return store.ObserveChanges(keys, observer, StillActive);
         }
         public static CommittedSnapshot ReadCommittedBytes(DataKey key, LocalVersion expected) =>
-            Active?.Snapshot(key, expected) ?? new CommittedSnapshot(NotReady(key), null);
+            Active?.Snapshot(key, expected) ?? new CommittedSnapshot(NotReady(key, nameof(ReadCommittedBytes)), null);
 
         // Returns an immutable detached view of the current whole-save-set part.
         // The owner lease is the lifetime fence; this overload intentionally has no write path.
         public static CommittedSnapshot ReadCommittedBytes(DataKey key) {
             using var lease = AcquireOwnerLease();
-            return lease?.Read(key) ?? new CommittedSnapshot(NotReady(key), null);
+            return lease?.Read(key) ?? new CommittedSnapshot(NotReady(key, nameof(ReadCommittedBytes)), null);
         }
-        public static DataResult<byte[]> EncodeSnapshot<T>(DataKey<T> key, T snapshot) where T : class =>
-            Active?.ConvertModel(key, () => key.Encode(snapshot)) ?? new DataResult<byte[]>(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default);
-        public static DataResult<T> DecodeSnapshot<T>(DataKey<T> key, int schema, byte[] bytes) where T : class =>
-            Active?.ConvertModel(key, () => (T)key.Decode(schema, bytes)) ?? new DataResult<T>(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default);
-        public static Task<DataResult<DataCommit>> ImportAsync(DataKey key, int schema, byte[] bytes, LocalVersion expected, string cause, CancellationToken token = default) {
+        public static Result<byte[], DataCode> EncodeSnapshot<T>(DataKey<T> key, T snapshot) where T : class =>
+            Active?.ConvertModel(key, () => key.Encode(snapshot), nameof(EncodeSnapshot)) ?? NotReady<byte[]>(key, nameof(EncodeSnapshot));
+        public static Result<T, DataCode> DecodeSnapshot<T>(DataKey<T> key, int schema, byte[] bytes) where T : class =>
+            Active?.ConvertModel(key, () => (T)key.Decode(schema, bytes), nameof(DecodeSnapshot)) ?? NotReady<T>(key, nameof(DecodeSnapshot));
+        public static async UniTask<Result<DataCommit, DataCode>> ImportAsync(DataKey key, int schema, byte[] bytes, LocalVersion expected, string cause, CancellationToken token = default) {
+            await WaitForBootAsync(token);
             var store = Active;
-            return store == null ? NotReadyTask<DataCommit>(key) : Receipt(store, store.ImportPart(key, schema, bytes, expected, cause, token));
+            if (store == null) return NotReady<DataCommit>(key, nameof(ImportAsync));
+            return Canceled(await store.Owner.Wait(store.ImportPart(key, schema, bytes, expected, cause, token)), token);
         }
-        public static Task<DataResult<MetadataVersion>> UpdateMetadataAsync(DataKey key, string metadataNamespace, byte[] bytes, MetadataVersion expected, CancellationToken token = default) {
+        public static async UniTask<Result<MetadataVersion, DataCode>> UpdateMetadataAsync(DataKey key, string metadataNamespace, byte[] bytes, MetadataVersion expected, CancellationToken token = default) {
+            await WaitForBootAsync(token);
             var store = Active;
-            return store == null ? NotReadyTask<MetadataVersion>(key) :
-                store.UpdateReceiptAsync(key, metadataNamespace, bytes, expected, () => StillActive(store), token);
+            if (store == null) return NotReady<MetadataVersion>(key, nameof(UpdateMetadataAsync));
+            return Canceled(await store.Owner.Wait(store.UpdateReceiptAsync(key, metadataNamespace, bytes, expected, () => StillActive(store), token)), token);
         }
-        public static Task<DataResult<DataCommit>> ResetAsync(DataKey key, LocalVersion expected, CancellationToken token = default) {
+        public static async UniTask<Result<DataCommit, DataCode>> ResetAsync(DataKey key, LocalVersion expected, CancellationToken token = default) {
+            await WaitForBootAsync(token);
             var store = Active;
-            return store == null ? NotReadyTask<DataCommit>(key) : Receipt(store, store.ResetAsync(key, expected, token));
+            if (store == null) return NotReady<DataCommit>(key, nameof(ResetAsync));
+            return Canceled(await store.Owner.Wait(store.ResetAsync(key, expected, token)), token);
         }
-        private static DataResult NotReady(DataKey key) => new DataResult(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default);
-        private static Task<DataResult<T>> NotReadyTask<T>(DataKey key) => Task.FromResult(new DataResult<T>(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default));
+        private static Result<DataCode> NotReady(DataKey key, string operation) =>
+            DataResults.Of(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default, operation: operation);
+        private static Result<T, DataCode> NotReady<T>(DataKey key, string operation) =>
+            DataResults.With<T>(DataCode.NotInitialized, DataPhase.Catalog, key?.Id ?? default, operation: operation);
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         internal static void ResetSession() {
             // Cancellation and detach callbacks run on the dying owner. They may
@@ -319,28 +342,28 @@ namespace RiseOn.Data {
     internal sealed partial class SaveSetStore {
         internal CommittedSnapshot SnapshotCurrent(DataKey key) {
             Check();
-            if (!catalog.Has(key)) return new CommittedSnapshot(new DataResult(DataCode.InvalidKey, DataPhase.Catalog, key?.Id ?? default), null);
+            if (!catalog.Has(key)) return new CommittedSnapshot(DataResults.Of(DataCode.InvalidKey, DataPhase.Catalog, key?.Id ?? default, operation: "ReadCommittedBytes"), null);
             return new CommittedSnapshot(live.Parts[key.Id], versions[key.Id], live.Version, LocalReceiptBook.Read(live.Book).For(key.Id));
         }
 
         internal CommittedSnapshot Snapshot(DataKey key, LocalVersion expected) {
             Check();
-            if (!catalog.Has(key)) return new CommittedSnapshot(new DataResult(DataCode.InvalidKey, DataPhase.Catalog), null);
-            if (versions[key.Id] != expected) return new CommittedSnapshot(new DataResult(DataCode.StaleLocal, DataPhase.Version, key.Id), null);
+            if (!catalog.Has(key)) return new CommittedSnapshot(DataResults.Of(DataCode.InvalidKey, DataPhase.Catalog, operation: "ReadCommittedBytes"), null);
+            if (versions[key.Id] != expected) return new CommittedSnapshot(DataResults.Of(DataCode.StaleLocal, DataPhase.Version, key.Id, operation: "ReadCommittedBytes"), null);
             return new CommittedSnapshot(live.Parts[key.Id], expected, live.Version, LocalReceiptBook.Read(live.Book).For(key.Id));
         }
-        internal DataResult<T> ConvertModel<T>(DataKey key, Func<T> convert) {
+        internal Result<T, DataCode> ConvertModel<T>(DataKey key, Func<T> convert, [CallerMemberName] string operation = null) {
             Check();
-            if (!catalog.Has(key)) return new DataResult<T>(DataCode.InvalidKey, DataPhase.Catalog);
+            if (!catalog.Has(key)) return DataResults.With<T>(DataCode.InvalidKey, DataPhase.Catalog, operation: operation);
             try {
                 var model = convert();
-                return DataSdk.StillActive(this) ? new DataResult<T>(DataCode.Success, DataPhase.Decode, key.Id, model) :
-                    new DataResult<T>(DataCode.ExternalChange, DataPhase.Decode, key.Id);
-            } catch (Exception e) { return new DataResult<T>(e is DataSchemaException ? DataCode.UnsupportedSchema :
-                e is MigrationException ? DataCode.MigrationFailed : DataCode.InvalidModel, DataPhase.Decode, key.Id, error:e); }
+                return DataSdk.StillActive(this) ? DataResults.With(DataCode.Success, DataPhase.Decode, key.Id, model, operation: operation) :
+                    DataResults.With<T>(DataCode.ExternalChange, DataPhase.Decode, key.Id, operation: operation);
+            } catch (Exception e) { return DataResults.With<T>(e is DataSchemaException ? DataCode.UnsupportedSchema :
+                e is MigrationException ? DataCode.MigrationFailed : DataCode.InvalidModel, DataPhase.Decode, key.Id, error: e, operation: operation); }
         }
-        internal Task<DataResult<DataCommit>> ImportPart(DataKey key, int schema, byte[] bytes, LocalVersion expected,
+        internal Task<Result<DataCommit, DataCode>> ImportPart(DataKey key, int schema, byte[] bytes, LocalVersion expected,
             string cause, CancellationToken token) =>
-            Submit(key, expected, () => catalog.Capture(key, key.Decode(schema, bytes)), cause ?? "Import", token);
+            Submit(key, expected, () => catalog.Capture(key, key.Decode(schema, bytes)), cause ?? "Import", token, "ImportAsync");
     }
 }

@@ -40,6 +40,8 @@ var saved = await DataSdk.UpdateAsync(DataKeys.Progress, progress => progress.Le
 if (!saved.IsSuccess) Debug.LogError(saved);
 ```
 
+Awaitable calls return `UniTask<Result<…, DataCode>>` (`RiseOn.Core`). A call made before the boot step has opened Data waits for it. Canceling the token throws `OperationCanceledException`; a save that already started still finishes.
+
 A boot step that needs the save declares `declaration.Requires(DataSdk.Boot)`.
 
 ## Common tasks
@@ -51,7 +53,7 @@ var read = DataSdk.Load(DataKeys.Progress);
 if (read.IsSuccess) levelText.text = "Level " + read.Value.Level;
 ```
 
-`Value` is a copy. Changing it changes nothing until you save.
+`Value` is a copy. Changing it changes nothing until you save. Reading `Value` of a failed result throws.
 
 **Save a value you read earlier.** `SaveAsync` takes the version you read and returns `StaleLocal` if something else saved in between, so that you can decide what to do:
 
@@ -95,14 +97,14 @@ await save.ReopenAsync(); // Reads the file again, like a restart.
 |---|---|---|
 | `Loaded`, `Success`, `CommittedLocal` | It worked | |
 | `Recovered`, `Imported` | It worked, from the backup or your old system | |
-| `NotInitialized` | The boot step has not run or failed | Require `DataSdk.Boot`; see its result |
+| `NotInitialized` | Data is not open: the boot step failed or is not in the boot plan | Require `DataSdk.Boot`; see its result |
 | `StaleLocal` | Something else saved this key first | Load again, or use `UpdateAsync` |
-| `InvalidModel` | The object cannot be saved | Read `Error` |
+| `InvalidModel` | The object cannot be saved | Read `Error.Message` |
 | `BudgetExceeded` | The save is above the size limit | Save less or raise the limit |
 | `WriteFailed`, `ReadFailed` | The device refused, for example a full disk | Tell the player; the last good save stays |
 | `UnsupportedSchema`, `UpgradeRequired` | A newer version of the game wrote this save | Ask the player to update |
-| `MigrationFailed`, `Corrupt`, `RecoveryRequired` | The save cannot be read. It is left in place | Read `Error` and `Detail`, fix the migration |
-| `Canceled` | You canceled the wait. A save that already started still finishes | |
+| `MigrationFailed`, `Corrupt`, `RecoveryRequired` | The save cannot be read. It is left in place | Read `Error.Message` and `Error.Exception`, fix the migration |
+| `Canceled` | Data was retired or closed while a conversion ran | Call it again before boot |
 
 ## Command line
 

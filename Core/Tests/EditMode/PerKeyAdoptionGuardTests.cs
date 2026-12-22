@@ -1,3 +1,4 @@
+using Cysharp.Threading.Tasks;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -238,14 +239,14 @@ namespace RiseOn.Data.Tests {
             }
             Register(); Assert.IsTrue(pump.Run(DataSdk.OpenAsync(CancellationToken.None)).IsSuccess);
             var read = DataSdk.Load(key);
-            Assert.AreEqual(DataCode.CommittedLocal, pump.Run(DataSdk.SaveAsync(key, new Model { Count = 91 }, read.Version)).Code);
-            Assert.IsTrue(pump.Run(DataSdk.FlushAsync()).IsSuccess); Assert.IsTrue(pump.Run(DataSdk.CloseSetAsync()).IsSuccess);
+            Assert.AreEqual(DataCode.CommittedLocal, pump.Run(DataSdk.SaveAsync(key, new Model { Count = 91 }, read.Version).AsTask()).Code);
+            Assert.IsTrue(pump.Run(DataSdk.FlushAsync().AsTask()).IsSuccess); Assert.IsTrue(pump.Run(DataSdk.CloseSetAsync()).IsSuccess);
             Register(); Assert.AreEqual(DataCode.Loaded, pump.Run(DataSdk.OpenAsync(CancellationToken.None)).Code);
             Assert.AreEqual(91, DataSdk.Load(key).Value.Count);
         }
         [Test] public void UpgradeCodeIsAppendedAndNeverSuccessful() {
             Assert.AreEqual(19, (int)DataCode.Unsupported); Assert.AreEqual(20, (int)DataCode.UpgradeRequired);
-            Assert.IsFalse(new DataResult(DataCode.UpgradeRequired, DataPhase.Read).IsSuccess);
+            Assert.IsFalse(DataResults.Of(DataCode.UpgradeRequired, DataPhase.Read).IsSuccess);
         }
     }
 }

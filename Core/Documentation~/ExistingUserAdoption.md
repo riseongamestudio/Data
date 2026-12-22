@@ -9,7 +9,7 @@ directories and the current provisioned security configuration.
 ## Explicit full-roster conversion
 
 `await DataSdk.AdoptPerKeyAsync(IReadOnlyCollection<Guid> expectedKeys,
-CancellationToken cancellation = default)` converts the retained Data RODA v1
+CancellationToken token = default)` converts the retained Data RODA v1
 per-key format. Call it on Unity's owning context after all generated Data
 registrations and profile setup, before starting Data boot, or after a failed
 Data boot has fully returned `UpgradeRequired`. It never releases a usable store;
