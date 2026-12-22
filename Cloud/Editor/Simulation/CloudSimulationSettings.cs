@@ -1,4 +1,4 @@
-using UnityEditor;
+﻿using UnityEditor;
 
 namespace RiseOn.Data.Cloud.Editor {
     internal enum CloudScenario { Online, Offline, NoAnswer, WriteFails, WriteReplyLost }

@@ -1,4 +1,4 @@
-namespace RiseOn.Data.Cloud {
+﻿namespace RiseOn.Data.Cloud {
     public enum DataCloudCode {
         /// <summary>This device and the cloud hold the same progress.</summary>
         Synced,

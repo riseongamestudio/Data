@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace RiseOn.Data.Cloud {
     internal sealed class DataCloudSettings : ScriptableObject {

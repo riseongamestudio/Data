@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using RiseOn.Data.Cloud.Editor;
 using UnityEditor;
 using UnityEngine;

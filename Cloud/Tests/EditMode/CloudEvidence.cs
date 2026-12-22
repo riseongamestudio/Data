@@ -1,4 +1,4 @@
-using RiseOn.Core.TestSupport;
+﻿using RiseOn.Core.TestSupport;
 using System;
 using System.IO;
 using System.Linq;
