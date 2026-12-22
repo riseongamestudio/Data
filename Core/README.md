@@ -2,21 +2,39 @@
 
 Saves the game's objects on the device: encrypted, with a backup, and written so that a crash or a full disk cannot damage the last good save. `com.riseon.data.cloud` adds Play Games and iCloud on top.
 
-## Install
+## Requirements
+
+| Dependency | Installation | Purpose |
+|---|---|---|
+| Unity 6000.7.0f1 or newer | Unity Hub | Editor and builds |
+| [Odin Inspector](https://odininspector.com) 4.1 | By hand from the Asset Store, before this package | Editor controls; every RiseOn package requires it |
+| `com.cysharp.unitask` | Automatic, OpenUPM registry | Async API |
+| `com.riseon.bootstrap` | Automatic, RiseOn registry | Boot steps and startup order |
+| `com.riseon.core` | Automatic, RiseOn registry | Settings pages and shared utilities |
+| `com.riseon.serialization` | Automatic, RiseOn registry | Serialized types in settings |
+| `com.unity.nuget.newtonsoft-json` | Automatic, Unity registry | JSON |
+
+## Installation
+
+Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep the registries and packages the project already has.
 
 <!-- riseon:self-install -->
 ```json
 {
   "scopedRegistries": [
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
-    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames", "com.cysharp"] }
+    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "com.annulusgames"] }
   ],
-  "dependencies": { "com.riseon.data": "5.2.1" }
+  "dependencies": {
+    "com.riseon.data": "5.2.1"
+  }
 }
 ```
 <!-- /riseon:self-install -->
 
-Install Odin Inspector 4.1 from the Asset Store first.
+Git: in Package Manager, choose **Add package from git URL** and enter `https://github.com/riseongamestudio/Data.git?path=/Core`. Keep the registries above: the dependencies come from them.
+
+Local: set the dependency to a `file:` path, `"com.riseon.data": "file:D:/path/to/Data/Core"`. Keep the registries above: the dependencies come from them.
 
 ## Quick start
 

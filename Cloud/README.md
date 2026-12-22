@@ -2,15 +2,45 @@
 
 Keeps the player's `com.riseon.data` saves in Google Play Games (Android) and iCloud (iOS). The game keeps saving with `DataSdk`; this package uploads by itself, and asks the player when two devices have different progress.
 
-## Install
+## Requirements
 
-Add the RiseOn registry with the scopes `com.riseon` and OpenUPM with `com.google`, `com.cysharp` and `com.annulusgames`, then:
+| Dependency | Installation | Purpose |
+|---|---|---|
+| Unity 6000.7.0f1 or newer | Unity Hub | Editor and builds |
+| [Odin Inspector](https://odininspector.com) 4.1 | By hand from the Asset Store, before this package | Editor controls; every RiseOn package requires it |
+| `com.riseon.data` | Automatic, RiseOn registry | Local save |
+| `com.riseon.auth` | Automatic, RiseOn registry | The cloud save belongs to the signed-in player |
+| `com.riseon.bootstrap` | Automatic, RiseOn registry | Boot step |
+| `com.riseon.core` | Automatic, RiseOn registry | Shared utilities |
+| `com.cysharp.unitask` | Automatic, OpenUPM registry | Async API |
+| `com.google.play.games` | Automatic, OpenUPM registry | Google Play Games on Android |
+| `com.unity.nuget.newtonsoft-json` | Automatic, Unity registry | JSON |
+| `com.unity.modules.uielements` | Automatic, built into Unity | Conflict view |
+| `com.unity.modules.androidjni` | Automatic, built into Unity | Android bridge |
 
+Set up `com.riseon.data` and `com.riseon.auth` first.
+
+## Installation
+
+Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep the registries and packages the project already has.
+
+<!-- riseon:self-install -->
 ```json
-"com.riseon.data.cloud": "5.1.6"
+{
+  "scopedRegistries": [
+    { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
+    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
+  ],
+  "dependencies": {
+    "com.riseon.data.cloud": "5.1.6"
+  }
+}
 ```
+<!-- /riseon:self-install -->
 
-Install Odin Inspector 4.1 from the Asset Store first. Set up `com.riseon.data` and `com.riseon.auth`; the cloud save belongs to the player who is signed in with Auth.
+Git: in Package Manager, choose **Add package from git URL** and enter `https://github.com/riseongamestudio/Data.git?path=/Cloud`. Keep the registries above: the dependencies come from them.
+
+Local: set the dependency to a `file:` path, `"com.riseon.data.cloud": "file:D:/path/to/Data/Cloud"`. Keep the registries above: the dependencies come from them.
 
 ## Quick start
 
