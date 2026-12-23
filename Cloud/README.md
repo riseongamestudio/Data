@@ -171,7 +171,7 @@ public sealed class ConflictView : DataCloudConflictView {
 ## Platform setup
 
 - **Android:** in Play Console, open Play Games Services > Configuration and turn on **Saved Games**. Without it every sync returns `Unavailable`.
-- **iOS:** install the Apple GameKit package (macOS only), then set the saved-game container in Apple Build Settings and enable iCloud Documents for the app ID. The player needs iCloud Drive turned on.
+- **iOS:** install the Apple GameKit package (macOS only), then set the saved-game container in Apple Build Settings and enable iCloud Documents for the app ID. Register the app in App Store Connect and turn on Game Center. The player needs iCloud Drive turned on.
 
 ## Test in the Editor
 
@@ -198,7 +198,7 @@ The Editor uses a simulated cloud with the platforms' conflict rules. On the set
 
 **`Offline` on an Android phone that has a connection?** Until the Play Games configuration is published, only its testers can use cloud saves. Add the phone's Google account in Play Console under **Play Games Services > Setup and management > Testers**. A new tester can see a few failed syncs in the first minutes.
 
-**`NotSignedIn` on an iPhone that is signed in to iCloud?** The build has no iCloud container: iCloud is off for the app ID, or the saved-game container in Apple Build Settings is empty. A player gets the same answer when iCloud Drive is off, for the phone or for this game.
+**`NotSignedIn` on an iPhone that is signed in to iCloud?** The build has no iCloud container: iCloud is off for the app ID, or the saved-game container in Apple Build Settings is empty. A player gets the same answer when iCloud Drive is off, for the phone or for this game. It also happens before the app is registered in App Store Connect with Game Center on: until then Game Center has no lasting ID for the player, so there is nothing to keep the save under.
 
 **Does the player lose progress after signing out?** No. The save on the device stays usable and uploads after the next sign-in.
 
