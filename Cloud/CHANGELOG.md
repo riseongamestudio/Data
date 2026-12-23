@@ -11,6 +11,7 @@
 - Fixed: with several kept copies on the platform, the player's choice was never uploaded and the question came back up to 10 times.
 - Google Drive permission is no longer requested.
 - Fixed: on Android the game closed when a save was uploaded.
+- Fixed: an iOS build did not link, because GameKit was missing from the framework that holds the native code.
 - Fixed: on iOS a reinstalled game could start as new, because iCloud lists no saves for about a second after an install.
 - On Android the `Offline` error also names the other cause: an account that is not a tester of an unpublished Play Games configuration.
 - `DataCloudSdk.DescribeSave` adds a line such as "Level 23" to each save in the conflict dialog. This device's save now shows its time.
