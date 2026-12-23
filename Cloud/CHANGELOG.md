@@ -1,5 +1,9 @@
 # Change log
 
+## [6.0.1] - 2026-12-23
+
+- Fixed: when Play Games or GameKit kept two copies and the player chose a cloud copy, the game could go on with the progress of this device until the next sync.
+
 ## [6.0.0] - 2026-12-23
 
 - **Breaking:** the conflict view setting is **Custom Conflict View** (`customConflictView`, also the input name of the settings action); assign it again.

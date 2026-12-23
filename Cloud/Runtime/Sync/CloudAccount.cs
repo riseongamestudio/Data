@@ -67,7 +67,11 @@ namespace RiseOn.Data.Cloud {
             var kind = SetReadKind.ConfirmedAbsent;
             byte[] data = null; byte[][] branches = null;
             // A read can lag behind a write this device already finished. It says nothing about the current cloud save.
-            if (writer.HasReplaced(read.context)) kind = SetReadKind.Unknown;
+            if (writer.HasReplaced(read.context)) {
+                // Except for a save the player just chose: the platform took it, so the game must not go on with the other one.
+                data = ChosenSave();
+                kind = data == null ? SetReadKind.Unknown : SetReadKind.Single;
+            }
             else if (read.copies.Count > 1) {
                 kind = SetReadKind.NativeConflict;
                 // A copy without content cannot be chosen, but the conflict it belongs to still has to be resolved.
@@ -79,6 +83,12 @@ namespace RiseOn.Data.Cloud {
                 throw new CloudFault(DataCloudCode.InvalidCloudSave, error.Message);
             }
             return remote ?? throw new CloudFault(DataCloudCode.SessionChanged, "The player changed while the cloud save was read.");
+        }
+
+        private byte[] ChosenSave() {
+            if (!LocalReceiptBook.HasCloud(Store.Current.Book)) return null;
+            var book = SetCloudBook.Read(Store.Current.Book);
+            return book.Owner == Actor.Owner && book.PendingLocal != Guid.Empty ? writer.Accepted(book.Attempt) : null;
         }
 
         // Platform calls cannot be canceled. A late answer is observed and dropped.
@@ -130,6 +140,7 @@ namespace RiseOn.Data.Cloud {
         public Task<bool> PermanentlyRejectedAsync(string owner, Guid attempt, SetHead payload) =>
             Task.FromResult(!attempts.TryGetValue(attempt, out var known) || known.fate is Fate.NotWritten or Fate.Unknown);
         public Task<byte[]> ReadAppliedAsync(string owner, Guid attempt, SetHead payload, int byteLimit) =>
-            Task.FromResult(attempts.TryGetValue(attempt, out var known) && known.fate == Fate.Accepted ? known.bytes : null);
+            Task.FromResult(Accepted(attempt));
+        internal byte[] Accepted(Guid attempt) => attempts.TryGetValue(attempt, out var known) && known.fate == Fate.Accepted ? known.bytes : null;
     }
 }

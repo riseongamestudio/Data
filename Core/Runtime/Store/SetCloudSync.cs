@@ -233,10 +233,13 @@ namespace RiseOn.Data {
             // Authoritative reads can download or settle an exact pending head
             // independently of conditional write capability.
             if (!book.Pending.Empty) {
-                if (remote.Head.Equals(book.Pending))
-                    return book.PendingLocal != Guid.Empty && book.PendingLocal == local.Version
-                        ? Download(local, remote, book)
-                        : new Decision(SetSyncStep.Acknowledge, local, remote, book.Accept(remote.Head));
+                if (remote.Head.Equals(book.Pending)) {
+                    if (book.PendingLocal == Guid.Empty) return new Decision(SetSyncStep.Acknowledge, local, remote, book.Accept(remote.Head));
+                    if (book.PendingLocal == local.Version) return Download(local, remote, book);
+                    // The game saved again before the chosen cloud save arrived. That progress does not build on
+                    // the choice: forget the known cloud version, so the next plan asks instead of overwriting it.
+                    return new Decision(SetSyncStep.Rejected, local, remote, SetCloudBook.Bind(book.Owner));
+                }
                 // The old head or a missing remote is not proof that a delayed write was rejected.
                 return Stop(SetSyncStep.Uncertain);
             }

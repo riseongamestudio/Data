@@ -1,5 +1,9 @@
 # Change log
 
+## [6.0.2] - 2026-12-23
+
+- Fixed: with Data.Cloud, progress saved right after the player chose the cloud save could overwrite that save. The player is asked again instead.
+
 ## [6.0.1] - 2026-12-23
 
 - Same package content as 6.0.0; the repository contract checks now match it.
