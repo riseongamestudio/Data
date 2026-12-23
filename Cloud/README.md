@@ -198,6 +198,8 @@ The Editor uses a simulated cloud with the platforms' conflict rules. On the set
 
 **`Offline` on an Android phone that has a connection?** Until the Play Games configuration is published, only its testers can use cloud saves. Add the phone's Google account in Play Console under **Play Games Services > Setup and management > Testers**. A new tester can see a few failed syncs in the first minutes.
 
+**`NotSignedIn` on an iPhone that is signed in to iCloud?** The build has no iCloud container: iCloud is off for the app ID, or the saved-game container in Apple Build Settings is empty. A player gets the same answer when iCloud Drive is off, for the phone or for this game.
+
 **Does the player lose progress after signing out?** No. The save on the device stays usable and uploads after the next sign-in.
 
 **Another player signs in on the same phone?** If that player already has a cloud save, the pack asks which progress to keep. The first player's cloud save is not touched.

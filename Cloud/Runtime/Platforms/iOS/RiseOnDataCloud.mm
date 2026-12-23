@@ -47,8 +47,10 @@ static NSString *ROCReadCode(NSError *error) {
     if ([error.domain isEqualToString:GKErrorDomain] && (error.code == GKErrorNotAuthenticated || error.code == GKErrorUbiquityContainerUnavailable)) return @"NotSignedIn";
     return underlying && underlying != error ? ROCReadCode(underlying) : @"Unavailable";
 }
+// Empty answers that were asked again since the start or the last account change.
+static NSInteger rocEmptyReads;
 static void ROCInvalidate(void) {
-    ++rocGeneration;
+    ++rocGeneration; rocEmptyReads = 0;
     UIAlertController *dialog = rocDialog; rocDialog = nil; rocDialogRequest = nil;
     [dialog dismissViewControllerAnimated:YES completion:nil];
     // Invalidate the live managed session before completing its old waiters.
@@ -75,7 +77,14 @@ static void ROCRead(NSString *filename, ROCReadCompletion completed) {
         if (all == nil) { completed(nil, nil, ROCError(@"GameKit returned no enumeration provenance.")); return; }
         NSMutableArray<GKSavedGame *> *games = [NSMutableArray array];
         for (GKSavedGame *game in all) if ([game.name isEqualToString:filename]) [games addObject:game];
-        // An empty list can also mean that iCloud has not caught up yet. GameKit then keeps both saves and reports a conflict.
+        // Just after an install GameKit answers with an empty list for up to a second, although the cloud has a save.
+        if (games.count == 0 && rocEmptyReads < 2) {
+            ++rocEmptyReads;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ ROCRead(filename, completed); });
+            return;
+        }
+        rocEmptyReads = 2;
+        // iCloud can still be behind after that. GameKit then keeps both saves and reports a conflict.
         if (games.count == 0) { completed(@{@"context": @"missing", @"copies": @[]}, games, nil); return; }
         dispatch_group_t group = dispatch_group_create(); NSMutableArray *copies = [NSMutableArray array]; __block NSError *loadError;
         for (GKSavedGame *game in games) {
@@ -121,7 +130,7 @@ extern "C" void ROCCloudCloseView(void) { dispatch_async(dispatch_get_main_queue
     ROCChoose(rocDialog, rocDialogRequest, @"later");
 }); }
 extern "C" void ROCCloudStop(void) {
-    ++rocSession; ++rocGeneration; rocListener = nil;
+    ++rocSession; ++rocGeneration; rocEmptyReads = 0; rocListener = nil;
     // Domain teardown drops native callbacks; managed Dispose completes its own waiters.
     [rocRequests removeAllObjects];
     if (rocObserver) { [GKLocalPlayer.localPlayer unregisterListener:rocObserver]; [NSNotificationCenter.defaultCenter removeObserver:rocObserver]; rocObserver = nil; }
