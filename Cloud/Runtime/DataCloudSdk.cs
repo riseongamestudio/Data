@@ -17,7 +17,6 @@ namespace RiseOn.Data.Cloud {
         private static DataCloudText text;
         // Set by the Editor assembly. Players use the native platforms.
         internal static Func<AuthState, ICloudPlatform> platformFactory = NativePlatform;
-        internal static Func<DataCloudConflict, CancellationToken, UniTask<DataCloudChoice>> editorView;
 
         /// <summary>True once the boot step has run. Local Data is usable before that.</summary>
         public static bool IsReady => sync != null;

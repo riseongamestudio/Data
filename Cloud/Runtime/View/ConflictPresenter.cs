@@ -1,16 +1,31 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using UnityEngine;
+using RiseOn.Core.PlatformKit;
 
 namespace RiseOn.Data.Cloud {
     internal static class ConflictPresenter {
-        internal static async UniTask<DataCloudChoice> ChooseAsync(ICloudPlatform platform, DataCloudConflict conflict, CancellationToken token) {
-            var prefab = DataCloudSettings.Current?.customConflictView;
-            if (prefab == null) {
-                if (DataCloudSdk.editorView != null && Application.isPlaying) return await DataCloudSdk.editorView(conflict, token);
-                using (token.Register(platform.CloseView)) return await platform.ChooseAsync(conflict, DataCloudSdk.Text);
+        // Tests answer in the player's place.
+        internal static Func<DataCloudConflict, CancellationToken, UniTask<DataCloudChoice>> dialog = AskAsync;
+
+        private static async UniTask<DataCloudChoice> AskAsync(DataCloudConflict conflict, CancellationToken token) {
+            var text = DataCloudSdk.Text;
+            var actions = new List<PlatformAlertAction> { Row(text.thisDevice, conflict.ThisDevice) };
+            for (int i = 0; i < conflict.Cloud.Count; i++) actions.Add(Row(text.CloudName(i, conflict.Cloud.Count), conflict.Cloud[i]));
+            actions.Add(new PlatformAlertAction(text.later, PlatformAlertActionStyle.Cancel));
+            int picked = await PlatformAlert.ShowAsync(new PlatformAlertRequest(text.title, text.message, actions), token);
+            return picked == 0 ? DataCloudChoice.ThisDevice : picked == actions.Count - 1 ? DataCloudChoice.Later : DataCloudChoice.Cloud(picked - 1);
+
+            PlatformAlertAction Row(string name, DataCloudCopy copy) {
+                string about = text.Describe(copy);
+                return new PlatformAlertAction(string.IsNullOrEmpty(about) ? name : name + "\n" + about, enabled: copy.IsAvailable);
             }
+        }
+
+        internal static async UniTask<DataCloudChoice> ChooseAsync(DataCloudConflict conflict, CancellationToken token) {
+            var prefab = DataCloudSettings.Current?.customConflictView;
+            if (prefab == null) return await dialog(conflict, token);
             var view = UnityEngine.Object.Instantiate(prefab);
             UnityEngine.Object.DontDestroyOnLoad(view.gameObject);
             // A view the game destroys must not leave the sync waiting.

@@ -1,5 +1,10 @@
 # Change log
 
+## [7.0.0] - 2026-12-23
+
+- **Breaking:** needs RiseOn.Bootstrap 9. What happens when the step fails is now chosen in the step's own settings on the Bootstrap page. The default is to continue, as before.
+- The conflict dialog uses RiseOn.Core.PlatformKit, the same dialog in the Editor and on both platforms.
+
 ## [6.0.1] - 2026-12-23
 
 - Fixed: when Play Games or GameKit kept two copies and the player chose a cloud copy, the game could go on with the progress of this device until the next sync.

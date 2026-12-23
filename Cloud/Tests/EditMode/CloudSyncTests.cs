@@ -28,6 +28,7 @@ namespace RiseOn.Data.Cloud.Tests {
         private double now;
         private int prompts;
         private Func<DataCloudConflict, DataCloudChoice> answer;
+        private Func<DataCloudConflict, CancellationToken, UniTask<DataCloudChoice>> dialog;
         private AuthState priorAuth;
         private long generation = 100;
 
@@ -43,8 +44,11 @@ namespace RiseOn.Data.Cloud.Tests {
             settings.rootMaterialHex = "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"; settings.saveBudget = 65536; settings.bindToDevice = false;
             priorAuth = (AuthState)AuthField("initial").GetValue(null);
             scenario = CloudScenario.Online; now = 1000; prompts = 0; answer = _ => DataCloudChoice.Later;
+            dialog = ConflictPresenter.dialog;
+            ConflictPresenter.dialog = (conflict, _) => { ++prompts; return UniTask.FromResult(answer(conflict)); };
         }
         [TearDown] public void TearDown() {
+            ConflictPresenter.dialog = dialog;
             sync?.Dispose(); sync = null;
             AuthField("initial").SetValue(null, priorAuth);
             ResetData();
@@ -77,9 +81,7 @@ namespace RiseOn.Data.Cloud.Tests {
             });
             var opened = await DataSdk.OpenAsync(default);
             Assert.That(opened.IsSuccess, opened.ToString());
-            sync = new CloudSync(_ => cloud = new SimulatedCloud(() => player, () => scenario, Path.Combine(root, "cloud")) {
-                Choose = conflict => { ++prompts; return Task.FromResult(answer(conflict)); }
-            }, () => now, 10, 60) { settings = () => settings };
+            sync = new CloudSync(_ => cloud = new SimulatedCloud(() => player, () => scenario, Path.Combine(root, "cloud")), () => now, 10, 60) { settings = () => settings };
         }
         private int Level => DataSdk.Load(key).Value.Level;
         private async Task Save(int level) {

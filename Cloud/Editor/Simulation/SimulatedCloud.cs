@@ -18,7 +18,6 @@ namespace RiseOn.Data.Cloud.Editor {
         internal int Reads { get; private set; }
         internal int Writes { get; private set; }
         internal Action BeforeWrite;
-        internal Func<DataCloudConflict, Task<DataCloudChoice>> Choose;
         public event Action Changed;
         internal SimulatedCloud(Func<string> player, Func<CloudScenario> scenario, string folder = DefaultFolder) { this.player = player; this.scenario = scenario; this.folder = folder; }
 
@@ -64,8 +63,6 @@ namespace RiseOn.Data.Cloud.Editor {
             Changed?.Invoke();
         }
         internal static void Clear(string folder = DefaultFolder) { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
-        public Task<DataCloudChoice> ChooseAsync(DataCloudConflict conflict, DataCloudText text) => Choose?.Invoke(conflict) ?? Task.FromResult(DataCloudChoice.Later);
-        public void CloseView() { }
         public void Dispose() { disposed = true; }
     }
 }

@@ -49,7 +49,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.data.cloud": "6.0.1"
+    "com.riseon.data.cloud": "7.0.0"
   }
 }
 ```
@@ -164,7 +164,7 @@ public sealed class ConflictView : DataCloudConflictView {
 
 | Setting | Default |
 |---|---|
-| Custom Conflict View | Empty uses the built-in view, the native dialog |
+| Custom Conflict View | Empty uses the device's own dialog |
 | Dialog words | English. To translate, set `DataCloudSdk.Text` when the language changes |
 | Upload delay | 10 seconds after the last save, 60 seconds at most while the game keeps saving |
 

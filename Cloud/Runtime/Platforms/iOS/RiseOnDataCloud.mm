@@ -1,11 +1,9 @@
 #import <Foundation/Foundation.h>
 #import <GameKit/GameKit.h>
-#import <UIKit/UIKit.h>
 #import <CommonCrypto/CommonDigest.h>
 
 typedef void (*ROCCloudCallback)(int, const char *);
 static ROCCloudCallback rocListener;
-static UIAlertController *rocDialog;
 @interface ROCCloudRequest : NSObject
 @property(nonatomic) int operation;
 @property(nonatomic) ROCCloudCallback callback;
@@ -13,7 +11,6 @@ static UIAlertController *rocDialog;
 @end
 @implementation ROCCloudRequest
 @end
-static ROCCloudRequest *rocDialogRequest;
 static NSMutableDictionary<NSNumber *, ROCCloudRequest *> *rocRequests;
 static NSUInteger rocSession;
 static NSUInteger rocGeneration;
@@ -51,8 +48,6 @@ static NSString *ROCReadCode(NSError *error) {
 static NSInteger rocEmptyReads;
 static void ROCInvalidate(void) {
     ++rocGeneration; rocEmptyReads = 0;
-    UIAlertController *dialog = rocDialog; rocDialog = nil; rocDialogRequest = nil;
-    [dialog dismissViewControllerAnimated:YES completion:nil];
     // Invalidate the live managed session before completing its old waiters.
     if (rocListener) rocListener(0, "{}");
     for (ROCCloudRequest *request in rocRequests.allValues) {
@@ -111,31 +106,11 @@ static void ROCRead(NSString *filename, ROCReadCompletion completed) {
         });
     }];
 }
-static UIViewController *ROCPresenter(void) {
-    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) if (scene.activationState == UISceneActivationStateForegroundActive && [scene isKindOfClass:UIWindowScene.class]) {
-        for (UIWindow *window in ((UIWindowScene *)scene).windows) if (window.isKeyWindow) {
-            UIViewController *controller = window.rootViewController; while (controller.presentedViewController) controller = controller.presentedViewController; return controller;
-        }
-    }
-    return nil;
-}
-static void ROCChoose(UIAlertController *dialog, ROCCloudRequest *request, NSString *choice) {
-    [dialog dismissViewControllerAnimated:YES completion:^{
-        if (rocDialog == dialog) { rocDialog = nil; rocDialogRequest = nil; }
-        ROCFinish(request, choice, nil, nil);
-    }];
-}
-extern "C" void ROCCloudCloseView(void) { dispatch_async(dispatch_get_main_queue(), ^{
-    if (rocDialog == nil) return;
-    ROCChoose(rocDialog, rocDialogRequest, @"later");
-}); }
 extern "C" void ROCCloudStop(void) {
     ++rocSession; ++rocGeneration; rocEmptyReads = 0; rocListener = nil;
     // Domain teardown drops native callbacks; managed Dispose completes its own waiters.
     [rocRequests removeAllObjects];
     if (rocObserver) { [GKLocalPlayer.localPlayer unregisterListener:rocObserver]; [NSNotificationCenter.defaultCenter removeObserver:rocObserver]; rocObserver = nil; }
-    UIAlertController *dialog = rocDialog; rocDialog = nil; rocDialogRequest = nil;
-    [dialog dismissViewControllerAnimated:NO completion:nil];
 }
 extern "C" void ROCCloudRun(int operation, const char *name, const char *arguments, ROCCloudCallback callback) {
     NSString *method = [NSString stringWithUTF8String:name]; NSData *data = [[NSString stringWithUTF8String:arguments] dataUsingEncoding:NSUTF8StringEncoding];
@@ -153,20 +128,6 @@ extern "C" void ROCCloudRun(int operation, const char *name, const char *argumen
         ROCCloudRequest *request = [ROCCloudRequest new]; request.operation = operation; request.callback = callback;
         rocRequests[@(operation)] = request;
         if (requestGeneration != rocGeneration) { ROCFinish(request, nil, ROCError(@"The iCloud account changed."), @"SessionChanged"); return; }
-        if ([method isEqualToString:@"choose"]) {
-            UIViewController *presenter = ROCPresenter();
-            if (rocDialog || presenter == nil || [presenter isKindOfClass:UIAlertController.class]) { ROCFinish(request, nil, ROCError(@"Native dialog is busy or unavailable."), @"ViewError"); return; }
-            NSArray *clouds = input[@"cloud"]; NSDictionary *device = input[@"local"];
-            NSString *(^row)(NSDictionary *) = ^NSString *(NSDictionary *save) { return [save[@"detail"] length] ? [NSString stringWithFormat:@"%@ · %@", save[@"name"], save[@"detail"]] : save[@"name"]; };
-            UIAlertController *dialog = [UIAlertController alertControllerWithTitle:input[@"title"] message:input[@"message"] preferredStyle:UIAlertControllerStyleAlert]; rocDialog = dialog; rocDialogRequest = request; __weak UIAlertController *weakDialog = dialog;
-            UIAlertAction *local = [UIAlertAction actionWithTitle:row(device) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { ROCChoose(weakDialog, request, @"local"); }]; local.enabled = [device[@"available"] boolValue]; [dialog addAction:local];
-            for (NSUInteger index = 0; index < clouds.count; index++) {
-                UIAlertAction *cloud = [UIAlertAction actionWithTitle:row(clouds[index]) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { ROCChoose(weakDialog, request, [@(index) stringValue]); }];
-                cloud.enabled = [clouds[index][@"available"] boolValue]; [dialog addAction:cloud];
-            }
-            [dialog addAction:[UIAlertAction actionWithTitle:input[@"later"] style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) { ROCChoose(weakDialog, request, @"later"); }]];
-            [presenter presentViewController:dialog animated:YES completion:nil]; return;
-        }
         GKLocalPlayer *signedIn = GKLocalPlayer.localPlayer;
         if (!signedIn.isAuthenticated) { ROCFinish(request, nil, ROCError(@"The player is not signed in to Game Center."), @"NotSignedIn"); return; }
         if (!ROCSignedInToICloud()) { ROCFinish(request, nil, ROCError(@"The device is not signed in to iCloud, or iCloud Drive is off."), @"NotSignedIn"); return; }

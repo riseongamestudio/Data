@@ -111,7 +111,7 @@ namespace RiseOn.Data.Cloud {
             if (!disposed && !syncing && !needsSync && SignedIn && clock() >= retryAt && Unsynced) _ = SyncAsync(SyncMode.Background, null, default);
         }
 
-        internal async Task<Result<DataCloudCode>> SyncAsync(SyncMode mode, Func<CancellationToken, UniTask<IDisposable>> beforeDialog, CancellationToken token) {
+        internal async Task<Result<DataCloudCode>> SyncAsync(SyncMode mode, Func<IDisposable> beforeDialog, CancellationToken token) {
             var prior = tail;
             var done = new TaskCompletionSource<bool>();
             tail = done.Task;
@@ -159,7 +159,7 @@ namespace RiseOn.Data.Cloud {
         private static Result<DataCloudCode> Fail(CloudFault fault) => Result<DataCloudCode>.Failure(fault.code, new ResultError(nameof(SyncAsync), fault.Message, fault.domain, fault.nativeCode));
         private static Result<DataCloudCode> Synced => Result<DataCloudCode>.Success(DataCloudCode.Synced);
 
-        private async Task<Result<DataCloudCode>> RunAsync(SyncMode mode, Func<CancellationToken, UniTask<IDisposable>> beforeDialog, CancellationToken token) {
+        private async Task<Result<DataCloudCode>> RunAsync(SyncMode mode, Func<IDisposable> beforeDialog, CancellationToken token) {
             var store = Observe();
             if (store == null) return Fail(DataCloudCode.NotReady, "Data is not open.");
             var state = AuthSdk.State;
@@ -227,7 +227,7 @@ namespace RiseOn.Data.Cloud {
             : Result<DataCloudCode>.Failure(DataCloudCode.LocalError, new ResultError(nameof(SyncAsync), result.ToString(), exception: result.Error.Exception));
 
         private static async Task<SetCloudSync.Decision> AskAsync(CloudAccount account, SetCloudSync.Decision conflict, SetCloudSync.Remote remote,
-            Func<CancellationToken, UniTask<IDisposable>> beforeDialog, CancellationToken token) {
+            Func<IDisposable> beforeDialog, CancellationToken token) {
             var store = account.Store;
             var info = account.LastRead.copies;
             DataCloudCopy[] copies;
@@ -238,8 +238,8 @@ namespace RiseOn.Data.Cloud {
                 copies = issues.Select((issue, i) => new DataCloudCopy(remote.Branches[i].Value, info[i].savedUtc, info[i].device, issue == null)).ToArray();
             }
             DataCloudChoice choice;
-            using (beforeDialog == null ? null : await beforeDialog(token)) {
-                try { choice = await ConflictPresenter.ChooseAsync(account.Platform, new DataCloudConflict(new DataCloudCopy(store.Current, store.WrittenUtc, null, true), copies), token); }
+            using (beforeDialog?.Invoke()) {
+                try { choice = await ConflictPresenter.ChooseAsync(new DataCloudConflict(new DataCloudCopy(store.Current, store.WrittenUtc, null, true), copies), token); }
                 catch (Exception error) when (error is not (OperationCanceledException or CloudFault or OutOfMemoryException)) {
                     UnityEngine.Debug.LogException(error);
                     throw new CloudFault(DataCloudCode.ViewError, error.Message);

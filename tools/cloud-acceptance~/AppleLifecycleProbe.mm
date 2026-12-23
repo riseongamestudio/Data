@@ -98,16 +98,6 @@ static void WriteProbe(BOOL dispatch) {
         });
     });
 }
-static void DialogProbe(void) {
-    ROCCloudRun(2, "choose", "{\"title\":\"Probe\",\"local\":\"Device\",\"available\":true,\"cloud\":[{\"text\":\"Cloud\",\"available\":true}]}", Result);
-    Later(^{ Check(rocDialog != nil, @"Native dialog is held"); UIAlertController *dialog = rocDialog; ROCCloudRequest *request = rocDialogRequest;
-        [rocObserver identityChanged:nil];
-        Later(^{ Check([responses[@"2"][@"error"][@"code"] isEqualToString:@"StaleContext"], @"Dialog identity change completes stale");
-            Check(rocDialog == nil, @"Invalidated dialog released"); ROCChoose(dialog, request, @"local");
-            Later(^{ WriteProbe(NO); });
-        });
-    });
-}
 @interface ProbeDelegate : UIResponder<UIApplicationDelegate>
 @property(nonatomic,strong) UIWindow *window;
 @end
@@ -129,7 +119,7 @@ static void DialogProbe(void) {
             Check(heldRead != nil, @"Read is held"); [rocObserver identityChanged:nil];
             Later(^{ Check([responses[@"1"][@"error"][@"code"] isEqualToString:@"StaleContext"], @"Read identity change completes stale"); NSUInteger count = replies;
                 heldRead(@[], nil); heldRead = nil;
-                Later(^{ Check(replies == count, @"Late read is cleanup only"); DialogProbe(); });
+                Later(^{ Check(replies == count, @"Late read is cleanup only"); WriteProbe(NO); });
             });
         });
     }); return YES;

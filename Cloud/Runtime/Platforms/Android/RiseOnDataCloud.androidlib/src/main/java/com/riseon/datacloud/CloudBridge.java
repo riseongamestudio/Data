@@ -1,7 +1,6 @@
 package com.riseon.datacloud;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.util.Base64;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.games.PlayGames;
@@ -164,53 +163,6 @@ public final class CloudBridge {
             // With more than two devices the next conflict is reported by the next read.
             if (result.isConflict()) throw new Fault("SessionChanged", "Play Games reported another conflict.");
             return Tasks.forResult(null);
-        });
-    }
-
-    private static AlertDialog activeDialog;
-    public static void closeView() {
-        AlertDialog dialog = activeDialog;
-        if (dialog != null && dialog.getOwnerActivity() != null) dialog.getOwnerActivity().runOnUiThread(dialog::cancel);
-    }
-    private static String row(JSONObject save) throws Exception {
-        String detail = save.getString("detail");
-        return detail.isEmpty() ? save.getString("name") : save.getString("name") + "\n" + detail;
-    }
-    public static void choose(Activity activity, String text, Callback callback) {
-        activity.runOnUiThread(() -> {
-            try {
-                if (activeDialog != null) throw new Fault("ViewError", "A cloud dialog is already open.");
-                JSONObject data = new JSONObject(text), local = data.getJSONObject("local");
-                JSONArray cloud = data.getJSONArray("cloud");
-                String[] choice = {"later"};
-                android.widget.LinearLayout body = new android.widget.LinearLayout(activity);
-                body.setOrientation(android.widget.LinearLayout.VERTICAL);
-                int side = Math.round(24 * activity.getResources().getDisplayMetrics().density);
-                body.setPadding(side, side / 3, side, 0);
-                android.widget.TextView message = new android.widget.TextView(activity);
-                message.setText(data.getString("message"));
-                message.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Small);
-                body.addView(message);
-                android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
-                scroll.addView(body);
-                AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(data.getString("title")).setView(scroll)
-                    .setNeutralButton(data.getString("later"), null).create();
-                for (int index = -1; index < cloud.length(); index++) {
-                    JSONObject save = index < 0 ? local : cloud.getJSONObject(index);
-                    String value = index < 0 ? "local" : Integer.toString(index);
-                    android.widget.Button button = new android.widget.Button(activity);
-                    button.setAllCaps(false);
-                    button.setText(row(save));
-                    button.setEnabled(save.getBoolean("available"));
-                    button.setOnClickListener(view -> { choice[0] = value; dialog.dismiss(); });
-                    body.addView(button);
-                }
-                dialog.setCanceledOnTouchOutside(false);
-                dialog.setOwnerActivity(activity);
-                dialog.setOnDismissListener(view -> { activeDialog = null; done(callback, choice[0]); });
-                activeDialog = dialog;
-                dialog.show();
-            } catch (Exception error) { activeDialog = null; fail(callback, error, false); }
         });
     }
 }

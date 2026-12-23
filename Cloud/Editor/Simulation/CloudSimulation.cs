@@ -9,8 +9,7 @@ namespace RiseOn.Data.Cloud.Editor {
         private static SimulatedCloud current;
         static CloudSimulation() {
             DataCloudSdk.platformFactory = _ => current = new SimulatedCloud(() => AuthSdk.State.Self?.Id, () => CloudSimulationSettings.instance.scenario);
-            DataCloudSdk.editorView = CloudSimulationView.ChooseAsync;
-            EditorApplication.playModeStateChanged += state => { if (state == PlayModeStateChange.ExitingPlayMode) { DataCloudSdk.Shutdown(); CloudSimulationView.Stop(); current = null; } };
+            EditorApplication.playModeStateChanged += state => { if (state == PlayModeStateChange.ExitingPlayMode) { DataCloudSdk.Shutdown(); current = null; } };
         }
         internal static void PutFromOtherDevice(bool racing) {
             var sync = DataCloudSdk.sync;

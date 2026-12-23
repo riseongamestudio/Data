@@ -1,5 +1,9 @@
 # Change log
 
+## [7.0.0] - 2026-12-23
+
+- **Breaking:** needs RiseOn.Bootstrap 9. What happens when the step fails is now chosen in the step's own settings on the Bootstrap page. By default the player can only try again, because playing without the save would lose progress.
+
 ## [6.0.2] - 2026-12-23
 
 - Fixed: with Data.Cloud, progress saved right after the player chose the cloud save could overwrite that save. The player is asked again instead.

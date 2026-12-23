@@ -14,9 +14,6 @@ namespace RiseOn.Data.Cloud {
         public Task<string> PlayerAsync() => Call("player");
         public async Task<RemoteRead> ReadAsync(string filename, string player) => NativeWire.Read(await Call("read", filename, player));
         public Task WriteAsync(string filename, byte[] bytes, string expectedContext, string player) => Call("write", filename, Convert.ToBase64String(bytes), expectedContext, player);
-        public async Task<DataCloudChoice> ChooseAsync(DataCloudConflict conflict, DataCloudText text) =>
-            NativeWire.Choice(await Call("choose", NativeWire.Dialog(conflict, text).ToString(Newtonsoft.Json.Formatting.None)));
-        public void CloseView() { using var bridge = new AndroidJavaClass("com.riseon.datacloud.CloudBridge"); bridge.CallStatic("closeView"); }
         private Task<string> Call(string operation, params object[] parameters) {
             if (disposed) throw new ObjectDisposedException(nameof(AndroidCloud));
             var completed = new TaskCompletionSource<string>();
@@ -34,12 +31,9 @@ namespace RiseOn.Data.Cloud {
         public void Dispose() {
             if (disposed) return;
             disposed = true;
-            try { CloseView(); }
-            finally {
-                // Native callbacks retain their proxy until completion and only release the pending waiter.
-                foreach (var callback in new List<Callback>(pending)) callback.Stop();
-                pending.Clear();
-            }
+            // Native callbacks retain their proxy until completion and only release the pending waiter.
+            foreach (var callback in new List<Callback>(pending)) callback.Stop();
+            pending.Clear();
         }
         private sealed class Callback : AndroidJavaProxy {
             private readonly Action<string, Exception> completed;

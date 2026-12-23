@@ -71,25 +71,26 @@ namespace RiseOn.Data.Cloud.Tests {
             }
         });
 
-        [UnityTest] public IEnumerator EditorDialogOffersEveryCopyAndCancelingClosesIt() => UniTask.ToCoroutine(async () => {
-            if (!Application.isEditor) Assert.Ignore("Editor simulation.");
+        [UnityTest] public IEnumerator DialogOffersEveryCopyAndCancelingClosesIt() => UniTask.ToCoroutine(async () => {
+            if (!Application.isEditor) Assert.Ignore("Reads the Editor's dialog.");
             using var cancellation = new CancellationTokenSource();
-            var pending = DataCloudSdk.editorView(Conflict(Copy(), Copy()), cancellation.Token);
+            var pending = ConflictPresenter.dialog(Conflict(Copy(), Copy()), cancellation.Token);
             await UniTask.NextFrame();
-            var document = Resources.FindObjectsOfTypeAll<UIDocument>().Single(IsDialog);
-            Assert.That(document.panelSettings.sortingOrder, Is.EqualTo(31000));
-            Assert.That(document.rootVisualElement.Query<Label>().ToList().Any(value => value.text.Contains(DataCloudSdk.Text.unavailable)), Is.True);
-            Assert.That(document.rootVisualElement.Query<Button>().ToList().Count, Is.EqualTo(4));
+            var buttons = Dialog().Query<Button>().ToList();
+            Assert.That(buttons.Count, Is.EqualTo(4));
+            // None of these copies holds a save, so only Later can be pressed.
+            Assert.That(buttons.Count(value => value.text.Contains(DataCloudSdk.Text.unavailable) && !value.enabledSelf), Is.EqualTo(3));
             cancellation.Cancel();
             var (canceled, _) = await pending.SuppressCancellationThrow();
             Assert.That(canceled, Is.True);
-            await UniTask.Delay(500, DelayType.Realtime);
-            Assert.That(Resources.FindObjectsOfTypeAll<UIDocument>().Any(IsDialog), Is.False);
-            static bool IsDialog(UIDocument value) => value.gameObject.name.StartsWith("Cloud conflict", StringComparison.Ordinal);
+            await UniTask.NextFrame();
+            Assert.That(Dialog(), Is.Null);
+
+            static VisualElement Dialog() => Resources.FindObjectsOfTypeAll<UIDocument>().Select(document => document.rootVisualElement?.Q("platform-alert")).FirstOrDefault(view => view != null);
         });
 
         [UnityTest] public IEnumerator CustomViewReturnsTheChoiceAndIsDestroyed() => WithCustomView(async () => {
-            var pending = ConflictPresenter.ChooseAsync(null, Conflict(Copy()), default);
+            var pending = ConflictPresenter.ChooseAsync(Conflict(Copy()), default);
             var view = CloudDecisionTestView.shown;
             view.choice.TrySetResult(DataCloudChoice.ThisDevice);
             Assert.That((await pending).IsThisDevice, Is.True);
@@ -97,18 +98,18 @@ namespace RiseOn.Data.Cloud.Tests {
             Assert.That(view == null, Is.True);
         });
         [UnityTest] public IEnumerator ViewTheGameDestroysMeansLaterAndCanBeShownAgain() => WithCustomView(async () => {
-            var pending = ConflictPresenter.ChooseAsync(null, Conflict(Copy()), default);
+            var pending = ConflictPresenter.ChooseAsync(Conflict(Copy()), default);
             await UniTask.NextFrame();
             Object.Destroy(CloudDecisionTestView.shown.gameObject);
             Assert.That((await pending).IsLater, Is.True);
-            var again = ConflictPresenter.ChooseAsync(null, Conflict(Copy()), default);
+            var again = ConflictPresenter.ChooseAsync(Conflict(Copy()), default);
             CloudDecisionTestView.shown.choice.TrySetResult(DataCloudChoice.Cloud());
             Assert.That((await again).CloudIndex, Is.Zero);
         });
         [UnityTest] public IEnumerator FailingViewIsDestroyedAndReported() => WithCustomView(async () => {
             CloudDecisionTestView.broken = true;
             Exception failure = null;
-            try { await ConflictPresenter.ChooseAsync(null, Conflict(Copy()), default); }
+            try { await ConflictPresenter.ChooseAsync(Conflict(Copy()), default); }
             catch (InvalidOperationException error) { failure = error; }
             Assert.That(failure, Is.Not.Null);
             var view = CloudDecisionTestView.shown;
@@ -117,7 +118,7 @@ namespace RiseOn.Data.Cloud.Tests {
         });
         [UnityTest] public IEnumerator CancelingDestroysTheCustomView() => WithCustomView(async () => {
             using var cancellation = new CancellationTokenSource();
-            var pending = ConflictPresenter.ChooseAsync(null, Conflict(Copy()), cancellation.Token);
+            var pending = ConflictPresenter.ChooseAsync(Conflict(Copy()), cancellation.Token);
             var view = CloudDecisionTestView.shown;
             cancellation.Cancel();
             var (canceled, _) = await pending.SuppressCancellationThrow();

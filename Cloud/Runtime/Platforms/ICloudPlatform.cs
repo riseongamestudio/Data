@@ -30,7 +30,5 @@ namespace RiseOn.Data.Cloud {
         Task<RemoteRead> ReadAsync(string filename, string player);
         // Fails without writing when the player or the remote state is no longer the expected one. Replaces all copies of a conflict.
         Task WriteAsync(string filename, byte[] bytes, string expectedContext, string player);
-        Task<DataCloudChoice> ChooseAsync(DataCloudConflict conflict, DataCloudText text);
-        void CloseView();
     }
 }
