@@ -3,6 +3,7 @@
 ## [6.0.1] - 2026-12-23
 
 - Fixed: when Play Games or GameKit kept two copies and the player chose a cloud copy, the game could go on with the progress of this device until the next sync.
+- Fixed: after the player chose a copy that this device had replaced earlier, syncing stayed at `UploadPending` until the game was restarted.
 
 ## [6.0.0] - 2026-12-23
 

@@ -67,7 +67,7 @@ namespace RiseOn.Data.Cloud {
             var kind = SetReadKind.ConfirmedAbsent;
             byte[] data = null; byte[][] branches = null;
             // A read can lag behind a write this device already finished. It says nothing about the current cloud save.
-            if (writer.HasReplaced(read.context)) {
+            if (writer.HasReplaced(read)) {
                 // Except for a save the player just chose: the platform took it, so the game must not go on with the other one.
                 data = ChosenSave();
                 kind = data == null ? SetReadKind.Unknown : SetReadKind.Single;
@@ -119,8 +119,11 @@ namespace RiseOn.Data.Cloud {
         private readonly string filename, player;
         private readonly Dictionary<Guid, (Fate fate, byte[] bytes)> attempts = new();
         private readonly HashSet<string> replaced = new(StringComparer.Ordinal);
+        private byte[] written; // The last content the platform took.
         internal CloudWriter(ICloudPlatform platform, string filename, string player) { this.platform = platform; this.filename = filename; this.player = player; }
-        internal bool HasReplaced(string context) => replaced.Contains(context);
+        // The context stands for the content. Content that was replaced earlier is current again once it is written again, as when the player chooses an older copy.
+        internal bool HasReplaced(RemoteRead read) => replaced.Contains(read.context) &&
+            !(written != null && read.copies.Count == 1 && read.copies[0].bytes.AsSpan().SequenceEqual(written));
         public Task<SetReply> CompareAndWriteAsync(SetCloudSync.Request request) => WriteAsync(request);
         public Task<SetReply> CompareBranchesAndWriteAsync(SetCloudSync.Request request) => WriteAsync(request);
         private Task<SetReply> WriteAsync(SetCloudSync.Request request) => CloudAccount.Within(SettleAsync(request), WriteTimeout, default);
@@ -132,6 +135,7 @@ namespace RiseOn.Data.Cloud {
                 await platform.WriteAsync(filename, bytes, request.Context, player);
                 fate = Fate.Accepted;
                 replaced.Add(request.Context);
+                written = bytes;
                 return SetReply.SdkAccepted;
             } catch (CloudFault fault) when (!fault.dispatched) { fate = Fate.NotWritten; throw; }
             finally { attempts[request.Attempt] = (fate, fate == Fate.Accepted ? bytes : null); }
