@@ -1,5 +1,9 @@
 # Change log
 
+## [7.1.1] - 2026-12-24
+
+- Fixed: a game with RiseOn.Core 9 could get an older Auth pack that does not compile with it. This version needs RiseOn.Auth 8.0.0.
+
 ## [7.1.0] - 2026-12-24
 
 - The conflict dialog comes from `com.riseon.platform`, which replaces `com.riseon.core.platformkit`. In the Editor it looks like the build target's own dialog.
