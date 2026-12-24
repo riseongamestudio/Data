@@ -6,7 +6,7 @@
     "RiseOn.Auth",
     "RiseOn.Bootstrap",
     "RiseOn.Core",
-    "RiseOn.Core.PlatformKit",
+    "RiseOn.Platform",
     "UniTask"
   ],
   "includePlatforms": [],

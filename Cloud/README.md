@@ -29,6 +29,7 @@ Keeps the player's `com.riseon.data` saves in Google Play Games (Android) and iC
 | `com.riseon.auth` | Automatic, RiseOn registry | The cloud save belongs to the signed-in player |
 | `com.riseon.bootstrap` | Automatic, RiseOn registry | Boot step |
 | `com.riseon.core` | Automatic, RiseOn registry | Shared utilities |
+| `com.riseon.platform` | Automatic, RiseOn registry | The dialog that asks which save to keep |
 | `com.cysharp.unitask` | Automatic, OpenUPM registry | Async API |
 | `com.google.play.games` | Automatic, OpenUPM registry | Google Play Games on Android |
 | `com.unity.nuget.newtonsoft-json` | Automatic, Unity registry | JSON |
@@ -49,7 +50,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.data.cloud": "7.0.0"
+    "com.riseon.data.cloud": "7.1.0"
   }
 }
 ```

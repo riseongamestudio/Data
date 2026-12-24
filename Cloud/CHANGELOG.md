@@ -1,5 +1,9 @@
 # Change log
 
+## [7.1.0] - 2026-12-24
+
+- The conflict dialog comes from `com.riseon.platform`, which replaces `com.riseon.core.platformkit`. In the Editor it looks like the build target's own dialog.
+
 ## [7.0.0] - 2026-12-23
 
 - **Breaking:** needs RiseOn.Bootstrap 9. What happens when the step fails is now chosen in the step's own settings on the Bootstrap page. The default is to continue, as before.

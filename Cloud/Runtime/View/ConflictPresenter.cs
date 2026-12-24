@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using RiseOn.Core.PlatformKit;
+using RiseOn.Platform;
 
 namespace RiseOn.Data.Cloud {
     internal static class ConflictPresenter {
@@ -14,7 +14,7 @@ namespace RiseOn.Data.Cloud {
             var actions = new List<PlatformAlertAction> { Row(text.thisDevice, conflict.ThisDevice) };
             for (int i = 0; i < conflict.Cloud.Count; i++) actions.Add(Row(text.CloudName(i, conflict.Cloud.Count), conflict.Cloud[i]));
             actions.Add(new PlatformAlertAction(text.later, PlatformAlertActionStyle.Cancel));
-            int picked = await PlatformAlert.ShowAsync(new PlatformAlertRequest(text.title, text.message, actions), token);
+            int picked = await PlatformSdk.ShowAlertAsync(new PlatformAlert(text.title, text.message, actions), token);
             return picked == 0 ? DataCloudChoice.ThisDevice : picked == actions.Count - 1 ? DataCloudChoice.Later : DataCloudChoice.Cloud(picked - 1);
 
             PlatformAlertAction Row(string name, DataCloudCopy copy) {
