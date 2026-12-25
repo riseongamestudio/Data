@@ -34,6 +34,10 @@ namespace RiseOn.Data.Cloud {
         private DateTime? lastSynced;
         internal DataCloudState State { get; private set; }
         internal event Action<DataCloudState> StateChanged;
+        /// <summary>The game runs with one player's save, and another player who can have their own now is signed in.</summary>
+        internal event Action PlayerChanged;
+        // The player whose save the last sync that may switch asked for. Asking again could not do more.
+        private string asked;
 
         internal CloudSync(Func<AuthState, ICloudPlatform> openPlatform, Func<double> clock, float uploadDelay, float maximumUploadDelay) {
             this.openPlatform = openPlatform; this.clock = clock; this.uploadDelay = uploadDelay; this.maximumUploadDelay = Math.Max(uploadDelay, maximumUploadDelay);
@@ -173,6 +177,7 @@ namespace RiseOn.Data.Cloud {
             }
             var current = account;
             var cloud = store.Cloud;
+            if (mode != SyncMode.Background) asked = current.Actor.Owner;
             CloudFault writeFault = null;
             // Each pass reads the cloud and takes one step. A save made by the game meanwhile only costs another pass.
             for (int pass = 0; pass < MaximumPasses; ++pass) {
@@ -183,6 +188,13 @@ namespace RiseOn.Data.Cloud {
                 if (!current.IsCurrent) continue;
                 var holder = SetCloudBook.OwnerOf(store.Current);
                 if (holder != null && holder != current.Actor.Owner) {
+                    if (mode == SyncMode.Background && asked != current.Actor.Owner) {
+                        // Without an answer from the cloud, the restart could not switch either.
+                        if ((await current.ReadAsync(token))?.Kind is null or SetReadKind.Unknown) return Fail(DataCloudCode.Unavailable, "The cloud did not say whether this player has a save. The game goes on with the progress on this device.");
+                        if (!current.IsCurrent) continue;
+                        asked = current.Actor.Owner;
+                        PlayerChanged?.Invoke();
+                    }
                     if (mode == SyncMode.Background) return Fail(DataCloudCode.NeedsSync, "This device still plays another player's progress. Call SyncAsync when the game can reload its data.");
                     // Without a clear answer from the cloud, a new game could hide progress this player has there.
                     var switched = await store.Owner.Wait(store.SwitchAccountAsync(current.Actor.Owner, async () => (await current.ReadAsync(token))?.Kind is not (null or SetReadKind.Unknown)));

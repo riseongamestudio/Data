@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using RiseOn.Auth;
 using RiseOn.Core;
+using RiseOn.Platform;
 using UnityEngine;
 
 namespace RiseOn.Data.Cloud {
@@ -24,7 +25,7 @@ namespace RiseOn.Data.Cloud {
         private static readonly DataCloudState Idle = new(false, false, false, null, null);
         /// <summary>Raised on the main thread. Read <see cref="State"/> for the current value.</summary>
         public static event Action<DataCloudState> StateChanged;
-        /// <summary>Words of the default conflict dialog. Set it again when the language changes.</summary>
+        /// <summary>Words of the pack's dialogs. Set it again when the language changes.</summary>
         public static DataCloudText Text {
             get => text ??= DataCloudSettings.Current?.text ?? new DataCloudText();
             set => text = value ?? throw new ArgumentNullException(nameof(value));
@@ -45,6 +46,7 @@ namespace RiseOn.Data.Cloud {
             if (sync != null) return sync;
             var settings = DataCloudSettings.Current;
             sync = new CloudSync(state => platformFactory(state), () => Time.realtimeSinceStartupAsDouble, settings?.uploadDelay ?? 10, settings?.maximumUploadDelay ?? 60);
+            if (settings == null || settings.accountChange is AccountChange.Restart) sync.PlayerChanged += Restart;
             sync.StateChanged += state => StateChanged?.Invoke(state);
             host = CloudHost.Create(sync);
             return sync;
@@ -54,6 +56,11 @@ namespace RiseOn.Data.Cloud {
             old?.Dispose();
             if (host != null) UnityEngine.Object.Destroy(host.gameObject);
             host = null; text = null;
+        }
+        private static void Restart() {
+            var words = Text;
+            var ios = PlatformSdk.IsIOS;
+            PlatformSdk.RestartAppAsync(words.restartTitle, ios ? words.closeMessage : words.restartMessage, ios ? words.close : words.restart, async () => await DataSdk.FlushAsync()).Forget();
         }
         private static ICloudPlatform NativePlatform(AuthState state) {
 #if UNITY_ANDROID && !UNITY_EDITOR

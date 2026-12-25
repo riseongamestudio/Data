@@ -50,7 +50,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.data.cloud": "8.0.0"
+    "com.riseon.data.cloud": "8.1.0"
   }
 }
 ```
@@ -126,7 +126,16 @@ A save belongs to a player from its first upload or download. It never goes to a
 
 The other player's save stays on the device, with everything that was not uploaded yet, and is opened again when that player signs in. After signing out, the game goes on with the same save, and it still belongs to the player who left.
 
-A running game is not switched by itself: `NeedsSync` is set, and the next `SyncAsync` or start of the game switches. If the cloud cannot be read and the player has no save on this device, nothing is switched until it can.
+A running game cannot follow such a change, so the pack shows a dialog with a single button:
+
+| | Android | iOS |
+|---|---|---|
+| The button | Restarts the app | Closes the app, because iOS lets no app restart itself; the player opens it again |
+| Then | The app starts with the new account's save | The same |
+
+The dialog waits until the cloud can be read, so the restart really opens the other save. If it could not be read when the game started, no dialog comes later: the next start of the game switches. Signing out, or signing in again as the same player, shows nothing. Its words are in the settings, and `DataCloudSdk.Text` translates them.
+
+To decide in the game instead, set **Account change** to **Game Handles** in Project Settings > RiseOn > Data > Cloud. Then only `NeedsSync` is set, and the next `SyncAsync` or start of the game switches.
 
 ## When two devices have different progress
 

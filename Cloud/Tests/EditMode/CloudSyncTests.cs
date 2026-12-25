@@ -281,6 +281,25 @@ namespace RiseOn.Data.Cloud.Tests {
             await Expect(DataCloudCode.Synced); Assert.That(Level, Is.EqualTo(50)); Assert.That(prompts, Is.Zero);
             SignIn("a"); Assert.That(await CloudLevel(), Is.EqualTo(9), "Player a's cloud save must be untouched.");
         }
+        [Test] public async Task AnotherPlayerDuringPlayAsksForOneRestartOnceTheCloudAnswers() {
+            var restarts = 0;
+            SignIn("a"); await Launch("phone"); sync.PlayerChanged += () => ++restarts;
+            await Expect(DataCloudCode.Synced, SyncMode.Boot); await Save(9); await Frame(20);
+            SignIn(null); await Frame(1); SignIn("a"); await Frame(1);
+            Assert.That(restarts, Is.Zero, "Signing out, or in again as the same player, changes nothing.");
+            SignIn("b"); scenario = CloudScenario.Offline; await Frame(1);
+            Assert.That(restarts, Is.Zero, "The restart could not open this player's save.");
+            scenario = CloudScenario.Online; await Frame(700); await Frame(700);
+            Assert.That(restarts, Is.EqualTo(1)); Assert.That(sync.State.NeedsSync); Assert.That(Level, Is.EqualTo(9));
+        }
+        [Test] public async Task RestartThatCouldNotSwitchIsNotAskedForAgain() {
+            SignIn("a"); await Launch("phone"); await Save(9); await Expect(DataCloudCode.Synced);
+            var restarts = 0;
+            SignIn("b"); await Launch("phone"); sync.PlayerChanged += () => ++restarts;
+            scenario = CloudScenario.Offline; Assert.That((await Sync(SyncMode.Boot)).IsSuccess, Is.False);
+            scenario = CloudScenario.Online; await Frame(700); await Frame(700);
+            Assert.That(restarts, Is.Zero); Assert.That(Level, Is.EqualTo(9));
+        }
         [Test] public async Task PlayerWithoutACloudSaveStartsNewAndTheOtherPlayerFindsEverythingAgain() {
             SignIn("a"); await Launch("phone"); await Save(9); await Expect(DataCloudCode.Synced);
             SignIn(null); await Save(10); // Signed out, still player a's progress.

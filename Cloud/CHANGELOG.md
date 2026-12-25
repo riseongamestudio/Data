@@ -1,5 +1,9 @@
 # Change log
 
+## [8.1.0] - 2026-12-25
+
+- **Changed:** when another account signs in while the game runs, the pack shows a dialog with a single button that restarts the app, which then opens with that account's save. iOS lets no app restart itself, so there the button closes the game. Signing out changes nothing. To decide in the game as before, set **Account change** to **Game Handles** in Project Settings > RiseOn > Data > Cloud.
+
 ## [8.0.0] - 2026-12-25
 
 - **Changed:** a save that was synced once stays with its player. When another player signs in, the next `SyncAsync` or start of the game opens that player's own save, or a new game if there is none. The first player's save waits on the device and comes back with that player. Before, it could be uploaded to the other player's cloud.

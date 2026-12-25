@@ -67,6 +67,7 @@ namespace RiseOn.Data.Cloud.Editor {
             var view = settings.customConflictView;
             var input = new CloudSettingsInput {
                 title = text.title, message = text.message, thisDevice = text.thisDevice, cloud = text.cloud, later = text.later, unavailable = text.unavailable,
+                restartTitle = text.restartTitle, restartMessage = text.restartMessage, restart = text.restart, closeMessage = text.closeMessage, close = text.close,
                 uploadDelay = settings.uploadDelay, maximumUploadDelay = settings.maximumUploadDelay
             };
             EditorGUI.BeginChangeCheck();
@@ -80,6 +81,19 @@ namespace RiseOn.Data.Cloud.Editor {
                     input.cloud = EditorGUILayout.DelayedTextField("Cloud", input.cloud);
                     input.later = EditorGUILayout.DelayedTextField("Later", input.later);
                     input.unavailable = EditorGUILayout.DelayedTextField("Unreadable save", input.unavailable);
+                }
+            }
+            using (var section = Section.Foldout("DataCloud.Account", "Account change", "When another account signs in while the game runs. Signing out changes nothing.", open: true)) {
+                if (section.Open) {
+                    ChoiceFieldUtility.Enum(new GUIContent("Then", "Restart: a dialog with a single button, after which the app opens with the other account's save. Game Handles: the game goes on until it calls DataCloudSdk.SyncAsync.")
+                                          , settings.accountChange, picked => Act(DataCloudSettingsAction.Set, ActionInput.Serialize(new CloudSettingsInput { accountChange = picked })));
+                    if (settings.accountChange is AccountChange.Restart) {
+                        input.restartTitle = EditorGUILayout.DelayedTextField("Title", input.restartTitle);
+                        input.restartMessage = EditorGUILayout.DelayedTextField("Message (Android)", input.restartMessage);
+                        input.restart = EditorGUILayout.DelayedTextField("Button (Android)", input.restart);
+                        input.closeMessage = EditorGUILayout.DelayedTextField(new GUIContent("Message (iOS)", "iOS lets no app restart itself, so the button closes the game and the player opens it again."), input.closeMessage);
+                        input.close = EditorGUILayout.DelayedTextField("Button (iOS)", input.close);
+                    }
                 }
             }
             using (var section = Section.Foldout("DataCloud.Upload", "Upload", "Progress uploads by itself after saves.", open: true)) {

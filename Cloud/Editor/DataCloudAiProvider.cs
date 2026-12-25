@@ -33,11 +33,17 @@ namespace RiseOn.Data.Cloud.Editor {
         public string cloud;
         public string later;
         public string unavailable;
+        public string restartTitle;
+        public string restartMessage;
+        public string restart;
+        public string closeMessage;
+        public string close;
+        public AccountChange? accountChange;
         public float? uploadDelay;
         public float? maximumUploadDelay;
 
         internal void Validate() {
-            foreach (var word in new[] { title, message, thisDevice, cloud, later, unavailable })
+            foreach (var word in new[] { title, message, thisDevice, cloud, later, unavailable, restartTitle, restartMessage, restart, closeMessage, close })
                 ActionInput.Require(word == null || !string.IsNullOrWhiteSpace(word), "Dialog words cannot be empty.");
             ActionInput.Require(!(uploadDelay < 1) && !(maximumUploadDelay < 1), "Upload delays are at least 1 second.");
             ActionInput.Require(string.IsNullOrEmpty(customConflictView) || LoadView() != null, "customConflictView is the path of a prefab with a DataCloudConflictView on its root, or empty for the native dialog.");
@@ -55,7 +61,7 @@ namespace RiseOn.Data.Cloud.Editor {
         internal DataCloudSettingsAction(string id) {
             Descriptor = new ActionDescriptor {
                 id = id, kind = ActionKind.Mutation, undo = true, requiresRequestId = id == Create,
-                description = id == Create ? "Create the optional Data.Cloud settings asset with the default values" : "Set the conflict view, dialog words and upload delays; absent members are kept",
+                description = id == Create ? "Create the optional Data.Cloud settings asset with the default values" : "Set the conflict view, dialog words, what an account change does and upload delays; absent members are kept",
                 sideEffects = "Creates or edits the Data.Cloud settings asset"
             };
         }
@@ -97,6 +103,12 @@ namespace RiseOn.Data.Cloud.Editor {
             text.cloud = input.cloud ?? text.cloud;
             text.later = input.later ?? text.later;
             text.unavailable = input.unavailable ?? text.unavailable;
+            text.restartTitle = input.restartTitle ?? text.restartTitle;
+            text.restartMessage = input.restartMessage ?? text.restartMessage;
+            text.restart = input.restart ?? text.restart;
+            text.closeMessage = input.closeMessage ?? text.closeMessage;
+            text.close = input.close ?? text.close;
+            settings.accountChange = input.accountChange ?? settings.accountChange;
             settings.uploadDelay = input.uploadDelay ?? settings.uploadDelay;
             settings.maximumUploadDelay = input.maximumUploadDelay ?? settings.maximumUploadDelay;
         }

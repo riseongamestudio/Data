@@ -3,7 +3,7 @@ using System.Globalization;
 using UnityEngine;
 
 namespace RiseOn.Data.Cloud {
-    /// <summary>Words of the default conflict dialog. Edit them in settings, or set <see cref="DataCloudSdk.Text"/> to translate them.</summary>
+    /// <summary>Words of the pack's dialogs. Edit them in settings, or set <see cref="DataCloudSdk.Text"/> to translate them.</summary>
     [Serializable]
     public sealed class DataCloudText {
         public string title = "Choose your progress";
@@ -12,6 +12,12 @@ namespace RiseOn.Data.Cloud {
         public string cloud = "Cloud";
         public string later = "Later";
         public string unavailable = "This save cannot be opened";
+        public string restartTitle = "Account changed";
+        public string restartMessage = "Restart the game to continue with this account's progress.";
+        public string restart = "Restart";
+        /// <summary>iOS lets no app restart itself, so the player closes it and opens it again.</summary>
+        public string closeMessage = "Close the game, then open it again to continue with this account's progress.";
+        public string close = "Close game";
 
         internal string CloudName(int index, int count) => count == 1 ? cloud : cloud + " " + (index + 1).ToString(CultureInfo.CurrentCulture);
         internal string Describe(DataCloudCopy copy) {
