@@ -1,5 +1,9 @@
 # Change log
 
+## [8.2.1] - 2026-12-25
+
+- Needs RiseOn.Data 8.0.1, where line endings no longer make generated files look edited.
+
 ## [8.2.0] - 2026-12-25
 
 - iOS: after another account signed in and the player closed the game, a notification opens it again when tapped. Only players who already allowed notifications see it. Its words are in the settings and in `DataCloudSdk.Text`.
