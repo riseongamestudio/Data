@@ -186,7 +186,7 @@ namespace RiseOn.Data.Editor {
                 foreach (var member in json.Properties.Where(x => !x.Ignored)) { if (member.Converter != null || member.ItemConverter != null) throw new InvalidOperationException("Custom member converters need an explicit supported model contract."); Visit(member.PropertyType, seen); }
             }
         }
-        private static bool Matches(string path, byte[] bytes) { return File.Exists(path) && File.ReadAllBytes(path).SequenceEqual(bytes); }
+        private static bool Matches(string path, byte[] bytes) { return GeneratedText.Matches(path, bytes); }
         private static string Fingerprint((byte[] source, byte[] link) output) { return Envelope.HashText(output.source.Concat(output.link).ToArray()); }
     }
     [UnityEditor.InitializeOnLoad]

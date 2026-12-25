@@ -1,5 +1,9 @@
 # Change log
 
+## [8.0.1] - 2026-12-25
+
+- A checkout that changes line endings, which Git does on Windows, no longer makes the generated keys look edited or out of date.
+
 ## [8.0.0] - 2026-12-25
 
 - **Breaking for `com.riseon.data.cloud`:** needs its version 8. The save of another account now waits in its own file on the device.
