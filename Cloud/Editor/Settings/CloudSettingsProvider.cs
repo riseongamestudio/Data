@@ -43,7 +43,7 @@ namespace RiseOn.Data.Cloud.Editor {
             DebugModule.DrawIssues();
             if (message != null) EditorGUILayout.HelpBox(message, MessageType.Error);
             IssueDescriptor.Draw(issues ??= CloudValidation.Issues(EditorUserBuildSettings.activeBuildTarget));
-            RiseOn.Bootstrap.Editor.BootSettingsNavigation.DrawLink(DataCloudSdk.Boot, "Put steps that load game data after Data.Cloud.");
+            RiseOn.Bootstrap.Editor.BootSettingsNavigation.DrawLink(DataCloudSdk.Boot, "Steps that require Data wait for this one too.");
             DebugModule.Draw();
             DrawSettings();
             using (var section = Section.Foldout("DataCloud.Remote", "Platform setup", "Saved Games and the iCloud container are set up in the vendors' own settings.")) {

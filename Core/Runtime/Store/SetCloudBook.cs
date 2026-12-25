@@ -83,6 +83,8 @@ namespace RiseOn.Data {
                 output.Write(head.Empty ? new byte[32] : Convert.FromBase64String(head.Digest));
             }
         }
+        // The account whose cloud this save went to or came from. Null: it never belonged to one.
+        internal static string OwnerOf(SaveSet save) => LocalReceiptBook.HasCloud(save.Book) ? Read(save.Book).Owner : null;
         internal static SetCloudBook Read(byte[] data) => ReadCore(LocalReceiptBook.Cloud(data));
         internal static SetCloudBook ReadCore(byte[] data) {
             if (data == null || data.Length != 164 && data.Length != 180) throw new InvalidDataException("Invalid cloud book size.");

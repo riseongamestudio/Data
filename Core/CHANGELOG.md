@@ -1,5 +1,9 @@
 # Change log
 
+## [8.0.0] - 2026-12-25
+
+- **Breaking for `com.riseon.data.cloud`:** needs its version 8. The save of another account now waits in its own file on the device.
+
 ## [7.0.0] - 2026-12-23
 
 - **Breaking:** needs RiseOn.Bootstrap 9. What happens when the step fails is now chosen in the step's own settings on the Bootstrap page. By default the player can only try again, because playing without the save would lose progress.

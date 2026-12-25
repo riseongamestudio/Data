@@ -276,10 +276,34 @@ namespace RiseOn.Data.Cloud.Tests {
         [Test] public async Task AnotherPlayersCloudSaveIsNeverOverwrittenSilently() {
             SignIn("b"); await Launch("tablet"); await Save(50); await Expect(DataCloudCode.Synced);
             SignIn("a"); await Launch("phone"); await Save(9); await Expect(DataCloudCode.Synced);
-            SignIn("b"); await Expect(DataCloudCode.ConflictPending);
-            Assert.That(Level, Is.EqualTo(9)); Assert.That(prompts, Is.EqualTo(1));
-            answer = _ => DataCloudChoice.Cloud(); await Expect(DataCloudCode.Synced); Assert.That(Level, Is.EqualTo(50));
+            SignIn("b"); await Frame(1);
+            Assert.That(sync.State.NeedsSync); Assert.That(Level, Is.EqualTo(9), "A running game keeps its data until it asks.");
+            await Expect(DataCloudCode.Synced); Assert.That(Level, Is.EqualTo(50)); Assert.That(prompts, Is.Zero);
             SignIn("a"); Assert.That(await CloudLevel(), Is.EqualTo(9), "Player a's cloud save must be untouched.");
+        }
+        [Test] public async Task PlayerWithoutACloudSaveStartsNewAndTheOtherPlayerFindsEverythingAgain() {
+            SignIn("a"); await Launch("phone"); await Save(9); await Expect(DataCloudCode.Synced);
+            SignIn(null); await Save(10); // Signed out, still player a's progress.
+            SignIn("b"); await Expect(DataCloudCode.Synced); Assert.That(Level, Is.Zero);
+            await Save(2); await Expect(DataCloudCode.Synced);
+            SignIn("a"); await Launch("phone"); await Expect(DataCloudCode.UploadPending, SyncMode.Boot);
+            Assert.That(Level, Is.EqualTo(10)); Assert.That(prompts, Is.Zero);
+            await Expect(DataCloudCode.Synced); Assert.That(await CloudLevel(), Is.EqualTo(10));
+            SignIn("b"); Assert.That(await CloudLevel(), Is.EqualTo(2));
+        }
+        [Test] public async Task PlayerWhoseCloudCannotBeReadDoesNotGetANewGame() {
+            SignIn("a"); await Launch("phone"); await Save(9); await Expect(DataCloudCode.Synced);
+            SignIn("b"); scenario = CloudScenario.Offline;
+            Assert.That((await Sync()).IsSuccess, Is.False); Assert.That(Level, Is.EqualTo(9));
+            scenario = CloudScenario.Online; await Expect(DataCloudCode.Synced); Assert.That(Level, Is.Zero);
+        }
+        [Test] public async Task ProgressThatNeverSyncedMayGoToTheNextPlayer() {
+            SignIn("a"); await Launch("tablet"); await Save(50); await Expect(DataCloudCode.Synced);
+            SignIn(null); await Launch("phone"); await Save(3);
+            SignIn("a"); await Expect(DataCloudCode.ConflictPending); Assert.That(Level, Is.EqualTo(3));
+            SignIn("b"); await Expect(DataCloudCode.Synced); Assert.That(prompts, Is.EqualTo(1));
+            Assert.That(Level, Is.EqualTo(3)); Assert.That(await CloudLevel(), Is.EqualTo(3));
+            SignIn("a"); Assert.That(await CloudLevel(), Is.EqualTo(50));
         }
         [Test] public async Task PlayerChangingDuringTheWriteDoesNotReachTheOtherPlayer() {
             SignIn("a"); await Launch("phone"); await Save(9); await Sync(SyncMode.Boot);

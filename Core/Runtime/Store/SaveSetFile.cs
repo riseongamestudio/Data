@@ -104,6 +104,19 @@ namespace RiseOn.Data {
             files.Promote(target + ".tmp", target, phase);
         }
 
+        // The save of an account that is not playing now waits in its own file. The save in use is always newer than
+        // the file with its account's name, so nothing ever has to delete one.
+        private string AsidePath(string account) => path + "." + BitConverter.ToString(Convert.FromBase64String(account), 0, 16).Replace("-", "").ToLowerInvariant();
+        internal void PutAside(string account, SaveSet set) {
+            var target = AsidePath(account);
+            Prepare(target + ".tmp", codec.Seal(set), DataPhase.Backup, true);
+            files.Promote(target + ".tmp", target, DataPhase.Backup);
+        }
+        internal SaveSet Aside(string account) {
+            var set = Decode(Read(AsidePath(account)));
+            return set != null && SetCloudBook.OwnerOf(set) == account ? set : null;
+        }
+
         // The coordinator validates every known model before treating a View as usable.
         // Repair does not roll content identity or overwrite the only usable backup.
         internal View Repair(View source) {

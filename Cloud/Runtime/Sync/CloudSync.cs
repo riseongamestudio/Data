@@ -81,7 +81,7 @@ namespace RiseOn.Data.Cloud {
                 if (local == null || SetCloudSync.Pristine(local)) return false;
                 if (!LocalReceiptBook.HasCloud(local.Book)) return true;
                 var book = SetCloudBook.Read(local.Book);
-                return book.Dirty(local) || !book.Pending.Empty || account != null && book.Owner != account.Actor.Owner;
+                return book.Dirty(local) || !book.Pending.Empty;
             }
         }
         private void Publish() {
@@ -181,10 +181,14 @@ namespace RiseOn.Data.Cloud {
                 var flushed = await store.Owner.Wait(store.FlushAsync());
                 if (!flushed.IsSuccess) return Local(flushed);
                 if (!current.IsCurrent) continue;
-                if (!LocalReceiptBook.HasCloud(store.Current.Book) || SetCloudBook.Read(store.Current.Book).Owner != current.Actor.Owner) {
-                    var bound = await store.Owner.Wait(store.ApplyCloudAsync(cloud.Bind(current.Actor, store.Current), token));
-                    if (Stale(bound)) continue;
-                    if (!bound.IsSuccess) return Local(bound);
+                var holder = SetCloudBook.OwnerOf(store.Current);
+                if (holder != null && holder != current.Actor.Owner) {
+                    if (mode == SyncMode.Background) return Fail(DataCloudCode.NeedsSync, "This device still plays another player's progress. Call SyncAsync when the game can reload its data.");
+                    // Without a clear answer from the cloud, a new game could hide progress this player has there.
+                    var switched = await store.Owner.Wait(store.SwitchAccountAsync(current.Actor.Owner, async () => (await current.ReadAsync(token))?.Kind is not (null or SetReadKind.Unknown)));
+                    if (switched.Code == DataCode.RecoveryRequired) return Fail(DataCloudCode.Unavailable, "The cloud did not say whether this player has a save. The game goes on with the progress on this device.");
+                    if (!switched.IsSuccess && !Stale(switched)) return Local(switched);
+                    continue;
                 }
                 var remote = await current.ReadAsync(token);
                 var plan = await store.Owner.Wait(cloud.PlanAsync(store.Current, remote));
@@ -252,7 +256,7 @@ namespace RiseOn.Data.Cloud {
             var fresh = await account.ReadAsync(token);
             var picked = choice.IsThisDevice ? SetChoice.KeepLocal : SetChoice.TakeRemote;
             // Autosaves under an open dialog do not make the player answer twice.
-            if (!ReferenceEquals(conflict.Local, store.Current)) conflict = new SetCloudSync.Decision(SetSyncStep.Conflict, store.Current, conflict.Seen, SetCloudBook.Read(store.Current.Book));
+            if (!ReferenceEquals(conflict.Local, store.Current)) conflict = new SetCloudSync.Decision(SetSyncStep.Conflict, store.Current, conflict.Seen, store.Cloud.Book(store.Current));
             return remote.Branches == null ? store.Cloud.Resolve(conflict, store.Current, fresh, picked)
                 : await store.Owner.Wait(store.Cloud.ResolveBranchesAsync(conflict, store.Current, fresh, picked, choice.IsThisDevice ? -1 : choice.CloudIndex));
         }

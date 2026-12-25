@@ -9,6 +9,7 @@ Keeps the player's `com.riseon.data` saves in Google Play Games (Android) and iC
 - [Overview](#overview)
 - [Quick start](#quick-start)
 - [While the game runs](#while-the-game-runs)
+- [When another player signs in](#when-another-player-signs-in)
 - [When two devices have different progress](#when-two-devices-have-different-progress)
 - [Settings](#settings)
 - [Platform setup](#platform-setup)
@@ -26,12 +27,11 @@ Keeps the player's `com.riseon.data` saves in Google Play Games (Android) and iC
 | Unity 6000.7.0f1 or newer | Unity Hub | Editor and builds |
 | [Odin Inspector](https://odininspector.com) 4.1 | By hand from the Asset Store, before this package | Editor controls; every RiseOn package requires it |
 | `com.riseon.data` | Automatic, RiseOn registry | Local save |
-| `com.riseon.auth` | Automatic, RiseOn registry | The cloud save belongs to the signed-in player |
+| `com.riseon.auth` | Automatic, RiseOn registry | The cloud save belongs to the signed-in player. Brings Google Play Games on Android |
 | `com.riseon.bootstrap` | Automatic, RiseOn registry | Boot step |
 | `com.riseon.core` | Automatic, RiseOn registry | Shared utilities |
 | `com.riseon.platform` | Automatic, RiseOn registry | The dialog that asks which save to keep |
 | `com.cysharp.unitask` | Automatic, OpenUPM registry | Async API |
-| `com.google.play.games` | Automatic, OpenUPM registry | Google Play Games on Android |
 | `com.unity.nuget.newtonsoft-json` | Automatic, Unity registry | JSON |
 | `com.unity.modules.uielements` | Automatic, built into Unity | Conflict view |
 | `com.unity.modules.androidjni` | Automatic, built into Unity | Android bridge |
@@ -50,7 +50,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.data.cloud": "7.1.1"
+    "com.riseon.data.cloud": "8.0.0"
   }
 }
 ```
@@ -63,7 +63,7 @@ Local: set the dependency to a `file:` path, `"com.riseon.data.cloud": "file:D:/
 ## Overview
 
 - The game does not change how it saves: this package watches `DataSdk` and uploads what changed.
-- The boot step brings a new device up to date before the steps that require it.
+- The boot step brings a new device up to date before the steps that read the save.
 - While the game runs, newer progress from another device is only announced (`NeedsSync`); the game decides when to take it.
 - When both devices have progress of their own, the player chooses. Neither copy is dropped without an answer.
 
@@ -71,19 +71,19 @@ Local: set the dependency to a `file:` path, `"com.riseon.data.cloud": "file:D:/
 
 There is nothing to call for uploads. The boot step runs after Data and Auth. Progress is uploaded about 10 seconds after a save, and at once when the player leaves the game.
 
-Boot steps that read the player's progress go after the cloud, so that a new phone starts with the old phone's progress:
+Boot steps that read the player's progress require Data, as they would without this package. They then wait for the cloud too, so that a new phone starts with the old phone's progress:
 
 ```csharp
 using RiseOn.Bootstrap;
-using RiseOn.Data.Cloud;
+using RiseOn.Data;
 using Cysharp.Threading.Tasks;
 using System.Threading;
 
 public sealed class GameStep : BootStep {
     public override BootStepSettings CreateDefaults() => new();
 
-    // The game step waits for the first sync.
-    public override void Declare(BootDeclaration declaration) => declaration.Requires(DataCloudSdk.Boot);
+    // The game step also waits for the first sync.
+    public override void Declare(BootDeclaration declaration) => declaration.Requires(DataSdk.Boot);
 
     public override UniTask<BootResult> ExecuteAsync(BootContext context, CancellationToken token) =>
         UniTask.FromResult(BootResult.Succeeded());
@@ -111,6 +111,22 @@ public sealed class SyncButton : MonoBehaviour {
 ```
 
 For a cloud icon or a settings screen, read `DataCloudSdk.State` (`IsSyncing`, `HasUnsyncedProgress`, `NeedsSync`, `LastResult`, `LastSyncedUtc`) and listen to `DataCloudSdk.StateChanged`.
+
+## When another player signs in
+
+A save belongs to a player from its first upload or download. It never goes to another player's cloud.
+
+| On this device | The signed-in player's cloud | Result |
+|---|---|---|
+| Never synced | Empty | The save is uploaded and belongs to this player |
+| Never synced | Has a save | The player chooses, see [below](#when-two-devices-have-different-progress) |
+| Belongs to this player | Any | Normal sync |
+| Belongs to another player | Has a save | The cloud save is opened, without a question |
+| Belongs to another player | Empty | A new game starts, without a question |
+
+The other player's save stays on the device, with everything that was not uploaded yet, and is opened again when that player signs in. After signing out, the game goes on with the same save, and it still belongs to the player who left.
+
+A running game is not switched by itself: `NeedsSync` is set, and the next `SyncAsync` or start of the game switches. If the cloud cannot be read and the player has no save on this device, nothing is switched until it can.
 
 ## When two devices have different progress
 

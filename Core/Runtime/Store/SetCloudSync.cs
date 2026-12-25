@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace RiseOn.Data {
     internal enum SetSyncStep {
-        Ready, Bind, Upload, Acknowledge, Download, Conflict, Rebase, Merge, Deferred,
+        Ready, Upload, Acknowledge, Download, Conflict, Rebase, Merge, Deferred,
         Retry, Uncertain, Stale, Foreign, Invalid, Unsupported, TooLarge, Rejected, Reconciled
     }
     internal enum SetChoice { Defer, KeepLocal, TakeRemote, Merge }
@@ -131,19 +131,17 @@ namespace RiseOn.Data {
             internal readonly SetCloudBook Book;
             internal readonly SaveSet Replacement;
             internal readonly Request Upload;
-            internal readonly Actor Grant;
             internal Task<SaveSetWriter.Outcome> Written;
             internal bool Attempted;
             internal Exception DispatchError;
             internal Decision(SetSyncStep step, SaveSet local = null, Remote seen = null, SetCloudBook book = null,
-                SaveSet replacement = null, Request upload = null, Actor grant = null) {
+                SaveSet replacement = null, Request upload = null) {
                 Step = step;
                 Local = local;
                 Seen = seen;
                 Book = book;
                 Replacement = replacement;
                 Upload = upload;
-                Grant = grant;
             }
         }
 
@@ -167,7 +165,7 @@ namespace RiseOn.Data {
         internal void ReleaseActor(Actor actor) { if (current == actor) ReplaceActor(null); }
         private bool Live(Actor actor) => catalog.Current && actor != null && actor == current && !actor.Closed;
         internal bool OwnsDecision(Decision decision) =>
-            decision != null && Live(decision.Grant ?? decision.Seen?.Ticket.Actor);
+            decision != null && Live(decision.Seen?.Ticket.Actor);
         internal Ticket BeginRead() {
             if (!Live(current)) throw new InvalidOperationException("No current actor.");
             admitted = null;
@@ -208,21 +206,16 @@ namespace RiseOn.Data {
             a.Parts.All(kv => b.Parts.TryGetValue(kv.Key, out var other) && kv.Value.Schema == other.Schema &&
                 kv.Value.Capture().SequenceEqual(other.Capture()));
 
-        // Links this device's save to the signed-in account. A save that followed another account starts without
-        // a known cloud version, so a save already in the new account is offered to the player, never overwritten.
-        internal Decision Bind(Actor authorized, SaveSet local) {
-            if (!Live(authorized)) return Stop(SetSyncStep.Stale);
-            var book = SetCloudBook.Bind(current.Owner);
-            return new Decision(SetSyncStep.Bind, local, null, book, grant: authorized);
-        }
+        // A save belongs to an account from its first upload or download there. Until then it can go to any account,
+        // and nothing about the account is written down.
+        internal SetCloudBook Book(SaveSet local) => LocalReceiptBook.HasCloud(local.Book) ? SetCloudBook.Read(local.Book) : SetCloudBook.Bind(current.Owner);
 
         // Still the untouched defaults of a new install: nothing here is worth keeping or uploading.
         internal static bool Pristine(SaveSet local) => local.Revision == 1;
 
         internal async Task<Decision> PlanAsync(SaveSet local, Remote remote) {
             if (!Fresh(remote)) return Stop(SetSyncStep.Stale);
-            if (!LocalReceiptBook.HasCloud(local.Book)) return Stop(SetSyncStep.Foreign);
-            var book = SetCloudBook.Read(local.Book);
+            var book = Book(local);
             if (book.Owner != current.Owner) return Stop(SetSyncStep.Foreign);
             if (remote.Kind == SetReadKind.Unknown) return Stop(SetSyncStep.Retry);
             if (remote.Kind == SetReadKind.NativeConflict) {
@@ -379,8 +372,8 @@ namespace RiseOn.Data {
         internal Task<SaveSetWriter.Outcome> Persist(Decision plan, SaveSetWriter writer) {
             if (plan == null || writer == null || plan.Written != null || plan.Book == null ||
                 !Live(current) || plan.Book.Owner != current.Owner ||
-                (plan.Step == SetSyncStep.Bind ? plan.Grant != current : !Fresh(plan.Seen)) ||
-                !(plan.Step is SetSyncStep.Bind or SetSyncStep.Upload or SetSyncStep.Acknowledge or SetSyncStep.Download
+                !Fresh(plan.Seen) ||
+                !(plan.Step is SetSyncStep.Upload or SetSyncStep.Acknowledge or SetSyncStep.Download
                     or SetSyncStep.Rebase or SetSyncStep.Merge or SetSyncStep.Rejected or SetSyncStep.Reconciled))
                 throw new InvalidOperationException("Expired or non-mutating cloud decision.");
             return plan.Written = plan.Replacement == null

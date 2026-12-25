@@ -92,7 +92,8 @@ namespace RiseOn.Data {
         }
         // The coordinator supplies a fully validated cloud, merge or default snapshot, including
         // defaults for any newly authored keys. Do not accidentally drop previously listed records.
-        internal Task<Outcome> Replace(SaveSet expected, SaveSet replacement) {
+        // putAside names the account whose save is replaced. That save is on disk under its own name first.
+        internal Task<Outcome> Replace(SaveSet expected, SaveSet replacement, string putAside = null) {
             CheckThread();
             if (expected == null || replacement == null || expected.Version == replacement.Version)
                 throw new ArgumentException("A new whole-set content identity is required.");
@@ -108,7 +109,10 @@ namespace RiseOn.Data {
                     done.SetResult(new Outcome(DataCode.StaleLocal, head.Value));
                     return;
                 }
-                try { done.SetResult(Commit(next)); }
+                try {
+                    if (putAside != null) store.PutAside(putAside, head.Value);
+                    done.SetResult(Commit(next));
+                }
                 catch (Exception error) { done.SetResult(Failed(error)); }
             });
             return done.Task;

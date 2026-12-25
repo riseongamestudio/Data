@@ -94,7 +94,6 @@ namespace RiseOn.Data.Tests {
             store.Cloud.ReplaceActor(made);
             return made;
         }
-        private void Bind() => Apply(store.Cloud.Bind(actor, store.Current));
         private void Apply(SetCloudSync.Decision decision) {
             var result = context.Complete(store.ApplyCloudAsync(decision));
             Assert.IsTrue(result.IsSuccess, result.ToString());
@@ -123,7 +122,6 @@ namespace RiseOn.Data.Tests {
         }
 
         [Test] public void SavedProgressUploadsAndIsAcknowledgedByTheNextRead() {
-            Bind();
             Assert.AreEqual(SetSyncStep.Ready, Plan(Absent()).Step, "Untouched defaults are never uploaded.");
             Play(3);
             Upload();
@@ -137,7 +135,6 @@ namespace RiseOn.Data.Tests {
         }
 
         [Test] public void UntouchedDefaultsTakeTheCloudSaveWithoutAsking() {
-            Bind();
             var plan = Plan(Single(Wire(5)));
             Assert.AreEqual(SetSyncStep.Download, plan.Step);
             Apply(plan);
@@ -147,7 +144,6 @@ namespace RiseOn.Data.Tests {
 
         [TestCase(true), TestCase(false)]
         public void DifferentProgressWaitsForAChoice(bool keepLocal) {
-            Bind();
             Play(3);
             var cloud = Wire(9);
             var conflict = Plan(Single(cloud));
@@ -163,7 +159,6 @@ namespace RiseOn.Data.Tests {
 
         [TestCase(true), TestCase(false)]
         public void ChoiceAboutAnOldStateIsStale(bool localChanged) {
-            Bind();
             Play(3);
             var cloud = Wire(9);
             var conflict = Plan(Single(cloud));
@@ -173,25 +168,39 @@ namespace RiseOn.Data.Tests {
             Assert.AreEqual(localChanged ? 4 : 3, Coins());
         }
 
-        [Test] public void SaveOfAnotherAccountIsBoundAgainAndNeverOverwritesSilently() {
-            Bind();
+        private DataCode Switch(bool mayStartNew = true) => context.Complete(store.SwitchAccountAsync(actor.Owner, () => Task.FromResult(mayStartNew))).Code;
+        [Test] public void SaveOfAnotherAccountWaitsAsideUntilThatAccountReturns() {
+            var first = actor;
             Play(3);
+            Assert.IsNull(SetCloudBook.OwnerOf(store.Current), "Signing in alone gives the save to nobody.");
             Upload();
+            Play(4);
             actor = Connect(platform, "synthetic/account-B");
             Assert.AreEqual(SetSyncStep.Foreign, Plan(Absent()).Step);
-            Bind();
+            Assert.AreEqual(DataCode.RecoveryRequired, Switch(mayStartNew: false)); Assert.AreEqual(4, Coins());
+            Assert.AreEqual(DataCode.CommittedLocal, Switch()); Assert.AreEqual(0, Coins());
             Assert.AreEqual(actor.Owner, Book().Owner);
-            Assert.AreEqual(SetSyncStep.Conflict, Plan(Single(Wire(9))).Step);
-            Assert.AreEqual(SetSyncStep.Upload, Plan(Absent()).Step);
+            Play(8);
+            actor = Connect(platform, "synthetic/account-A");
+            Assert.AreEqual(first.Owner, actor.Owner);
+            store = Reopen();
+            Assert.AreEqual(8, Coins()); store.Cloud.ReplaceActor(actor = Account(platform));
+            Assert.AreEqual(DataCode.CommittedLocal, Switch(mayStartNew: false)); Assert.AreEqual(4, Coins());
+            Assert.IsFalse(Book().Pending.Empty, "What the account had not finished uploading is still known.");
+        }
+        private SaveSetStore Reopen() { Assert.IsTrue(context.Complete(store.CloseAsync()).IsSuccess); stores.Remove(store); return Open(); }
+        [Test] public void SwitchThatCannotPutTheOldSaveAsideChangesNothing() {
+            Play(3); Upload();
+            Directory.CreateDirectory(Path.Combine(root, "save-set.data." + BitConverter.ToString(Convert.FromBase64String(actor.Owner), 0, 16).Replace("-", "").ToLowerInvariant()));
+            actor = Connect(platform, "synthetic/account-B");
+            Assert.AreEqual(DataCode.WriteFailed, Switch()); Assert.AreEqual(3, Coins()); Assert.AreNotEqual(actor.Owner, Book().Owner);
         }
 
         [Test] public void UnknownReadIsRetried() {
-            Bind();
             Assert.AreEqual(SetSyncStep.Retry, Plan(Read(SetReadKind.Unknown, cloudState: null)).Step);
         }
 
         [Test] public void SameVersionWithOtherContentIsInvalid() {
-            Bind();
             Play(3);
             Assert.AreEqual(SetSyncStep.Invalid, Plan(Single(Wire(99, store.Current.Version))).Step);
             var branches = new[] { Wire(99, store.Current.Version), Wire(7) };
@@ -201,14 +210,12 @@ namespace RiseOn.Data.Tests {
         }
 
         [Test] public void ReadOfAReplacedSessionIsStale() {
-            Bind();
             var remote = Absent();
             Connect(platform);
             Assert.AreEqual(SetSyncStep.Stale, Plan(remote).Step);
         }
 
         [Test] public void UnsettledUploadStaysPendingAfterARestartUntilProvenRejected() {
-            Bind();
             Play(3);
             Upload();
             var attempt = Book().Attempt;
@@ -229,7 +236,6 @@ namespace RiseOn.Data.Tests {
         }
 
         [Test] public void ReadbackSettlesAnUploadAnotherDeviceReplaced() {
-            Bind();
             Play(3);
             Upload();
             platform.Applied = platform.Last.Bytes;
@@ -243,7 +249,6 @@ namespace RiseOn.Data.Tests {
         }
 
         [Test] public void RefusedAndFailedWritesAreReportedApart() {
-            Bind();
             Play(3);
             var remote = Absent();
             var plan = Plan(remote);
@@ -253,7 +258,8 @@ namespace RiseOn.Data.Tests {
             Assert.AreEqual(SetSyncStep.Stale, Dispatch(plan, remote), "A plan is dispatched once.");
 
             actor = Connect(platform, "synthetic/account-B");
-            Bind();
+            Assert.AreEqual(DataCode.CommittedLocal, Switch());
+            Play(4);
             remote = Absent();
             plan = Plan(remote);
             Apply(plan);
@@ -264,14 +270,12 @@ namespace RiseOn.Data.Tests {
 
         [Test] public void SaveOverTheCloudLimitIsNotUploaded() {
             actor = Connect(platform, budget: 123);
-            Bind();
             Play(3);
             Assert.AreEqual(SetSyncStep.TooLarge, Plan(Absent()).Step);
         }
 
         [Test] public void ReaderWithoutAWriterDownloadsButCannotUpload() {
             actor = Connect(null);
-            Bind();
             var download = Plan(Single(Wire(5)));
             Assert.AreEqual(SetSyncStep.Download, download.Step);
             Apply(download);
@@ -281,14 +285,12 @@ namespace RiseOn.Data.Tests {
 
         [Test] public void ConflictCopiesNeedAWriterThatCanReplaceThem() {
             actor = Connect(new Provider());
-            Bind();
             var branches = new[] { Wire(7), Wire(9) };
             Assert.AreEqual(SetSyncStep.Unsupported, Plan(Read(SetReadKind.NativeConflict, branches: branches)).Step);
         }
 
         [TestCase(true), TestCase(false)]
         public void ConflictCopiesAreReplacedByTheChosenOne(bool keepLocal) {
-            Bind();
             Play(3);
             var branches = new[] { Wire(7), Wire(9) };
             var conflict = Plan(Read(SetReadKind.NativeConflict, branches: branches));
@@ -308,7 +310,6 @@ namespace RiseOn.Data.Tests {
         }
 
         [Test] public void DamagedCopyIsReportedAndCannotBeChosen() {
-            Bind();
             Play(3);
             var branches = new[] { Wire(7), new byte[] { 1 } };
             var conflict = Plan(Read(SetReadKind.NativeConflict, branches: branches));
@@ -320,7 +321,6 @@ namespace RiseOn.Data.Tests {
         }
 
         [Test] public void CopiesThatChangedWhileChoosingAreStale() {
-            Bind();
             Play(3);
             var first = Wire(7);
             var conflict = Plan(Read(SetReadKind.NativeConflict, branches: new[] { first, Wire(9) }));
@@ -331,12 +331,10 @@ namespace RiseOn.Data.Tests {
         [Test] public void CopiesOverTheLimitTogetherAreRefused() {
             var branches = new[] { Wire(7), Wire(9) };
             actor = Connect(platform, budget: branches[0].Length + 1);
-            Bind();
             Assert.Throws<InvalidDataException>(() => Read(SetReadKind.NativeConflict, branches: branches));
         }
 
         [Test] public void ReadOwnsItsBuffers() {
-            Bind();
             var branches = new[] { Wire(7), Wire(9) };
             var work = store.Cloud.FinishBranchesAsync(store.Cloud.BeginRead(), SetReadKind.NativeConflict, "state-1", null, branches);
             Array.Clear(branches[0], 0, branches[0].Length);

@@ -46,6 +46,30 @@ namespace RiseOn.Data {
             return result;
         }
 
+        // This device plays the save of another account. Puts that save aside and opens the one `account` left here,
+        // or a new game. RecoveryRequired: the account left nothing here and may have a save elsewhere, so nothing changed.
+        internal async Task<Result<DataCode>> SwitchAccountAsync(string account, Func<Task<bool>> mayStartNew) {
+            Check();
+            if (!Ready) return DataResults.Of(DataCode.NotReady, DataPhase.Catalog);
+            var basis = live;
+            var previous = SetCloudBook.OwnerOf(basis);
+            if (previous == null || previous == account) return DataResults.Of(DataCode.StaleLocal, DataPhase.Version);
+            SaveSet next;
+            try {
+                next = await Owner.Wait(Task.Run(() => file.Aside(account)));
+                Check();
+                if (next != null) next = catalog.Validate(next);
+            } catch (Exception error) { return Failure(error, DataPhase.Read, DataCode.ReadFailed); }
+            if (next == null) {
+                if (!await Owner.Wait(mayStartNew())) return DataResults.Of(DataCode.RecoveryRequired, DataPhase.Read, detail: "This account has no save on this device.");
+                Check();
+                try { next = catalog.Defaults().WithBook(SetCloudBook.Bind(account).Encode()); }
+                catch (Exception error) { return Failure(error, DataPhase.Capture, DataCode.InvalidModel); }
+            }
+            if (!Ready || !catalog.Current || !ReferenceEquals(basis, live)) return DataResults.Of(DataCode.StaleLocal, DataPhase.Version);
+            return await PublishInOrder(writer.Replace(basis, next, previous), Guid.Empty, "Data.Cloud.Account");
+        }
+
         internal Task<SetSyncStep> DispatchPendingAsync(SetCloudSync.Decision plan, SetCloudSync.Remote fresh) {
             Check();
             // Do not dispatch an obsolete generation while a newer save is queued but

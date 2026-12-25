@@ -1,5 +1,13 @@
 # Change log
 
+## [8.0.0] - 2026-12-25
+
+- **Changed:** a save that was synced once stays with its player. When another player signs in, the next `SyncAsync` or start of the game opens that player's own save, or a new game if there is none. The first player's save waits on the device and comes back with that player. Before, it could be uploaded to the other player's cloud.
+- **Changed:** signing in alone gives the save to nobody. Progress that never reached a cloud still goes to the first player whose cloud is empty, and the player is asked when the cloud already has a save.
+- Steps that require `DataSdk.Boot` now wait for this pack too, so a game no longer has to name `DataCloudSdk.Boot`. Needs RiseOn.Bootstrap 10.
+- When the step fails, the steps that need Data still run with the progress on the device. The popup, when chosen, has its own words.
+- Google Play Games now comes only through `com.riseon.auth`, so its version is set in one place.
+
 ## [7.1.1] - 2026-12-24
 
 - Fixed: a game with RiseOn.Core 9 could get an older Auth pack that does not compile with it. This version needs RiseOn.Auth 8.0.0.

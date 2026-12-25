@@ -321,7 +321,6 @@ namespace RiseOn.Data.Tests {
 
         [Test] public void CloudWireCannotCarryAnInvalidLocalReceiptIntoTheStore() {
             var store = Recovered(); var actor = Actor(); store.Cloud.ReplaceActor(actor);
-            Commit(store, store.Cloud.Bind(actor, store.Current));
             var wire = actor.Codec.Seal(Set(23, BadBook("truncated")));
             var remote = context.Complete(store.Cloud.FinishReadAsync(store.Cloud.BeginRead(), SetReadKind.Single, "synthetic-read", wire));
             Assert.That(remote.Value.Book, Is.Empty, "Cloud envelopes must exclude local receipts.");
@@ -335,7 +334,6 @@ namespace RiseOn.Data.Tests {
 
         [Test] public void RetiredCloudObservationCannotReplaceTheSave() {
             var store = Recovered(); var actor = Actor(); store.Cloud.ReplaceActor(actor);
-            Commit(store, store.Cloud.Bind(actor, store.Current));
             var remote = context.Complete(store.Cloud.FinishReadAsync(store.Cloud.BeginRead(), SetReadKind.Single, "synthetic-read", actor.Codec.Seal(Set(23))));
             store.Cloud.ReplaceActor(Actor("synthetic/account-B"));
             var before = Snapshot(); writes = 0;
@@ -346,7 +344,6 @@ namespace RiseOn.Data.Tests {
 
         [Test] public void ChangedFilesCannotBeReplacedByCloud() {
             var store = Recovered(); var actor = Actor(); store.Cloud.ReplaceActor(actor);
-            Commit(store, store.Cloud.Bind(actor, store.Current));
             var remote = context.Complete(store.Cloud.FinishReadAsync(store.Cloud.BeginRead(), SetReadKind.Single, "synthetic-read", actor.Codec.Seal(Set(23))));
             var plan = context.Complete(store.Cloud.PlanAsync(store.Current, remote));
             Assert.That(plan.Step, Is.EqualTo(SetSyncStep.Download));

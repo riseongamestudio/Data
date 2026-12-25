@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -76,17 +77,16 @@ namespace RiseOn.Data.Cloud.Tests {
             using var cancellation = new CancellationTokenSource();
             var pending = ConflictPresenter.dialog(Conflict(Copy(), Copy()), cancellation.Token);
             await UniTask.NextFrame();
-            var buttons = Dialog().Query<Button>().ToList();
+            var buttons = Buttons();
             Assert.That(buttons.Count, Is.EqualTo(4));
             // None of these copies holds a save, so only Later can be pressed.
             Assert.That(buttons.Count(value => value.text.Contains(DataCloudSdk.Text.unavailable) && !value.enabledSelf), Is.EqualTo(3));
             cancellation.Cancel();
             var (canceled, _) = await pending.SuppressCancellationThrow();
             Assert.That(canceled, Is.True);
-            await UniTask.NextFrame();
-            Assert.That(Dialog(), Is.Null);
+            await UniTask.WaitUntil(() => Buttons().Count == 0);
 
-            static VisualElement Dialog() => Resources.FindObjectsOfTypeAll<UIDocument>().Select(document => document.rootVisualElement?.Q("platform-alert")).FirstOrDefault(view => view != null);
+            static List<Button> Buttons() => Resources.FindObjectsOfTypeAll<UIDocument>().Where(document => document.name == "RiseOn Platform Stand-ins").SelectMany(document => document.rootVisualElement.Query<Button>().ToList()).ToList();
         });
 
         [UnityTest] public IEnumerator CustomViewReturnsTheChoiceAndIsDestroyed() => WithCustomView(async () => {
