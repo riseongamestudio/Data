@@ -67,7 +67,7 @@ namespace RiseOn.Data.Cloud.Editor {
             var view = settings.customConflictView;
             var input = new CloudSettingsInput {
                 title = text.title, message = text.message, thisDevice = text.thisDevice, cloud = text.cloud, later = text.later, unavailable = text.unavailable,
-                restartTitle = text.restartTitle, restartMessage = text.restartMessage, restart = text.restart, closeMessage = text.closeMessage, close = text.close,
+                restartTitle = text.restartTitle, restartMessage = text.restartMessage, restart = text.restart, closeMessage = text.closeMessage, close = text.close, reopen = text.reopen,
                 uploadDelay = settings.uploadDelay, maximumUploadDelay = settings.maximumUploadDelay
             };
             EditorGUI.BeginChangeCheck();
@@ -93,6 +93,7 @@ namespace RiseOn.Data.Cloud.Editor {
                         input.restart = EditorGUILayout.DelayedTextField("Button (Android)", input.restart);
                         input.closeMessage = EditorGUILayout.DelayedTextField(new GUIContent("Message (iOS)", "iOS lets no app restart itself, so the button closes the game and the player opens it again."), input.closeMessage);
                         input.close = EditorGUILayout.DelayedTextField("Button (iOS)", input.close);
+                        input.reopen = EditorGUILayout.DelayedTextField(new GUIContent("Notification (iOS)", "Comes right after the game closed and opens it when tapped. Only players who already allowed notifications see it."), input.reopen);
                     }
                 }
             }

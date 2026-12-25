@@ -60,7 +60,7 @@ namespace RiseOn.Data.Cloud {
         private static void Restart() {
             var words = Text;
             var ios = PlatformSdk.IsIOS;
-            PlatformSdk.RestartAppAsync(words.restartTitle, ios ? words.closeMessage : words.restartMessage, ios ? words.close : words.restart, async () => await DataSdk.FlushAsync()).Forget();
+            PlatformSdk.RestartAppAsync(words.restartTitle, ios ? words.closeMessage : words.restartMessage, ios ? words.close : words.restart, async () => await DataSdk.FlushAsync(), words.reopen).Forget();
         }
         private static ICloudPlatform NativePlatform(AuthState state) {
 #if UNITY_ANDROID && !UNITY_EDITOR

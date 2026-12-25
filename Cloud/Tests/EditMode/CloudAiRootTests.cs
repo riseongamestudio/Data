@@ -20,7 +20,7 @@ namespace RiseOn.Data.Cloud.Tests {
                 "data.cloud.simulation.clear", "data.cloud.google-settings", "data.cloud.apple-settings", "data.cloud.boot-settings", "data.cloud.auth-settings" })
                 Assert.That(ids, Does.Contain(id));
             var schema = actions.Single(value => value.id == Set).inputSchema;
-            foreach (var member in new[] { "customConflictView", "title", "message", "thisDevice", "cloud", "later", "unavailable", "restartTitle", "restartMessage", "restart", "closeMessage", "close", "accountChange", "uploadDelay", "maximumUploadDelay" })
+            foreach (var member in new[] { "customConflictView", "title", "message", "thisDevice", "cloud", "later", "unavailable", "restartTitle", "restartMessage", "restart", "closeMessage", "close", "reopen", "accountChange", "uploadDelay", "maximumUploadDelay" })
                 Assert.That(schema, Does.Contain(member));
         }
         [TestCase("{\"uploadDelay\":0}")]

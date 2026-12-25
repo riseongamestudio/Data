@@ -38,12 +38,13 @@ namespace RiseOn.Data.Cloud.Editor {
         public string restart;
         public string closeMessage;
         public string close;
+        public string reopen;
         public AccountChange? accountChange;
         public float? uploadDelay;
         public float? maximumUploadDelay;
 
         internal void Validate() {
-            foreach (var word in new[] { title, message, thisDevice, cloud, later, unavailable, restartTitle, restartMessage, restart, closeMessage, close })
+            foreach (var word in new[] { title, message, thisDevice, cloud, later, unavailable, restartTitle, restartMessage, restart, closeMessage, close, reopen })
                 ActionInput.Require(word == null || !string.IsNullOrWhiteSpace(word), "Dialog words cannot be empty.");
             ActionInput.Require(!(uploadDelay < 1) && !(maximumUploadDelay < 1), "Upload delays are at least 1 second.");
             ActionInput.Require(string.IsNullOrEmpty(customConflictView) || LoadView() != null, "customConflictView is the path of a prefab with a DataCloudConflictView on its root, or empty for the native dialog.");
@@ -108,6 +109,7 @@ namespace RiseOn.Data.Cloud.Editor {
             text.restart = input.restart ?? text.restart;
             text.closeMessage = input.closeMessage ?? text.closeMessage;
             text.close = input.close ?? text.close;
+            text.reopen = input.reopen ?? text.reopen;
             settings.accountChange = input.accountChange ?? settings.accountChange;
             settings.uploadDelay = input.uploadDelay ?? settings.uploadDelay;
             settings.maximumUploadDelay = input.maximumUploadDelay ?? settings.maximumUploadDelay;

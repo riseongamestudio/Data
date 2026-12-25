@@ -18,6 +18,8 @@ namespace RiseOn.Data.Cloud {
         /// <summary>iOS lets no app restart itself, so the player closes it and opens it again.</summary>
         public string closeMessage = "Close the game, then open it again to continue with this account's progress.";
         public string close = "Close game";
+        /// <summary>iOS: a notification right after the game closed, for players who allowed notifications. Tapping it opens the game.</summary>
+        public string reopen = "Tap to continue playing.";
 
         internal string CloudName(int index, int count) => count == 1 ? cloud : cloud + " " + (index + 1).ToString(CultureInfo.CurrentCulture);
         internal string Describe(DataCloudCopy copy) {

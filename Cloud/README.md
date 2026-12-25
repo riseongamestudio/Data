@@ -50,7 +50,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.data.cloud": "8.1.0"
+    "com.riseon.data.cloud": "8.2.0"
   }
 }
 ```
@@ -131,7 +131,7 @@ A running game cannot follow such a change, so the pack shows a dialog with a si
 | | Android | iOS |
 |---|---|---|
 | The button | Restarts the app | Closes the app, because iOS lets no app restart itself; the player opens it again |
-| Then | The app starts with the new account's save | The same |
+| Then | The app starts with the new account's save | The same. Players who allowed notifications get one that opens the app |
 
 The dialog waits until the cloud can be read, so the restart really opens the other save. If it could not be read when the game started, no dialog comes later: the next start of the game switches. Signing out, or signing in again as the same player, shows nothing. Its words are in the settings, and `DataCloudSdk.Text` translates them.
 

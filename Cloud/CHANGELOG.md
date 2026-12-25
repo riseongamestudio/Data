@@ -1,5 +1,9 @@
 # Change log
 
+## [8.2.0] - 2026-12-25
+
+- iOS: after another account signed in and the player closed the game, a notification opens it again when tapped. Only players who already allowed notifications see it. Its words are in the settings and in `DataCloudSdk.Text`.
+
 ## [8.1.0] - 2026-12-25
 
 - **Changed:** when another account signs in while the game runs, the pack shows a dialog with a single button that restarts the app, which then opens with that account's save. iOS lets no app restart itself, so there the button closes the game. Signing out changes nothing. To decide in the game as before, set **Account change** to **Game Handles** in Project Settings > RiseOn > Data > Cloud.
