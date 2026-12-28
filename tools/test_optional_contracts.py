@@ -45,9 +45,8 @@ class OptionalModuleTests(unittest.TestCase):
 
     def test_cloud_android_library_adds_no_component(self):
         library = ROOT / "Cloud/Runtime/Platforms/Android/RiseOnDataCloud.androidlib"
-        gradle = (library / "build.gradle").read_text(encoding="utf-8-sig")
-        self.assertIn("manifest.srcFile 'AndroidManifest.xml'", gradle)
-        manifest = ET.parse(library / "AndroidManifest.xml")
+        self.assertNotIn("srcFile", (library / "build.gradle").read_text(encoding="utf-8-sig"))
+        manifest = ET.parse(library / "src/main/AndroidManifest.xml")
         self.assertEqual(len(manifest.getroot()), 0)
 
     def test_cloud_requires_auth_and_the_current_data_release(self):
