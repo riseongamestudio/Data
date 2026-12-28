@@ -1,5 +1,9 @@
 # Change log
 
+## [8.2.2] - 2026-12-28
+
+- Editor only: the simulated cloud moved from `Library` to `UserSettings/RiseOn`, so deleting `Library` no longer loses it. It starts over once.
+
 ## [8.2.1] - 2026-12-25
 
 - Needs RiseOn.Data 8.0.1, where line endings no longer make generated files look edited.

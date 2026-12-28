@@ -36,7 +36,7 @@ namespace RiseOn.Data.Cloud.Tests {
             var script = UnityEditor.MonoScript.FromScriptableObject(settings);
             Assert.That(script, Is.Not.Null);
             Assert.That(script.GetClass(), Is.EqualTo(typeof(CloudSimulationSettings)));
-            Assert.That(System.IO.File.Exists("Library/RiseOn/DataCloudSimulation/Settings.asset"), Is.True);
+            Assert.That(System.IO.File.Exists("UserSettings/RiseOn/DataCloudSimulation/Settings.asset"), Is.True);
         }
     }
 }

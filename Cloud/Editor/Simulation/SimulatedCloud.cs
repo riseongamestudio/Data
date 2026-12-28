@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 
 namespace RiseOn.Data.Cloud.Editor {
     // Stands in for Play Games and GameKit, with their rules: a write names the state it replaces, and two devices that race leave two copies.
-    // The game runs the same sync code as on a phone. Saves live in Library, so they survive Play sessions like a real cloud.
+    // The game runs the same sync code as on a phone. Saves live in UserSettings, so they survive Play sessions like a real cloud.
     internal sealed class SimulatedCloud : ICloudPlatform {
-        internal const string DefaultFolder = "Library/RiseOn/DataCloudSimulation/Saves";
+        internal const string DefaultFolder = "UserSettings/RiseOn/DataCloudSimulation/Saves";
         private readonly string folder;
         private readonly Func<string> player;
         private readonly Func<CloudScenario> scenario;

@@ -109,7 +109,7 @@ namespace RiseOn.Data.Cloud.Editor {
             }
         }
         private void DrawSimulation() {
-            using var section = Section.Foldout("DataCloud.Simulation", "Simulation", "A pretend cloud for Play mode, kept in Library/RiseOn/DataCloudSimulation.");
+            using var section = Section.Foldout("DataCloud.Simulation", "Simulation", "A pretend cloud for Play mode, kept in UserSettings/RiseOn/DataCloudSimulation.");
             if (!section.Open) return;
             ChoiceFieldUtility.Enum(new GUIContent("Scenario"), CloudSimulationSettings.instance.scenario,
                 picked => Act("data.cloud.simulation.scenario", ActionInput.Serialize(new CloudScenarioInput { scenario = picked })));
